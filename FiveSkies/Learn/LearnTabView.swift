@@ -12,6 +12,7 @@ struct LearnTabView: View {
     @EnvironmentObject private var navigator: QuranNavigator
     @EnvironmentObject private var player: ListenPlayer
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var translations: TranslationStore
     @Environment(\.appClock) private var clock
 
     @State private var path: [Destination] = []
@@ -144,7 +145,7 @@ struct LearnTabView: View {
             case .review:
                 LearnReviewView()
             case .path:
-                StartHereView(data: data, onLearn: learn, onOpen: open)
+                StartHereView(data: data, onLearn: learn, onOpen: openToLearn)
             case .memorize:
                 MemorizeView()
             case .duas:
@@ -170,7 +171,13 @@ struct LearnTabView: View {
     /// each ayah three times, then your turn with the text hidden.
     private func learn(_ sura: Int) {
         player.modes = ListenPreset.memorize.applied(to: player.modes)
-        navigator.open(QuranReaderTarget(sura: sura, aya: nil))
+        openToLearn(QuranReaderTarget(sura: sura, aya: nil))
+    }
+
+    /// From Start here, the reader shows the meaning and the transliteration (Reef, Nov 28).
+    private func openToLearn(_ target: QuranReaderTarget) {
+        Task { await translations.turnOnReadingAids() }
+        navigator.open(target)
     }
 }
 

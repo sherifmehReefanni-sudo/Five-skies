@@ -23,3 +23,20 @@ final class QuranDuasTests: XCTestCase {
         }
     }
 }
+
+/// The translation picked for Learn when the user has none yet.
+final class ReadingAidsDefaultTests: XCTestCase {
+    private func info(_ id: Int, _ language: String) -> TranslationInfo {
+        TranslationInfo(id: id, name: "T\(id)", authorName: nil, languageName: language)
+    }
+
+    func testPrefersTheListedEnglishTranslationsInOrder() {
+        XCTAssertEqual(TranslationStore.defaultEnglish(in: [info(85, "english"), info(131, "english")])?.id, 131)
+        XCTAssertEqual(TranslationStore.defaultEnglish(in: [info(85, "english"), info(7, "french")])?.id, 85)
+    }
+
+    func testFallsBackToAnyEnglishThenNothing() {
+        XCTAssertEqual(TranslationStore.defaultEnglish(in: [info(7, "french"), info(99, "English")])?.id, 99)
+        XCTAssertNil(TranslationStore.defaultEnglish(in: [info(7, "french")]))
+    }
+}

@@ -399,3 +399,16 @@ TestFlight run 46165213466 (Reef yes, 11:26 ET) succeeded: build 0.1.0 (14), com
 - Quran Foundation production: NO request needed. The Developer Console (signed in as fiveskiesapp@gmail.com) shows the Five Skies server app with a production Client ID and, under Permissions > Production, GRANTED for content.quran.read, translations, tafsirs, audio, metadata, sync, and also content.hadith.read, content.answers.read and content.reflections.read. Requests tab: none sent. CONFIRMED by reading the console pages; the Credentials page was not opened, so no secret was seen.
 - Next step is switching the relay to production. Helper written: `C:\Users\sheri\ClaudeWork\FiveSkies\7_Relay_Production.bat` (sets the production Client ID, asks Reef only for the production Client Secret straight into Cloudflare's prompt, flips `QF_ENV` to production with a backup of wrangler.toml, deploys, runs the relay test). After it passes, Opus changes `relay/wrangler.toml` in the repo to production and reruns the W4 count on all 114 surahs (Fable condition 3).
 - FABLE, new fact for a decision: production grants `content.hadith.read` from Quran Foundation. That may be a hadith route that does not wait on sunnah.com. Check the terms and which collections and gradings it carries before any use.
+
+## Reef's feedback on build 14 (Nov 28, 2026, 13:06 ET)
+
+Reef (verbatim list): "Duas need a translation and transliteration. We need more duas. For the most common words when you click on it it should pronounce the word. When you click learn then start here it doesn't show the translation or transliteration. I would also like to include stories of the prophets." He has not been through everything yet.
+
+Opus, built (CI pending):
+- `TranslationStore.turnOnReadingAids()`: turns on show meaning and transliteration and, when no translation is chosen, downloads an English one (Saheeh International 20, then The Clear Quran 131, then Abdel Haleem 85, then any English). Used by Duas from the Quran (on open) and by Start here (Learn and Read).
+- Duas rows show transliteration, then the meaning, with both credits.
+- Common word sheet says the word on open (Quran Foundation word audio of its first example, only when that ayah lines up under W3) and has a "Hear it" button.
+
+FABLE, two content decisions:
+1. More duas. Pick further verse keys and plain English titles for "Duas from the Quran" (keys only, whole ayahs). Also decide whether Quran Foundation's `content.hadith.read` (granted in production) can carry hadith duas with their gradings, or whether that still waits on sunnah.com.
+2. Stories of the prophets. Reef wants it. No typed text and no model-written narrative may ship, so it needs a source decision: for example a manifest of verse ranges per prophet (Quran text plus the chosen translation, keys only), a licensed book, or tafsir from Quran Foundation. Plan it like the other Learn items, with a scholar step if any of our own words are added.

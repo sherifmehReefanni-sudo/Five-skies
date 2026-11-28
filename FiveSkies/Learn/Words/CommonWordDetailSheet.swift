@@ -13,13 +13,15 @@ struct CommonWordDetailSheet: View {
 
     private enum MeaningState {
         case loading
-        case found(meaning: String?, transliteration: String?)
+        case found(meaning: String?, transliteration: String?, audio: URL?)
         case notAligned
         case failed(String)
     }
 
     @State private var state: MeaningState = .loading
     @State private var attempt = 0
+    /// Plays the word as Quran Foundation recorded it (Reef, Nov 28: tapping a word should say it).
+    @StateObject private var audio = AyahWordAudio()
 
     @ScaledMetric(relativeTo: .largeTitle) private var arabicSize: CGFloat = 52
 
@@ -67,6 +69,9 @@ struct CommonWordDetailSheet: View {
         .task(id: attempt) {
             await loadMeaning()
         }
+        .onDisappear {
+            audio.stop()
+        }
     }
 
     // MARK: - Header
@@ -82,6 +87,21 @@ struct CommonWordDetailSheet: View {
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
                 .accessibilityIdentifier("commonWordForm")
+            if let url = wordAudio {
+                Button {
+                    audio.toggle(position: occurrence.wordPosition, url: url)
+                } label: {
+                    Label(audio.playingPosition == nil ? "Hear it" : "Stop", systemImage: audio.playingPosition == nil ? "speaker.wave.2.fill" : "stop.fill")
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(MorePalette.ink)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(MorePalette.goldGradient))
+                }
+                .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityIdentifier("commonWordPlay")
+            }
             Text(verbatim: countLine)
                 .font(.headline.weight(.heavy))
                 .foregroundStyle(.white)
@@ -90,6 +110,13 @@ struct CommonWordDetailSheet: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(MorePalette.secondaryText)
         }
+    }
+
+    private var wordAudio: URL? {
+        if case .found(_, _, let url) = state {
+            return url
+        }
+        return nil
     }
 
     private var countLine: String {
@@ -125,7 +152,7 @@ struct CommonWordDetailSheet: View {
                 .moreGlass(.dark, cornerRadius: 20)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("commonWordLoading")
-            case .found(meaning: let meaning, transliteration: let transliteration):
+            case .found(meaning: let meaning, transliteration: let transliteration, audio: _):
                 if meaning == nil, transliteration == nil {
                     messageCard(CommonWordsText.notAlignedLine, symbol: "info.circle", identifier: "commonWordNotAligned")
                 } else {
@@ -253,7 +280,11 @@ struct CommonWordDetailSheet: View {
                 form: entry.form
             )
             if let row = lookup {
-                state = .found(meaning: row.meaning, transliteration: row.transliteration)
+                state = .found(meaning: row.meaning, transliteration: row.transliteration, audio: row.audioURL)
+                if let url = row.audioURL {
+                    // Say the word once when the sheet opens; the button plays it again.
+                    audio.play(position: occurrence.wordPosition, url: url)
+                }
             } else {
                 state = .notAligned
             }

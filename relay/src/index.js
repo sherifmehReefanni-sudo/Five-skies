@@ -238,7 +238,8 @@ async function proxyContent(request, env, ctx, url, sub, config) {
   } catch (err) {
     if (err instanceof TokenError) {
       console.error(`QF token error: ${err.message}`);
-      return json(502, { error: "upstream_auth_failed" });
+      // The token endpoint status and our own message only; never the id, secret or token.
+      return json(502, { error: "upstream_auth_failed", tokenStatus: err.status ?? null, detail: err.message });
     }
     console.error("QF content request failed");
     return json(502, { error: "upstream_unreachable" });

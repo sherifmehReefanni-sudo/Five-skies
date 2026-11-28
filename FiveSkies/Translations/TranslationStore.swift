@@ -237,6 +237,54 @@ final class TranslationStore: ObservableObject {
         }
     }
 
+    // MARK: - Reading aids for learning
+
+    /// True while any translation is downloading, for a short "Downloading the meaning" line.
+    var isDownloadingAny: Bool {
+        activity.values.contains { value in
+            if case .downloading = value {
+                return true
+            }
+            return false
+        }
+    }
+
+    /// English translations to try first, by Quran Foundation id, when the user has none yet:
+    /// Saheeh International, The Clear Quran, Abdel Haleem. Any other English one after that.
+    static let preferredEnglishIDs = [20, 131, 85]
+
+    /// The translation to download when none is chosen. Pure, for tests.
+    static func defaultEnglish(in catalog: [TranslationInfo]) -> TranslationInfo? {
+        for id in preferredEnglishIDs {
+            if let match = catalog.first(where: { $0.id == id }) {
+                return match
+            }
+        }
+        return catalog.first { ($0.languageName ?? "").lowercased() == "english" }
+    }
+
+    /// Learn screens show the meaning and the transliteration (Reef, Nov 28): turns both on,
+    /// and when no translation is chosen yet, downloads an English one. Does nothing offline.
+    @MainActor
+    func turnOnReadingAids(defaults readingDefaults: UserDefaults = .standard) async {
+        readingDefaults.set(true, forKey: ReadingPreferences.showsTranslationKey)
+        if !showsTransliteration {
+            showsTransliteration = true
+        }
+        guard isConnected else { return }
+        if selectedID != nil, !downloaded.isEmpty {
+            return
+        }
+        if let first = downloaded.first {
+            select(first.id)
+            return
+        }
+        await loadCatalog()
+        if let info = Self.defaultEnglish(in: catalog), !isBusy(info.id) {
+            download(info)
+        }
+    }
+
     // MARK: - Actions
 
     @MainActor

@@ -45,11 +45,12 @@ struct QuranDuasView: View {
                     }
                 }
 
+                TransliterationAttributionFooter()
                 if let loaded = translations.loaded {
                     TranslationAttributionFooter(summary: loaded.summary, needsRefresh: translations.needsRefresh(loaded.summary))
                         .padding(.top, 4)
-                } else {
-                    Text(translations.isConnected ? "Choose a translation in Aa in the Quran tab to see the meaning." : "Translations are coming soon.")
+                } else if !translations.isConnected {
+                    Text("Translations are coming soon.")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
                         .frame(maxWidth: .infinity)
@@ -64,6 +65,10 @@ struct QuranDuasView: View {
         .quranSkyBackground()
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("quranDuas")
+        .task {
+            // Reef, Nov 28: duas show the meaning and the transliteration.
+            await translations.turnOnReadingAids()
+        }
     }
 
     private func card(entry: QuranDuas.Entry, ayah: Ayah, sura: Sura, index: Int) -> some View {
@@ -88,8 +93,16 @@ struct QuranDuasView: View {
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
 
+            if let line = translations.transliteration(for: entry.ref.sura, aya: entry.ref.aya) {
+                AyahTransliterationText(text: line)
+            }
+
             if let meaning {
                 AyahTranslationText(text: meaning)
+            } else if translations.isDownloadingAny {
+                Text("Downloading the meaning")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
             }
 
             Button {
