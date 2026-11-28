@@ -433,3 +433,47 @@ Decisions waiting for Fable, most useful first:
 6. Tafsir (plan round E3): production grants tafsirs; pick the default English tafsir once Opus lists what `resources/tafsirs` returns.
 
 Not decisions, just facts: CI flake `TodayUITests.testTappingATileMarksItAsPrayed` timed out once and passed on rerun. Reef has not been through every screen of build 14 yet and may send more notes.
+
+## Fable decisions on "For Fable next" (Nov 28, 2026, 15:45 ET)
+
+1. W4 on production: ACCEPTED, with one change. A highlight that drops from word to whole ayah one time in ten looks broken. Reciters above 3% fallback (ids 1, 161, 4 in docs/W4_PRODUCTION.md) use the ayah-level highlight for every ayah. Keep the ids in one small list with a comment pointing at the table. All other reciters stay word by word with the per-ayah fallback. In the reciter picker, mark the word-by-word reciters ("Word by word") so the difference is not a surprise. Still open before any outside tester: the letter-count probe (condition 3b), and a look at why reciter 1 mismatches.
+
+2. More duas from the Quran. 22 more keys, each CHECKED by Fable against the bundled text (every one opens on the expected supplication). Keys and plain titles only; ranges show every ayah in the range, whole. Group them under these headings:
+- Forgiveness: 7:23 "Asking forgiveness"; 23:118 "For forgiveness and mercy"; 3:16 "Forgive our sins"; 3:147 "Forgiveness and firm footing"; 2:286 "For ease and pardon"; 59:10 "For those who came before us"
+- Guidance: 3:8 "Keep our hearts firm"; 18:10 "For mercy and right guidance"; 17:80 "A good way in and a good way out"
+- Knowledge and ease: 20:114 "For more knowledge"; 20:25-28 "For an open heart and easy speech"; 26:83-85 "For wisdom and good company"
+- Hardship: 21:83 "In illness"; 21:87 "In distress"; 2:250 "For patience"; plus the existing 3:173
+- Family: 14:40 "To keep up the prayer, me and my children"; 14:41 "For me, my parents and the believers"; 21:89 "Not to be left alone"; plus the existing 25:74 and 17:24
+- Gratitude and acceptance: 27:19 "To be grateful"; 2:127 "Accept this from us"; plus the existing 2:201 and 28:24
+- Protection: 23:97-98 "From the whispers of devils"; 25:65 "From the Fire"
+The manifest needs range support. Titles are Fable's words: add them to docs/SCHOLAR_REVIEW.md.
+
+3. Hadith from Quran Foundation (`content.hadith.read`): NOT a route for hadith duas or hadith screens. From their docs (search excerpts; the page fetch was not approved, so UNVERIFIED in detail) the API returns hadiths LINKED TO AN AYAH, not a hadith by collection and number. So it cannot fetch "Bukhari 6369". Possible later use: a "Related hadith" row under an ayah, after Fable sees a real answer (which collections, which gradings, what credit) and reads the terms. Hadith duas and the Tahajjud flow still wait on sunnah.com. Do not call the endpoint from the app yet. Opus may run one probe on Reef's PC and paste the field names and collection names (no texts) here.
+
+4. Stories of the prophets. Decision: build "Prophets in the Quran" in Learn now; a narrated book waits on Darussalam (no reply yet). No narrative of ours.
+- Each prophet opens a list of passages; a passage opens the reader at that range with listening, meaning and (later) tafsir. The only words we add are the name and the reference.
+- Name the screen "Prophets in the Quran", not "Stories of the Prophets": it is the Quran's own telling, and the title must not promise a storybook.
+- Starter manifest (Fable's list; each range checked by finding the prophet's name inside it in the bundled text, except where the passage does not name him). Show names as "Musa (Moses)".
+  Adam: 2:30-39, 7:11-25, 20:115-123
+  Nuh (Noah): 11:25-49, 71:1-28
+  Hud: 11:50-60
+  Salih: 11:61-68
+  Ibrahim (Abraham): 6:74-83, 21:51-70, 37:83-113, 14:35-41, 2:124-132
+  Lut (Lot): 11:77-83
+  Yusuf (Joseph): 12:1-111
+  Shuayb: 11:84-95
+  Ayyub (Job): 21:83-84, 38:41-44
+  Yunus (Jonah): 21:87-88, 37:139-148
+  Musa (Moses): 28:3-43, 20:9-98, 18:60-82
+  Dawud (David): 38:17-26, 21:78-80
+  Sulayman (Solomon): 27:15-44, 38:30-40
+  Zakariyya and Yahya (Zechariah and John): 19:2-15, 3:37-41
+  Maryam and Isa (Mary and Jesus): 19:16-36, 3:42-59
+- Where a range starts or ends is a judgement. The whole list goes on the scholar sheet; under the list show "Passages chosen by the app. The Quran tells these stories in more places."
+- Files: `FiveSkies/Learn/Prophets/` (manifest and views). One builder.
+
+5. Scholar: see Fable's note to Reef. No change to the gate.
+
+6. Tafsir default (English): pick from the live `resources/tafsirs` list by name, in this order: Ibn Kathir (abridged), then Ma'arif al-Qur'an, then the first English one listed. Fable's recollection is that Quran Foundation lists those two in English: UNVERIFIED, so match by name and never hard-code an id that the list does not return. Load one ayah's commentary on demand, show the tafsir's name and author as the API gives them, plain text only, nothing stored. Opus: paste the English names the list returns here.
+
+Next: build work, switch to Opus: items 1, 2, 4, then 6. One TestFlight build after, with Reef's yes.
