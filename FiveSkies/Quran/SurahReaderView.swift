@@ -46,6 +46,9 @@ struct SurahReaderView: View {
     /// The ayah whose Words sheet is open (E2.2).
     @State private var wordsAyah: Ayah?
     @State private var wordsProvider: (any AyahWordsProviding)? = AyahWordsProviderFactory.live()
+    /// The ayah whose tafsir sheet is open.
+    @State private var tafsirAyah: Ayah?
+    @State private var tafsirProvider: (any TafsirProviding)? = TafsirProviderFactory.live()
 
     var body: some View {
         Group {
@@ -132,7 +135,7 @@ struct SurahReaderView: View {
                         )
                         .padding(.top, 8)
                     } else if translations.loaded == nil {
-                        Text(translations.isConnected ? "Choose a translation in Aa. Tafsir is coming soon." : "Translations and tafsir are coming soon.")
+                        Text(translations.isConnected ? "Choose a translation in Aa. Tafsir is under More on any ayah." : "Translations and tafsir need a connection.")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(MorePalette.secondaryText)
                             .multilineTextAlignment(.center)
@@ -213,7 +216,8 @@ struct SurahReaderView: View {
                         ContinueStore.shared.noteReading(sura: item.sura, ayah: item.ayah, at: Date())
                     },
                     words: { wordsAyah = ayah },
-                    removeKnownMark: progress.isKnown(ref) ? { progress.clear(ref) } : nil
+                    removeKnownMark: progress.isKnown(ref) ? { progress.clear(ref) } : nil,
+                    tafsir: { tafsirAyah = ayah }
                 ),
                 onClose: {}
             )
@@ -224,6 +228,15 @@ struct SurahReaderView: View {
         }
         .sheet(item: $shareCardAyah) { ayah in
             ShareCardView(ayah: ayah, sura: sura)
+        }
+        .sheet(item: $tafsirAyah) { ayah in
+            TafsirSheet(
+                title: AyahToolbarText.title(suraName: sura.transliteratedName, ayah: ayah.number),
+                sura: ayah.sura,
+                ayah: ayah.number,
+                provider: tafsirProvider
+            )
+            .presentationDetents([.medium, .large])
         }
         .sheet(item: $wordsAyah) { ayah in
             AyahWordsSheetHost(

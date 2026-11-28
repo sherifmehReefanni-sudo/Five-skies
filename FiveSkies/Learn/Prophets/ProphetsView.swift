@@ -1,0 +1,174 @@
+import SwiftUI
+
+/// Prophets in the Quran: one row per prophet, in Fable's order. A row opens the list of
+/// passages; "Read" opens the reader at the first ayah of the passage. The only words we add
+/// are names and references. Pushed inside the Learn tab's NavigationStack.
+struct ProphetsView: View {
+    let data: QuranData
+    let onOpen: (QuranReaderTarget) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                MoreScreenTitle(text: ProphetsManifest.title, identifier: "prophetsTitle")
+                Text(ProphetsManifest.intro)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 4)
+
+                ForEach(Array(ProphetsManifest.entries.enumerated()), id: \.element.id) { index, entry in
+                    NavigationLink {
+                        ProphetDetailView(data: data, entry: entry, index: index, onOpen: onOpen)
+                    } label: {
+                        ProphetRow(entry: entry)
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityIdentifier("prophetRow-\(index)")
+                }
+
+                ProphetsFooter()
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .quranSkyBackground()
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("prophets")
+    }
+}
+
+private struct ProphetRow: View {
+    let entry: ProphetsManifest.Entry
+
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: entry.displayName)
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: ProphetsManifest.passageCountText(entry.passages.count))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(MorePalette.secondaryText)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: 22)
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// One prophet's passages: the surah, the reference, how many ayahs, and the first ayah's
+/// stored text as a preview. No narrative and no summaries.
+struct ProphetDetailView: View {
+    let data: QuranData
+    let entry: ProphetsManifest.Entry
+    let index: Int
+    let onOpen: (QuranReaderTarget) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                MoreScreenTitle(text: entry.displayName, identifier: "prophetTitle-\(index)")
+                Text(verbatim: ProphetsManifest.passageCountText(entry.passages.count))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .padding(.bottom, 4)
+
+                ForEach(Array(entry.passages.enumerated()), id: \.element) { passageIndex, range in
+                    if let sura = data.sura(range.sura), range.isValid(in: data) {
+                        ProphetPassageCard(
+                            range: range,
+                            sura: sura,
+                            firstAyah: data.ayah(range.start),
+                            passageIndex: passageIndex,
+                            onRead: { onOpen(QuranReaderTarget(sura: range.sura, aya: range.first)) }
+                        )
+                    }
+                }
+
+                ProphetsFooter()
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .quranSkyBackground()
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("prophet-\(index)")
+    }
+}
+
+private struct ProphetPassageCard: View {
+    let range: AyahRange
+    let sura: Sura
+    let firstAyah: Ayah?
+    let passageIndex: Int
+    let onRead: () -> Void
+
+    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 24
+
+    var body: some View {
+        let label = "\(sura.transliteratedName) \(range.reference)"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: label)
+                    .font(.headline.weight(.heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text(verbatim: ProphetsManifest.ayahCountText(range.refs.count))
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(QuranPalette.gold)
+            }
+
+            if let firstAyah {
+                // The first ayah's stored text, whole. lineLimit only shortens the drawing.
+                Text(verbatim: firstAyah.displayText)
+                    .font(QuranPalette.arabicFont(size: arabicSize))
+                    .lineSpacing(arabicSize * 0.4)
+                    .foregroundStyle(QuranPalette.arabicText)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.layoutDirection, .rightToLeft)
+                    .quranSpeechLanguage("ar")
+            }
+
+            Button(action: onRead) {
+                Label("Read", systemImage: "book")
+                    .font(.subheadline.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .moreGlass(.light, cornerRadius: 18)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityLabel(Text(verbatim: "Read \(label)"))
+            .accessibilityIdentifier("prophetPassage-\(passageIndex)")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: 22)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("prophetPassageCard-\(passageIndex)")
+    }
+}
+
+private struct ProphetsFooter: View {
+    var body: some View {
+        Text(ProphetsManifest.footer)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(MorePalette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 4)
+            .accessibilityIdentifier("prophetsFooter")
+    }
+}

@@ -24,6 +24,12 @@ struct ListenReciterPicker: View {
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(MorePalette.secondaryText)
                                 }
+                                if ReciterHighlight.isWordByWord(reciter.id) {
+                                    Label(ReciterHighlight.wordByWordLabel, systemImage: "text.word.spacing")
+                                        .font(.caption2.weight(.heavy))
+                                        .foregroundStyle(MorePalette.gold)
+                                        .accessibilityIdentifier("reciterWordByWord-\(reciter.id)")
+                                }
                             }
                             Spacer(minLength: 8)
                             if isSelected {
@@ -63,9 +69,13 @@ struct ListenReciterPicker: View {
     }
 
     static func accessibilityName(_ reciter: Reciter) -> String {
+        var name = reciter.name
         if let style = reciter.style, !style.isEmpty {
-            return "\(reciter.name), \(style)"
+            name += ", \(style)"
         }
-        return reciter.name
+        if ReciterHighlight.isWordByWord(reciter.id) {
+            name += ", \(ReciterHighlight.wordByWordLabel.lowercased())"
+        }
+        return name
     }
 }

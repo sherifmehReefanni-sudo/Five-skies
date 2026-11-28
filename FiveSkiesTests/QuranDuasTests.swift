@@ -3,16 +3,23 @@ import XCTest
 
 /// Duas from the Quran: a manifest of keys and titles only, checked against the bundled text.
 final class QuranDuasTests: XCTestCase {
-    func testEveryKeyIsARealAyahAndAppearsOnce() throws {
+    func testEveryRangeIsRealWholeAndListedOnce() throws {
         let data = try QuranBundle.load()
-        let refs = QuranDuas.entries.map(\.ref)
-        XCTAssertEqual(refs.count, 5)
-        XCTAssertEqual(Set(refs).count, refs.count)
-        for ref in refs {
-            let ayah = try XCTUnwrap(data.ayah(ref), "\(ref.sura):\(ref.aya) is not in the bundled text")
-            // Whole ayah: none of these is an ayah 1, so the shown text is the stored text.
-            XCTAssertEqual(ayah.displayText, ayah.text)
+        let ranges = QuranDuas.entries.map(\.range)
+        XCTAssertEqual(ranges.count, 27)
+        XCTAssertEqual(QuranDuas.groups.count, 7)
+        XCTAssertEqual(Set(ranges).count, ranges.count)
+        for range in ranges {
+            XCTAssertTrue(range.isValid(in: data), range.reference)
+            XCTAssertLessThanOrEqual(range.first, range.last)
+            for ref in range.refs {
+                let ayah = try XCTUnwrap(data.ayah(ref))
+                // None starts at an ayah 1, so the shown text is the whole stored ayah.
+                XCTAssertEqual(ayah.displayText, ayah.text, range.reference)
+            }
         }
+        XCTAssertEqual(AyahRange(sura: 20, first: 25, last: 28).reference, "20:25-28")
+        XCTAssertEqual(AyahRange(sura: 2, first: 201).reference, "2:201")
     }
 
     func testTitlesArePlainEnglish() {

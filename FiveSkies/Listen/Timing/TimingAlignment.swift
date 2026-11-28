@@ -23,6 +23,8 @@ enum TimingFallbackReason: String, CaseIterable, Sendable {
     case countMismatch
     /// The counts match but their word numbers are not exactly 1 to n.
     case positionGap
+    /// This reciter highlights by ayah throughout (`ReciterHighlight.ayahLevelOnly`).
+    case reciterAyahLevel
 }
 
 /// Compares Quran Foundation's words with ours, one ayah at a time. Never guesses a mapping.
@@ -73,7 +75,12 @@ struct SurahFollowAlong: Sendable {
         var fallbacks: [Int: TimingFallbackReason] = [:]
         for ayah in ayahs where ayah.sura == chapter && texts[ayah.number] == nil {
             let text = FollowAlongText(ayah: ayah)
-            let result = TimingAlignment.evaluate(text, timing: byAyah[ayah.number])
+            let result: (alignment: AyahWordAlignment, fallback: TimingFallbackReason?)
+            if let reciter = usable?.reciterID, ReciterHighlight.ayahLevelOnly.contains(reciter) {
+                result = (alignment: .ayahOnly, fallback: .reciterAyahLevel)
+            } else {
+                result = TimingAlignment.evaluate(text, timing: byAyah[ayah.number])
+            }
             texts[ayah.number] = text
             alignments[ayah.number] = result.alignment
             if let reason = result.fallback {

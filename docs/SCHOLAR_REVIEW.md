@@ -94,3 +94,50 @@ Each line is our own plain meaning, shown when a word is tapped. Is each one acc
 63. Prayer names show a plain label when that switch is on: Fajr, the dawn prayer; Dhuhr, the midday prayer; Asr, the afternoon prayer; Maghrib, the sunset prayer; Isha, the night prayer. Acceptable?
 64. Calculation method and Asr choice say: "If you are not sure, keep this and ask your mosque." The Match your mosque screen says: "Methods differ mostly in when Fajr and Isha begin. Find the row whose times match your mosque's timetable, then tap it." Acceptable?
 65. Goals offers "One prayer a day" as a small first goal ("Counts days you mark any prayer. No deadline, any days you like."). Acceptable as a starting goal for someone new?
+
+## G. More duas from the Quran (Learn, added Nov 28, 2026)
+
+Whole ayahs from the bundled text, grouped under headings; the five in section C now sit under Hardship, Family and Gratitude. Is each title acceptable for its ayahs, and is each grouping right?
+
+66. Forgiveness: 7:23, "Asking forgiveness".
+67. Forgiveness: 23:118, "For forgiveness and mercy".
+68. Forgiveness: 3:16, "Forgive our sins".
+69. Forgiveness: 3:147, "Forgiveness and firm footing".
+70. Forgiveness: 2:286, "For ease and pardon".
+71. Forgiveness: 59:10, "For those who came before us".
+72. Guidance: 3:8, "Keep our hearts firm".
+73. Guidance: 18:10, "For mercy and right guidance".
+74. Guidance: 17:80, "A good way in and a good way out".
+75. Knowledge and ease: 20:114, "For more knowledge".
+76. Knowledge and ease: 20:25-28, "For an open heart and easy speech".
+77. Knowledge and ease: 26:83-85, "For wisdom and good company".
+78. Hardship: 21:83, "In illness".
+79. Hardship: 21:87, "In distress".
+80. Hardship: 2:250, "For patience".
+81. Family: 14:40, "To keep up the prayer, me and my children".
+82. Family: 14:41, "For me, my parents and the believers".
+83. Family: 21:89, "Not to be left alone".
+84. Gratitude and acceptance: 27:19, "To be grateful".
+85. Gratitude and acceptance: 2:127, "Accept this from us".
+86. Protection: 23:97-98, "From the whispers of devils".
+87. Protection: 25:65, "From the Fire".
+
+## H. Prophets in the Quran (Learn, added Nov 28, 2026)
+
+Each prophet opens a list of passages that open the reader; the only words of ours are the names, the references, the intro "The Quran's own telling, passage by passage." and the note "Passages chosen by the app. The Quran tells these stories in more places." Are the names and English names right, and does each passage start and end in a sensible place?
+
+88. Adam: 2:30-39, 7:11-25, 20:115-123
+89. Nuh (Noah): 11:25-49, 71:1-28
+90. Hud: 11:50-60
+91. Salih: 11:61-68
+92. Ibrahim (Abraham): 6:74-83, 21:51-70, 37:83-113, 14:35-41, 2:124-132
+93. Lut (Lot): 11:77-83
+94. Yusuf (Joseph): 12:1-111
+95. Shuayb: 11:84-95
+96. Ayyub (Job): 21:83-84, 38:41-44
+97. Yunus (Jonah): 21:87-88, 37:139-148
+98. Musa (Moses): 28:3-43, 20:9-98, 18:60-82
+99. Dawud (David): 38:17-26, 21:78-80
+100. Sulayman (Solomon): 27:15-44, 38:30-40
+101. Zakariyya and Yahya (Zechariah and John): 19:2-15, 3:37-41
+102. Maryam and Isa (Mary and Jesus): 19:16-36, 3:42-59

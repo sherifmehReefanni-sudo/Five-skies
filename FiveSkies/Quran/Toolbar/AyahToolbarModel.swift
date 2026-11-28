@@ -26,6 +26,8 @@ struct AyahToolbarActions {
     let words: (() -> Void)?
     /// Takes back an "I know this" mark. Nil hides the menu item (shown only for known ayahs).
     let removeKnownMark: (() -> Void)?
+    /// Opens the tafsir for this ayah. Nil hides the menu item.
+    let tafsir: (() -> Void)?
 
     init(
         play: @escaping () -> Void,
@@ -35,7 +37,8 @@ struct AyahToolbarActions {
         shareAsImage: @escaping () -> Void,
         markLastRead: @escaping () -> Void,
         words: (() -> Void)? = nil,
-        removeKnownMark: (() -> Void)? = nil
+        removeKnownMark: (() -> Void)? = nil,
+        tafsir: (() -> Void)? = nil
     ) {
         self.play = play
         self.toggleBookmark = toggleBookmark
@@ -45,6 +48,7 @@ struct AyahToolbarActions {
         self.markLastRead = markLastRead
         self.words = words
         self.removeKnownMark = removeKnownMark
+        self.tafsir = tafsir
     }
 }
 
@@ -123,6 +127,7 @@ enum AyahToolbarButton: CaseIterable, Equatable, Hashable {
 
 /// The items in the More menu, in order. Each closes the bar.
 enum AyahToolbarMenuItem: CaseIterable, Equatable, Hashable {
+    case tafsir
     case copy
     case shareAsImage
     case markLastRead
@@ -130,6 +135,7 @@ enum AyahToolbarMenuItem: CaseIterable, Equatable, Hashable {
 
     var title: String {
         switch self {
+        case .tafsir: return "Tafsir"
         case .copy: return "Copy"
         case .shareAsImage: return "Share as image"
         case .markLastRead: return "Mark as last read"
@@ -139,6 +145,7 @@ enum AyahToolbarMenuItem: CaseIterable, Equatable, Hashable {
 
     var identifier: String {
         switch self {
+        case .tafsir: return "toolbarTafsir"
         case .copy: return "toolbarCopy"
         case .shareAsImage: return "toolbarShareImage"
         case .markLastRead: return "toolbarLastRead"
@@ -148,6 +155,7 @@ enum AyahToolbarMenuItem: CaseIterable, Equatable, Hashable {
 
     var systemImage: String {
         switch self {
+        case .tafsir: return "text.book.closed"
         case .copy: return "doc.on.doc"
         case .shareAsImage: return "photo"
         case .markLastRead: return "book"

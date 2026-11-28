@@ -119,7 +119,13 @@ struct AyahToolbar: View {
 
     private var moreMenu: some View {
         Menu {
-            ForEach(AyahToolbarMenuItem.allCases.filter { $0 != .removeKnownMark || actions.removeKnownMark != nil }, id: \.self) { item in
+            ForEach(AyahToolbarMenuItem.allCases.filter { item in
+                switch item {
+                case .removeKnownMark: return actions.removeKnownMark != nil
+                case .tafsir: return actions.tafsir != nil
+                default: return true
+                }
+            }, id: \.self) { item in
                 Button {
                     perform(item)
                 } label: {
@@ -168,6 +174,8 @@ struct AyahToolbar: View {
             actions.markLastRead()
         case .removeKnownMark:
             actions.removeKnownMark?()
+        case .tafsir:
+            actions.tafsir?()
         }
         close()
     }
