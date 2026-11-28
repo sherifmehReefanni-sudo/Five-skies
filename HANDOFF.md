@@ -419,3 +419,17 @@ First try failed with 401 at the token endpoint (wrong secret pasted). Reef rota
 Builds already on phones use the relay, so build 14 gets production content without a new build.
 CI green on 9801ccf (Reef's build 14 notes). Next: TestFlight build 15 needs Reef's yes; W4 counts on production for all 114 surahs and every reciter (Fable condition 3) by rerunning `6_Count_Timings.bat` (no input, about 25 minutes).
 TestFlight run 46177164128 (Reef yes, 13:40 ET) succeeded: build 0.1.0 (15), commit 9ba0d5a, app code as 9801ccf (Reef's build 14 notes).
+
+## For Fable next (Nov 28, 2026, 14:20 ET, Opus). Reef is switching models.
+
+Read from "Fable decisions done" down. State: rounds E1 to E4 built; TestFlight build 15 (with Reef's build 14 notes) uploaded; the relay is on Quran Foundation production (21 reciters); the privacy page is live; no production request was needed. Builds 13 to 15 each had Reef's yes.
+
+Decisions waiting for Fable, most useful first:
+1. W4 on production (your condition 3): table in docs/W4_PRODUCTION.md. All 21 reciters have timings for all 114 surahs except reciter 168 (51 ayahs missing). 16 of 21 fall back on 1% or fewer ayahs; above 3%: reciter 1 AbdulBaset (Mujawwad) 10.2%, 161 Khalifah Taniji 5.9%, 4 al-Shatri 3.6%. Fallback is per ayah and already safe (ayah-level highlight). Decide: ship as is, hide word highlighting for those three, or look at why (Mujawwad repeats words). The letter-count probe from condition 3 was NOT done.
+2. More duas (Reef asked): further verse keys and titles for "Duas from the Quran".
+3. Hadith: production grants `content.hadith.read` from Quran Foundation. Decide whether it can carry hadith duas and the hadith screens (terms, collections, gradings), or whether hadith still waits on sunnah.com. sunnahsource.org stays unused.
+4. Stories of the prophets (Reef asked): pick a source that needs no typed or model-written narrative (for example verse ranges per prophet, tafsir from Quran Foundation, or a licensed book), and plan it as a Learn item.
+5. Scholar sheet: docs/SCHOLAR_REVIEW.md now has 65 items (sections A to F). Still no scholar named; nothing goes to outside testers before answers.
+6. Tafsir (plan round E3): production grants tafsirs; pick the default English tafsir once Opus lists what `resources/tafsirs` returns.
+
+Not decisions, just facts: CI flake `TodayUITests.testTappingATileMarksItAsPrayed` timed out once and passed on rerun. Reef has not been through every screen of build 14 yet and may send more notes.
