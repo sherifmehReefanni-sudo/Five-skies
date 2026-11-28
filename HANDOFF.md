@@ -391,3 +391,11 @@ Built N1 to N7 from docs/LEARN_LISTEN_PLAN.md section 5, three parallel builders
 Screenshots looked at: onboarding-1, settings-new-to-islam, match-mosque, glossary, day-view.
 Next: TestFlight build 14 needs Reef's yes. Reef: turn on GitHub Pages, then Opus checks the privacy page before the Quran Foundation request.
 TestFlight run 46165213466 (Reef yes, 11:26 ET) succeeded: build 0.1.0 (14), commit a60ff02, app code as 1c7396d (round E4).
+
+## Done for Reef (Nov 28, 2026, 13:05 ET, Opus, with his go: "take care of all the things")
+
+- GitHub Pages turned on in his browser (Settings > Pages: main, /docs). The privacy page is live and CONFIRMED loading: https://sherifmehreefanni-sudo.github.io/Five-skies/privacy.html
+- Branch `release-13` deleted (build 14 replaced it).
+- Quran Foundation production: NO request needed. The Developer Console (signed in as fiveskiesapp@gmail.com) shows the Five Skies server app with a production Client ID and, under Permissions > Production, GRANTED for content.quran.read, translations, tafsirs, audio, metadata, sync, and also content.hadith.read, content.answers.read and content.reflections.read. Requests tab: none sent. CONFIRMED by reading the console pages; the Credentials page was not opened, so no secret was seen.
+- Next step is switching the relay to production. Helper written: `C:\Users\sheri\ClaudeWork\FiveSkies\7_Relay_Production.bat` (sets the production Client ID, asks Reef only for the production Client Secret straight into Cloudflare's prompt, flips `QF_ENV` to production with a backup of wrangler.toml, deploys, runs the relay test). After it passes, Opus changes `relay/wrangler.toml` in the repo to production and reruns the W4 count on all 114 surahs (Fable condition 3).
+- FABLE, new fact for a decision: production grants `content.hadith.read` from Quran Foundation. That may be a hadith route that does not wait on sunnah.com. Check the terms and which collections and gradings it carries before any use.
