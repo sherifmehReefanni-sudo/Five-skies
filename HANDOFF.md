@@ -492,3 +492,4 @@ Next: build work, switch to Opus: items 1, 2, 4, then 6. One TestFlight build af
    The default picks Ibn Kathir (Abridged) by name, as ordered. Tafsir opens from the ayah toolbar's More menu; plain text, name and author as the API gives them, nothing stored (`FiveSkies/Quran/Tafsir/`).
 
 Condition 3b, letter-count probe: DONE. All 6,236 ayahs compared word by word (letters per word, numbers only). 4 differ, all by word count (ours one more than theirs): 2:181, 8:6, 13:37, 37:130. No ayah has equal word counts with different letters. The four are on a fixed ayah-level list for every reciter (`ReciterHighlight.ayahLevelAyahs`); they already fail the W3 count check.
+TestFlight run 46194318188 (Reef yes, 16:59 ET) succeeded: build 0.1.0 (16), commit 4407d02 (Fable decisions built, letter-count list).
