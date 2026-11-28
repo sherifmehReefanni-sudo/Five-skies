@@ -11,7 +11,7 @@ compatibility_date = "2026-11-26"
 
 [vars]
 # "prelive" (default) or "production". Switches both QF base URLs.
-QF_ENV = "prelive"
+QF_ENV = "production"
 
 # Per-IP rate limit using the Workers Rate Limiting binding (needs Wrangler 4.36.0 or later).
 # Counters are per Cloudflare location. period must be 10 or 60 seconds.

@@ -412,3 +412,9 @@ Opus, built (CI pending):
 FABLE, two content decisions:
 1. More duas. Pick further verse keys and plain English titles for "Duas from the Quran" (keys only, whole ayahs). Also decide whether Quran Foundation's `content.hadith.read` (granted in production) can carry hadith duas with their gradings, or whether that still waits on sunnah.com.
 2. Stories of the prophets. Reef wants it. No typed text and no model-written narrative may ship, so it needs a source decision: for example a manifest of verse ranges per prophet (Quran text plus the chosen translation, keys only), a licensed book, or tafsir from Quran Foundation. Plan it like the other Learn items, with a scholar step if any of our own words are added.
+
+## Relay on production (Nov 28, 2026, 13:35 ET)
+
+First try failed with 401 at the token endpoint (wrong secret pasted). Reef rotated the production Client Secret in the Developer Console himself (Opus opened the page and stopped before the secret was shown) and reran `7_Relay_Production.bat`. Relay test: every check HTTP 200, 21 reciters listed (ids include 1 to 7, 19, 158 to 161), surah 1 audio from download.quranicaudio.com. CONFIRMED by the log. Repo `relay/wrangler.toml` now says production to match. The relay now reports the token endpoint status on auth failures (no secrets).
+Builds already on phones use the relay, so build 14 gets production content without a new build.
+CI green on 9801ccf (Reef's build 14 notes). Next: TestFlight build 15 needs Reef's yes; W4 counts on production for all 114 surahs and every reciter (Fable condition 3) by rerunning `6_Count_Timings.bat` (no input, about 25 minutes).
