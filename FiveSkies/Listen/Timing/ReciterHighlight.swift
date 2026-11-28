@@ -16,4 +16,14 @@ enum ReciterHighlight {
     }
 
     static let wordByWordLabel = "Word by word"
+
+    /// Ayahs whose words do not match Quran Foundation's word list (letter-count probe, Nov 28,
+    /// FABLE condition 3b): ayah level for every reciter. Each already fails the W3 count check;
+    /// listed so a future change to that check cannot bring them back by accident.
+    static let ayahLevelAyahs: Set<AyahRef> = [
+        AyahRef(sura: 2, aya: 181),
+        AyahRef(sura: 8, aya: 6),
+        AyahRef(sura: 13, aya: 37),
+        AyahRef(sura: 37, aya: 130),
+    ]
 }

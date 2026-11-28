@@ -477,3 +477,18 @@ The manifest needs range support. Titles are Fable's words: add them to docs/SCH
 6. Tafsir default (English): pick from the live `resources/tafsirs` list by name, in this order: Ibn Kathir (abridged), then Ma'arif al-Qur'an, then the first English one listed. Fable's recollection is that Quran Foundation lists those two in English: UNVERIFIED, so match by name and never hard-code an id that the list does not return. Load one ayah's commentary on demand, show the tafsir's name and author as the API gives them, plain text only, nothing stored. Opus: paste the English names the list returns here.
 
 Next: build work, switch to Opus: items 1, 2, 4, then 6. One TestFlight build after, with Reef's yes.
+
+## Fable decisions built (Nov 28, 2026, 16:40 ET, Opus)
+
+1. Reciters 1, 161 and 4 highlight by ayah throughout (`FiveSkies/Listen/Timing/ReciterHighlight.swift`, points at docs/W4_PRODUCTION.md). The picker shows "Word by word" on the 18 measured reciters.
+   Why reciter 1 mismatches (from w4_counts.csv): in every one of its 634 mismatched ayahs Quran Foundation times FEWER words than the ayah has (400 by one word, 127 by two, the rest by more). So its timings skip words; it is not repetition. Same direction for 161 and 4.
+2. Duas from the Quran: 27 entries under Fable's seven headings, ranges via `AyahRange` (`FiveSkies/Learn/AyahRange.swift`). Scholar sheet section G (items 66 to 87).
+3. Hadith probe: NOT run. The relay only forwards listed paths and the hadith path is not on the list; adding it would let the app call it too. It needs either a temporary relay change or Reef's production secret on his PC. Left for Fable to choose.
+4. Prophets in the Quran in Learn (`FiveSkies/Learn/Prophets/`), Fable's 15 entries and 30 passages, all in range of the bundled text. Scholar sheet section H (items 88 to 102).
+6. Tafsir. English tafsirs listed by production `resources/tafsirs?language=en` (24 tafsirs in all languages), CONFIRMED by the probe on Reef's PC:
+   - id 169: Ibn Kathir (Abridged), author Hafiz Ibn Kathir
+   - id 168: Ma'arif al-Qur'an, author Mufti Muhammad Shafi
+   - id 817: Tazkirul Quran (Maulana Wahiduddin Khan), author Maulana Wahid Uddin Khan
+   The default picks Ibn Kathir (Abridged) by name, as ordered. Tafsir opens from the ayah toolbar's More menu; plain text, name and author as the API gives them, nothing stored (`FiveSkies/Quran/Tafsir/`).
+
+Condition 3b, letter-count probe: DONE. All 6,236 ayahs compared word by word (letters per word, numbers only). 4 differ, all by word count (ours one more than theirs): 2:181, 8:6, 13:37, 37:130. No ayah has equal word counts with different letters. The four are on a fixed ayah-level list for every reciter (`ReciterHighlight.ayahLevelAyahs`); they already fail the W3 count check.

@@ -29,4 +29,12 @@ final class ReciterHighlightTests: XCTestCase {
         let alafasy = SurahFollowAlong(chapter: 1, ayahs: ayahs, timings: timings(7))
         XCTAssertEqual(alafasy.ayahsFallingBack, 0)
     }
+
+    func testFixedAyahsAreRealAyahs() throws {
+        let data = try QuranBundle.load()
+        XCTAssertEqual(ReciterHighlight.ayahLevelAyahs.count, 4)
+        for ref in ReciterHighlight.ayahLevelAyahs {
+            XCTAssertNotNil(data.ayah(ref))
+        }
+    }
 }

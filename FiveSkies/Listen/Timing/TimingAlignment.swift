@@ -78,6 +78,8 @@ struct SurahFollowAlong: Sendable {
             let result: (alignment: AyahWordAlignment, fallback: TimingFallbackReason?)
             if let reciter = usable?.reciterID, ReciterHighlight.ayahLevelOnly.contains(reciter) {
                 result = (alignment: .ayahOnly, fallback: .reciterAyahLevel)
+            } else if usable != nil, ReciterHighlight.ayahLevelAyahs.contains(AyahRef(sura: chapter, aya: ayah.number)) {
+                result = (alignment: .ayahOnly, fallback: .countMismatch)
             } else {
                 result = TimingAlignment.evaluate(text, timing: byAyah[ayah.number])
             }
