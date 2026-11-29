@@ -521,3 +521,4 @@ R2. Device voice: the meaning is read with the best English voice installed (pre
 R3. NOT AVAILABLE through the API. Production `resources/recitations` lists 12 recitations (ids 1 to 12: AbdulBaset Mujawwad and Murattal, Sudais, Shatri, Rifai, Husary, Husary Muallim, Afasy, Minshawi Mujawwad and Murattal, Shuraym, Tablawi) and `resources/chapter_reciters` lists 21 (ids 1 to 7, 9, 10, 12, 13, 19, 158 to 161, 168, 173 to 176). None is an English read-aloud (no Ibrahim Walk, no Saheeh International audio). Nothing built. FABLE: the quranicaudio.com pages exist but are not offered through the API we are licensed to use; whether linking to those files directly is allowed is a terms question.
 R4. Relay list unchanged. No hadith probe.
 Next: TestFlight build 17 needs Reef's yes.
+TestFlight run 46227482443 (Reef yes, 00:03 ET Nov 29) succeeded: build 0.1.0 (17), commit feeaca1, app code as 79444d7 (R1 aids everywhere, R2 device voice).
