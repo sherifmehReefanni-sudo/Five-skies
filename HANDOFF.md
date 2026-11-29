@@ -522,3 +522,9 @@ R3. NOT AVAILABLE through the API. Production `resources/recitations` lists 12 r
 R4. Relay list unchanged. No hadith probe.
 Next: TestFlight build 17 needs Reef's yes.
 TestFlight run 46227482443 (Reef yes, 00:03 ET Nov 29) succeeded: build 0.1.0 (17), commit feeaca1, app code as 79444d7 (R1 aids everywhere, R2 device voice).
+
+## One outside tester (Nov 29, 2026, 01:15 ET, Opus)
+- Reef made an exception to the tester gate (no outside testers before scholar answers) for one person he trusts. Name and email stay out of this repo.
+- TestFlight external group "Family testers": 1 tester, build 17 (0.1.0) submitted for Beta App Review with Reef's yes. Status: Waiting for Review. She gets the invite by email once Apple approves.
+- Test Information is filled in (description, feedback email, privacy URL, contact). Sign-in required is off: the app has no login.
+- The gate still holds for everyone else. Adding a later build to this group may go back through Apple review; ask Reef first each time.
