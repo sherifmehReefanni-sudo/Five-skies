@@ -65,6 +65,7 @@ struct MemorizePracticeView: View {
                     let ayah = list[index]
                     ayahCard(ayah)
                     controls(ayah: ayah, index: index, count: list.count)
+                    AyahAidsCredits()
                 } else {
                     Text("These ayahs could not be found.")
                         .font(.headline)
@@ -152,6 +153,11 @@ struct MemorizePracticeView: View {
                 }
                 .environment(\.layoutDirection, .rightToLeft)
                 .animation(motionEnabled ? .easeInOut(duration: 0.2) : nil, value: showing)
+
+            // FABLE R1: the aids under the ayah, hidden with it while the user recalls.
+            AyahAidsView(sura: ayah.sura, ayah: ayah.number)
+                .opacity(showing ? 1 : 0)
+                .accessibilityHidden(!showing)
 
             HStack(spacing: 8) {
                 if mode != .read {

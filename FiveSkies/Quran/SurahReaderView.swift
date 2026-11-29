@@ -354,14 +354,9 @@ struct SurahReaderView: View {
                 FollowAlongAyahText(ayah: ayah, followAlong: followAlong, size: size)
                     .opacity(isHidden ? 0 : 1)
 
-                if let line = transliteration {
-                    AyahTransliterationText(text: line)
-                        .opacity(isHidden ? 0 : 1)
-                }
-
-                if let translation {
-                    AyahTranslationText(text: translation)
-                }
+                // FABLE R1: the shared aids view, the same one every Learn screen uses.
+                AyahAidsView(sura: ayah.sura, ayah: ayah.number)
+                    .opacity(isHidden ? 0 : 1)
 
                 HStack(spacing: 8) {
                     ForEach(captions, id: \.self) { caption in

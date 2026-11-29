@@ -97,6 +97,7 @@ struct ProphetDetailView: View {
                     }
                 }
 
+                AyahAidsCredits()
                 ProphetsFooter()
             }
             .foregroundStyle(.white)
@@ -133,14 +134,7 @@ private struct ProphetPassageCard: View {
 
             if let firstAyah {
                 // The first ayah's stored text, whole. lineLimit only shortens the drawing.
-                Text(verbatim: firstAyah.displayText)
-                    .font(QuranPalette.arabicFont(size: arabicSize))
-                    .lineSpacing(arabicSize * 0.4)
-                    .foregroundStyle(QuranPalette.arabicText)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .environment(\.layoutDirection, .rightToLeft)
-                    .quranSpeechLanguage("ar")
+                QuranAyahWithAids(ayah: firstAyah, arabicSize: arabicSize, lineLimit: 2)
             }
 
             Button(action: onRead) {

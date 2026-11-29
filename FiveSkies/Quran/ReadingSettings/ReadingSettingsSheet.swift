@@ -11,6 +11,8 @@ struct ReadingSettingsSheet: View {
     @AppStorage(ReadingPreferences.backgroundKey) private var background: QuranBackground = ReadingPreferences.defaultBackground
 
     @State private var showsPicker = false
+    /// FABLE R2: checked once when the sheet opens.
+    @State private var onlyCompactVoice = false
 
     init() {}
 
@@ -36,6 +38,19 @@ struct ReadingSettingsSheet: View {
                     TransliterationToggleRow()
                 }
 
+                if onlyCompactVoice {
+                    section("Device voice") {
+                        Text(ListenMeaningText.betterVoiceHint)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(MorePalette.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .moreGlass(.dark, cornerRadius: 20)
+                            .accessibilityIdentifier("readingVoiceHint")
+                    }
+                }
+
                 section("Background") {
                     backgroundCard
                 }
@@ -46,6 +61,9 @@ struct ReadingSettingsSheet: View {
         }
         .foregroundStyle(.white)
         .background(MorePalette.ink.ignoresSafeArea())
+        .onAppear {
+            onlyCompactVoice = LiveMeaningSpeaker.hasOnlyCompactEnglishVoice()
+        }
         .sensoryFeedback(.selection, trigger: background)
         .sensoryFeedback(.selection, trigger: showsTranslation)
         .onChange(of: translations.selectedID) { _, newID in

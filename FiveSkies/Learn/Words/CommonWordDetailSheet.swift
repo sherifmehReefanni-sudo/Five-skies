@@ -218,6 +218,11 @@ struct CommonWordDetailSheet: View {
                 .font(.headline.weight(.heavy))
                 .foregroundStyle(.white)
                 .accessibilityIdentifier("commonWordExample")
+            if let ayah = data.ayah(occurrence.ref) {
+                // FABLE R1: the example ayah whole, with its aids.
+                QuranAyahWithAids(ayah: ayah, arabicSize: 24)
+                AyahAidsCredits()
+            }
             Button {
                 onOpen(QuranReaderTarget(sura: occurrence.sura, aya: occurrence.aya))
             } label: {

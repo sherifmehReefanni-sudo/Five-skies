@@ -538,3 +538,36 @@ final class ListenMeaningTests: XCTestCase {
         XCTAssertEqual(reloaded.modes.ayahRepeat, 3)
     }
 }
+
+/// FABLE R2: the best installed English voice, not the default compact one.
+final class BestVoiceTests: XCTestCase {
+    private func voice(_ id: String, _ language: String, _ rank: Int) -> ListenMeaningText.VoiceCandidate {
+        ListenMeaningText.VoiceCandidate(identifier: id, language: language, qualityRank: rank)
+    }
+
+    func testQualityComesFirst() {
+        let best = ListenMeaningText.bestVoice(
+            [voice("compact-us", "en-US", 1), voice("enhanced-gb", "en-GB", 2), voice("premium-au", "en-AU", 3)],
+            preferred: ["en-US"]
+        )
+        XCTAssertEqual(best?.identifier, "premium-au")
+    }
+
+    func testListenersDialectBreaksTies() {
+        let best = ListenMeaningText.bestVoice(
+            [voice("a-us", "en-US", 2), voice("b-gb", "en-GB", 2)],
+            preferred: ["en-GB", "fr-FR"]
+        )
+        XCTAssertEqual(best?.identifier, "b-gb")
+    }
+
+    func testNeverPicksANonEnglishVoice() {
+        XCTAssertNil(ListenMeaningText.bestVoice([voice("ar", "ar-SA", 3)], preferred: ["en-US"]))
+        XCTAssertEqual(ListenMeaningText.bestVoice([voice("ar", "ar-SA", 3), voice("us", "en-US", 1)], preferred: [])?.identifier, "us")
+    }
+
+    func testHintNamesTheSettingsPath() {
+        XCTAssertTrue(ListenMeaningText.betterVoiceHint.contains("Settings > Accessibility > Spoken Content > Voices"))
+        XCTAssertFalse(ListenMeaningText.betterVoiceHint.contains("\u{2014}"))
+    }
+}

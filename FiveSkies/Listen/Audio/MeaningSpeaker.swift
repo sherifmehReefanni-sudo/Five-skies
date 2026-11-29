@@ -62,6 +62,37 @@ enum ListenMeaningText {
         return codes
     }
 
+    /// One installed voice, reduced to what the choice needs (pure, for tests).
+    struct VoiceCandidate: Equatable {
+        let identifier: String
+        let language: String
+        /// 3 premium, 2 enhanced, 1 default (compact).
+        let qualityRank: Int
+    }
+
+    /// The best English voice (FABLE R2, Nov 28): highest quality first, then the listener's
+    /// own English choices in order, then American English, then any English. Stable on ties.
+    static func bestVoice(_ candidates: [VoiceCandidate], preferred: [String]) -> VoiceCandidate? {
+        let order = voiceLanguages(preferred: preferred).map { $0.lowercased().replacingOccurrences(of: "_", with: "-") }
+        func languageRank(_ language: String) -> Int {
+            let code = language.lowercased().replacingOccurrences(of: "_", with: "-")
+            return order.firstIndex(of: code) ?? order.count
+        }
+        return candidates
+            .filter { isEnglish($0.language) }
+            .sorted { left, right in
+                if left.qualityRank != right.qualityRank { return left.qualityRank > right.qualityRank }
+                let l = languageRank(left.language), r = languageRank(right.language)
+                if l != r { return l < r }
+                return left.identifier < right.identifier
+            }
+            .first
+    }
+
+    /// "Device voice" hint for the Reading sheet, when only the compact voice is installed.
+    /// Path from Apple's iPhone support page "Adjust voice and speed for VoiceOver and Speak Screen".
+    static let betterVoiceHint = "For a more natural voice, download an Enhanced or Premium English voice in Settings > Accessibility > Spoken Content > Voices."
+
     static func isEnglish(_ languageCode: String) -> Bool {
         let lower = languageCode.lowercased()
         return lower == "en" || lower.hasPrefix("en-") || lower.hasPrefix("en_")
@@ -116,15 +147,40 @@ final class LiveMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerDe
         }
     }
 
-    /// The listener's chosen English voice when there is one, otherwise an American English voice,
-    /// otherwise any English voice on the device. Nil when the device has no English voice.
+    /// The best English voice installed (premium, then enhanced, then default), preferring the
+    /// listener's own English dialects. Novelty and Personal Voice voices are left out.
+    /// Nil when the device has no English voice.
     static func englishVoice() -> AVSpeechSynthesisVoice? {
-        for code in ListenMeaningText.voiceLanguages(preferred: Locale.preferredLanguages) {
-            if let voice = AVSpeechSynthesisVoice(language: code), ListenMeaningText.isEnglish(voice.language) {
-                return voice
-            }
+        let voices = installedEnglishVoices()
+        let candidates = voices.map(Self.candidate)
+        guard let best = ListenMeaningText.bestVoice(candidates, preferred: Locale.preferredLanguages) else {
+            return nil
         }
-        return AVSpeechSynthesisVoice.speechVoices().first { ListenMeaningText.isEnglish($0.language) }
+        return voices.first { $0.identifier == best.identifier }
+    }
+
+    /// True when the best English voice on the phone is only the compact one.
+    static func hasOnlyCompactEnglishVoice() -> Bool {
+        let best = ListenMeaningText.bestVoice(installedEnglishVoices().map(Self.candidate), preferred: Locale.preferredLanguages)
+        return (best?.qualityRank ?? 1) <= 1
+    }
+
+    private static func installedEnglishVoices() -> [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices().filter { voice in
+            ListenMeaningText.isEnglish(voice.language)
+                && !voice.voiceTraits.contains(.isNoveltyVoice)
+                && !voice.voiceTraits.contains(.isPersonalVoice)
+        }
+    }
+
+    private static func candidate(_ voice: AVSpeechSynthesisVoice) -> ListenMeaningText.VoiceCandidate {
+        let rank: Int
+        switch voice.quality {
+        case .premium: rank = 3
+        case .enhanced: rank = 2
+        default: rank = 1
+        }
+        return ListenMeaningText.VoiceCandidate(identifier: voice.identifier, language: voice.language, qualityRank: rank)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

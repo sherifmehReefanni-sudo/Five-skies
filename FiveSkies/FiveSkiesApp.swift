@@ -116,6 +116,7 @@ struct FiveSkiesApp: App {
             .modifier(SignatureStarLifecycle(controller: signatureStar))
             .modifier(ContinueListeningNote(player: listenPlayer))
             .modifier(NewToIslamDefaults(settings: settings, translations: translations))
+            .modifier(ReadingAidsFirstRun(translations: translations, isWaitingForWelcome: firstRunPending, isTestLaunch: !launch.requestsLocation))
             .modifier(PrayerPauseWiring(arrivals: arrivals, player: listenPlayer, settings: settings, location: location))
             .modifier(MotionEnvironment(
                 isFixedPhase: launch.fixedPhase != nil,
@@ -235,6 +236,28 @@ private struct NewToIslamDefaults: ViewModifier {
         content.onChange(of: settings.newToIslam) { _, isOn in
             if isOn {
                 translations.showsTransliteration = true
+            }
+        }
+    }
+}
+
+/// FABLE R1: after the welcome, download the default English translation and the transliteration
+/// once, so the meaning and transliteration are there without finding a switch. Retried on later
+/// launches until it has run while online. The Reading sheet switches still turn them off.
+private struct ReadingAidsFirstRun: ViewModifier {
+    let translations: TranslationStore
+    let isWaitingForWelcome: Bool
+    /// Screenshots and tests never download anything.
+    let isTestLaunch: Bool
+
+    func body(content: Content) -> some View {
+        content.task(id: isWaitingForWelcome) {
+            guard !isWaitingForWelcome, !isTestLaunch else { return }
+            let defaults = UserDefaults.standard
+            guard !defaults.bool(forKey: TranslationStore.readingAidsSetupKey) else { return }
+            await translations.turnOnReadingAids(defaults: defaults)
+            if translations.isConnected {
+                defaults.set(true, forKey: TranslationStore.readingAidsSetupKey)
             }
         }
     }

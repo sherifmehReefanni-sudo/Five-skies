@@ -100,11 +100,9 @@ struct QuranDuasView: View {
                     }
                 }
 
-                TransliterationAttributionFooter()
-                if let loaded = translations.loaded {
-                    TranslationAttributionFooter(summary: loaded.summary, needsRefresh: translations.needsRefresh(loaded.summary))
-                        .padding(.top, 4)
-                } else if !translations.isConnected {
+                AyahAidsCredits()
+                    .padding(.top, 4)
+                if !translations.isConnected {
                     Text("Translations are coming soon.")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -166,7 +164,7 @@ struct QuranDuasView: View {
         .accessibilityIdentifier("quranDua-\(index)")
     }
 
-    /// One whole ayah as stored, then its transliteration and meaning.
+    /// One whole ayah as stored, then its transliteration and meaning (shared view).
     private func ayahBlock(_ ayah: Ayah, showsNumber: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if showsNumber {
@@ -174,24 +172,7 @@ struct QuranDuasView: View {
                     .font(.caption2.weight(.heavy))
                     .foregroundStyle(QuranPalette.gold.opacity(0.8))
             }
-            Text(verbatim: ayah.displayText)
-                .font(QuranPalette.arabicFont(size: arabicSize))
-                .lineSpacing(arabicSize * 0.5)
-                .foregroundStyle(QuranPalette.arabicText)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .environment(\.layoutDirection, .rightToLeft)
-                .quranSpeechLanguage("ar")
-            if let line = translations.transliteration(for: ayah.sura, aya: ayah.number) {
-                AyahTransliterationText(text: line)
-            }
-            if let meaning = translations.text(for: ayah.sura, aya: ayah.number) {
-                AyahTranslationText(text: meaning)
-            } else if translations.isDownloadingAny {
-                Text("Downloading the meaning")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
-            }
+            QuranAyahWithAids(ayah: ayah, arabicSize: arabicSize)
         }
     }
 }

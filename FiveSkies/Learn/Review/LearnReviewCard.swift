@@ -78,6 +78,9 @@ struct LearnReviewCard: View {
                     .quranSpeechLanguage("ar")
                     .accessibilityIdentifier("reviewAyahText")
                     .transition(.opacity)
+                AyahAidsView(sura: ayah.sura, ayah: ayah.number)
+                    .transition(.opacity)
+                AyahAidsCredits()
             } else if isPeeking {
                 Text("This ayah could not be found.")
                     .font(.headline)

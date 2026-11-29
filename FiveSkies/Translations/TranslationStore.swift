@@ -267,23 +267,31 @@ final class TranslationStore: ObservableObject {
     /// and when no translation is chosen yet, downloads an English one. Does nothing offline.
     @MainActor
     func turnOnReadingAids(defaults readingDefaults: UserDefaults = .standard) async {
+        // Load what is already on the device first, so a copy downloaded earlier is used.
+        await start()
         readingDefaults.set(true, forKey: ReadingPreferences.showsTranslationKey)
         if !showsTransliteration {
             showsTransliteration = true
         }
         guard isConnected else { return }
-        if selectedID != nil, !downloaded.isEmpty {
-            return
-        }
-        if let first = downloaded.first {
+        if let id = selectedID, isDownloaded(id) {
+            if loaded == nil {
+                await loadSelected()
+            }
+        } else if let first = downloaded.first {
             select(first.id)
-            return
+        } else {
+            await loadCatalog()
+            if let info = Self.defaultEnglish(in: catalog), !isBusy(info.id) {
+                download(info)
+            }
         }
-        await loadCatalog()
-        if let info = Self.defaultEnglish(in: catalog), !isBusy(info.id) {
-            download(info)
-        }
+        // Waits for the run the switch started, or starts it; downloads when there is no copy.
+        await ensureTransliteration()
     }
+
+    /// Set once the first-run setup has turned the aids on while online (FABLE R1).
+    static let readingAidsSetupKey = "readingAids.setupDone"
 
     // MARK: - Actions
 
