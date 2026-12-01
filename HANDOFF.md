@@ -711,3 +711,8 @@ Duas and adhkar card in Learn:
 - Existing "Duas from the Quran" stays its own card; do not merge them.
 Later, not now: shortcuts such as "Morning and evening" and "After the prayer" that point at chapters. Those are our groupings and need the scholar sheet.
 Next: build hisn in the browser and the card, then ask Reef for a yes on build 19 (F1 to F3 plus Hisn).
+
+## AMJA contacted (Dec 1, 2026, 10:15 ET, Fable, with Reef's yes)
+- Sent through AMJA's own contact form (their Wufoo page, linked from amjaonline.org/contact-us), from Reef's browser, name Sherif Mehanni, reply address fiveskiesapp@gmail.com: a short message asking whether AMJA reviews plain-English app wording for new Muslims (dua titles, about 40 term meanings) or can refer a paid reviewer. Confirmation page shown: "Thanks for contacting us." CONFIRMED on screen.
+- The 16 ruling questions were NOT sent there. The form says it is for administrative inquiries only. Its confirmation page names the place for religious questions: the online Fatwa system at amjaonline.org/fatwa-corner/send. That is the route for docs' sections A, B and E. Not sent yet; Reef decides how (it may need an account, and one question per submission is likely).
+- No letter to the ISMC imam (Reef's decision).
