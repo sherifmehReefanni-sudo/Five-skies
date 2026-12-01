@@ -682,3 +682,6 @@ H14 findings
 - nawawi40: `/collections/nawawi40` answers (42 available, hasBooks "no"), but its books list is empty, `/collections/nawawi40/books/1/hadiths` gives 0, and `/hadiths?collection=nawawi40` answers 403 for our key. sunnah.com's own code stores it as book 1 of the collection `forty`, but that is a workaround, so per Fable nawawi40 is LEFT OUT. The relay still allows the name; nothing in the app asks for it.
 Not built: the Duas and adhkar card and hisn in the browser (waiting on the span decision).
 - Relay with F1 deployed by Reef (Dec 1, 01:38 ET): all checks 200, including Muslim "8 a" through `8%20a`; Abu Dawud still 404. CI on 3ce1ee1: build, tests and the Xcode 26 compile all pass.
+- Reef (Dec 1, 10:02 ET): no build 19 yet. Build 19 waits until Hisn al-Muslim is in, so it carries F1 to F3 and Hisn together.
+
+For Fable next (Opus, Dec 1, 10:05 ET): decide the Hisn al-Muslim spans (options a, b, c above), and whether H6 changes now that Hisn carries a transliteration. Then Opus builds hisn in the browser and the Duas and adhkar card, and asks Reef for a yes on build 19.
