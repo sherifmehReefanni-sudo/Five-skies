@@ -175,11 +175,22 @@ struct HadithBookView: View {
                     hadith: hadith
                 )
             } label: {
-                HadithRowLabel(title: "\(collectionTitle) \(number)", detail: nil)
+                HadithRowLabel(
+                    title: "\(collectionTitle) \(number)",
+                    detail: Self.preview(hadith),
+                    detailLineLimit: 2
+                )
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("hadithRow-\(index)")
         }
+    }
+
+    /// The English as sent, read through `HadithMarkup`; the row's line limit cuts it, never our code (F3).
+    static func preview(_ hadith: Hadith) -> String? {
+        guard let body = hadith.english?.body, !body.isEmpty else { return nil }
+        let text = HadithMarkup.paragraphs(body).map(\.plainText).joined(separator: " ")
+        return text.isEmpty ? nil : text
     }
 
     // MARK: - Loading

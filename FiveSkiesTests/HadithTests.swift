@@ -117,7 +117,7 @@ final class HadithTests: XCTestCase {
     }
 
     func testUnknownTagsKeepTheirTextInOrder() {
-        XCTAssertEqual(paragraphs(#"<span class="x">Kept</span> <div>words</div> <u>in order</u>"#), ["Kept words in order"])
+        XCTAssertEqual(paragraphs(#"<span class="x">Kept</span> <em>words</em> <u>in order</u>"#), ["Kept words in order"])
         XCTAssertEqual(paragraphs("Note<sup>1</sup> here"), ["Note1 here"])
         XCTAssertEqual(paragraphs("<table><tr><td>Cell one</td></tr></table>"), ["Cell one"])
     }
@@ -196,9 +196,39 @@ final class HadithTests: XCTestCase {
         XCTAssertEqual(HadithMarkup.rules["p"], .paragraph)
         XCTAssertEqual(HadithMarkup.rules["br"], .lineBreak)
         XCTAssertEqual(HadithMarkup.rules["a"], .link)
-        XCTAssertEqual(HadithMarkup.rules["sup"], .plain)
+        XCTAssertEqual(HadithMarkup.rules["sup"], .superscript)
         XCTAssertEqual(HadithMarkup.rules["script"], .skipContent)
-        XCTAssertNil(HadithMarkup.rules["div"])
+        XCTAssertNil(HadithMarkup.rules["span"])
+        for tag in ["div", "li", "ul", "ol", "blockquote", "table", "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6"] {
+            XCTAssertEqual(HadithMarkup.rules[tag], .paragraph, tag)
+        }
+    }
+
+    // MARK: - F2 block tags and H14 sup
+
+    func testBlockTagsNeverRunWordsTogether() {
+        XCTAssertEqual(paragraphs("<div>First</div><div>Second</div>"), ["First", "Second"])
+        XCTAssertEqual(paragraphs("<ul><li>One</li><li>Two</li></ul>"), ["One", "Two"])
+        XCTAssertEqual(paragraphs("<h2>Heading</h2>Body words"), ["Heading", "Body words"])
+        XCTAssertEqual(paragraphs("<table><tr><td>Left</td><td>Right</td></tr></table>"), ["Left", "Right"])
+        XCTAssertEqual(paragraphs("<blockquote>Quoted words</blockquote>After"), ["Quoted words", "After"])
+    }
+
+    func testSupStaysInPlaceAsASuperscriptRun() {
+        let runs = HadithMarkup.paragraphs("Word<sup>2</sup> more").first?.runs ?? []
+        XCTAssertEqual(runs, [
+            HadithRun("Word"),
+            HadithRun("2", superscript: true),
+            HadithRun(" more"),
+        ])
+        XCTAssertEqual(HadithMarkup.plainText("Word<sup>2</sup> more"), "Word2 more")
+    }
+
+    func testPreviewIsTheEnglishAsSentWithoutTags() {
+        let hadith = try? JSONDecoder().decode(Hadith.self, from: Data(#"{"collection":"bukhari","hadithNumber":"1","hadith":[{"lang":"en","body":"<p>Sample first words.</p><p>Second part.</p>"}]}"#.utf8))
+        XCTAssertEqual(hadith.flatMap { HadithBookView.preview($0) }, "Sample first words. Second part.")
+        let empty = try? JSONDecoder().decode(Hadith.self, from: Data(#"{"collection":"bukhari","hadithNumber":"1","hadith":[]}"#.utf8))
+        XCTAssertNil(empty.flatMap { HadithBookView.preview($0) })
     }
 
     // MARK: - JSON

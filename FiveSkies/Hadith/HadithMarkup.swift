@@ -5,11 +5,14 @@ struct HadithRun: Equatable, Sendable {
     var text: String
     var bold: Bool
     var italic: Bool
+    /// From `sup`: shown raised and small, in the same place.
+    var superscript: Bool
 
-    init(_ text: String, bold: Bool = false, italic: Bool = false) {
+    init(_ text: String, bold: Bool = false, italic: Bool = false, superscript: Bool = false) {
         self.text = text
         self.bold = bold
         self.italic = italic
+        self.superscript = superscript
     }
 }
 
@@ -50,14 +53,15 @@ enum HadithMarkup {
         case italic
         /// Keeps the inner words and drops the address.
         case link
-        /// Known tag, kept as plain text for now.
-        case plain
+        /// Raised and small, same characters in the same place (`sup`).
+        case superscript
         /// Content dropped entirely and never interpreted.
         case skipContent
     }
 
     /// The allow list. Every tag not listed here is dropped and its inner text kept, in order.
     /// Tag probe (Nov 30): Bukhari and Muslim use p, br, a and i. `sup` is Hisn al-Muslim footnote numbers.
+    /// Block tags (F2) are paragraph breaks. `td` and `th` end a paragraph too, so table cells never merge.
     static let rules: [String: Rule] = [
         "p": .paragraph,
         "br": .lineBreak,
@@ -66,7 +70,23 @@ enum HadithMarkup {
         "i": .italic,
         "em": .italic,
         "a": .link,
-        "sup": .plain,
+        "sup": .superscript,
+        // F2: block tags end the paragraph, so two blocks never run their words together.
+        "div": .paragraph,
+        "li": .paragraph,
+        "ul": .paragraph,
+        "ol": .paragraph,
+        "blockquote": .paragraph,
+        "table": .paragraph,
+        "tr": .paragraph,
+        "td": .paragraph,
+        "th": .paragraph,
+        "h1": .paragraph,
+        "h2": .paragraph,
+        "h3": .paragraph,
+        "h4": .paragraph,
+        "h5": .paragraph,
+        "h6": .paragraph,
         "script": .skipContent,
         "style": .skipContent,
     ]
@@ -204,6 +224,7 @@ enum HadithMarkup {
         var runs: [HadithRun] = []
         var boldDepth = 0
         var italicDepth = 0
+        var superDepth = 0
         /// True at a paragraph or line start and after a collapsed space, so the next space is dropped.
         var afterSpace = true
 
@@ -256,7 +277,13 @@ enum HadithMarkup {
                 } else if !tag.selfClosing {
                     italicDepth += 1
                 }
-            case .link, .plain:
+            case .superscript:
+                if tag.closing {
+                    superDepth = max(0, superDepth - 1)
+                } else if !tag.selfClosing {
+                    superDepth += 1
+                }
+            case .link:
                 break
             case .skipContent:
                 if !tag.closing && !tag.selfClosing {
@@ -390,10 +417,11 @@ enum HadithMarkup {
             guard !text.isEmpty else { return }
             let bold = boldDepth > 0
             let italic = italicDepth > 0
-            if let last = runs.last, last.bold == bold, last.italic == italic {
+            let superscript = superDepth > 0
+            if let last = runs.last, last.bold == bold, last.italic == italic, last.superscript == superscript {
                 runs[runs.count - 1].text += text
             } else {
-                runs.append(HadithRun(text, bold: bold, italic: italic))
+                runs.append(HadithRun(text, bold: bold, italic: italic, superscript: superscript))
             }
         }
 

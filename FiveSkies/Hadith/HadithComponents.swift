@@ -96,7 +96,7 @@ struct HadithMarkupText: View {
         let paragraphs = HadithMarkup.paragraphs(html)
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                Text(paragraph.attributed)
+                Text(paragraph.styled)
                     .font(font)
                     .lineSpacing(lineSpacing)
                     .multilineTextAlignment(.leading)
@@ -135,6 +135,8 @@ struct HadithSourceLink: View {
 struct HadithRowLabel: View {
     let title: String
     let detail: String?
+    /// When set, the detail is cut by the layout after this many lines (a preview); nil shows it whole.
+    var detailLineLimit: Int? = nil
 
     var body: some View {
         HStack(spacing: 14) {
@@ -145,11 +147,20 @@ struct HadithRowLabel: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail, !detail.isEmpty {
-                    Text(verbatim: detail)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let detailLineLimit {
+                        Text(verbatim: detail)
+                            .font(.subheadline)
+                            .foregroundStyle(MorePalette.secondaryText)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(detailLineLimit)
+                            .accessibilityHidden(true)
+                    } else {
+                        Text(verbatim: detail)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(MorePalette.secondaryText)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             Spacer(minLength: 8)
@@ -189,5 +200,28 @@ struct HadithLoadMoreButton: View {
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isLoading)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+extension HadithParagraph {
+    /// `attributed` plus SwiftUI styling for `sup`: the same characters in the same place,
+    /// raised and small (Fable, H14). Nothing is linked or moved.
+    var styled: AttributedString {
+        var result = AttributedString()
+        for run in runs {
+            var piece = AttributedString(run.text)
+            var intent: InlinePresentationIntent = []
+            if run.bold { intent.insert(.stronglyEmphasized) }
+            if run.italic { intent.insert(.emphasized) }
+            if !intent.isEmpty {
+                piece.inlinePresentationIntent = intent
+            }
+            if run.superscript {
+                piece.font = .caption2
+                piece.baselineOffset = 6
+            }
+            result.append(piece)
+        }
+        return result
     }
 }
