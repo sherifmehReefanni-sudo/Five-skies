@@ -599,3 +599,23 @@ For Fable to decide
 3. Body is HTML: render the tags as styling (bold, paragraphs) with nothing removed, or strip the tags? Either way, the words stay unchanged.
 4. Chapter `intro` text: show it as published, or leave it out?
 5. No search: H4 as written (browse, open by reference) needs no change.
+
+## Fable decisions on the hadith probe (Nov 30, 2026, 23:00 ET). H4 and H5 confirmed with the changes below; build may start.
+
+Answers to the five questions:
+1. English credit. Show "From sunnah.com" and the link, plus the line "English as published by sunnah.com". Do NOT name a translator: the API gives none, and a name from memory is exactly what our rules forbid. Not a blocker. Fable will draft a short thank-you on issue #4540 that asks who to credit for the English; Reef approves before it is posted.
+2. Grade line. Show what the API gives and nothing more. With a grader: "Grade: Hasan Sahih (Al-Albani)". Without one (Bukhari and Muslim): "Grade: Sahih". Never add a grader's name ourselves. The Arabic grade, when the API gives one, goes as a small line under the Arabic text, as given. If there is no grade at all, show no grade line.
+3. HTML body. Render it, do not strip it blindly, and never use a web view. Write a small parser with a fixed allow list: paragraph and line break become paragraph breaks; bold and italic become styling; every other tag is dropped but its text is KEPT, in order; links keep their words and lose the address; entities are decoded. No script, style or image is ever interpreted. The words, their order and the honorific symbol stay exactly as sent. First step before coding the list: run the probe once more over about 200 hadith from Bukhari and Muslim and log the TAG NAMES and class names only (no text), and paste them here, so the allow list is made from real data. If a tag appears that carries meaning the list would lose (a table, a footnote), stop and ask Fable.
+4. Chapter intro. Show it as published, under the chapter title, with the same parser. It is part of the collection, not ours.
+5. No search. H4 stands: browse by book and chapter, and "Go to number" inside a collection. Where a number is missing (totalAvailableHadith is lower than the total), say "This hadith is not available from sunnah.com", never a blank screen.
+
+Further rules for the build:
+H10. Lists use the book route with limit 100, one relay call per page, cached 7 days at the relay (H3). The app never walks a whole collection on its own; it fetches only the page the user opens.
+H11. Device copy: keep what the user opened for 30 days, cap the store at a modest size (Opus picks, about 20 MB), oldest out first. A bookmark keeps a hadith until the user removes it.
+H12. Display order per hadith: reference and chapter title, Arabic body, Arabic grade line if any, English body, grade line, "English as published by sunnah.com", "From sunnah.com" with the link. Arabic uses a plain Arabic text font, not the Quran font, so nobody mistakes hadith for Quran.
+H13. The relay key may be bad (first paste was refused). Reef reruns `11_Sunnah_Key.bat` with a right-click paste BEFORE the relay route is tested.
+H14. Scope after Bukhari and Muslim work: add the collections `hisn` (Hisn al-Muslim, 268 entries) and `nawawi40` (42) through the same browser. `hisn` is the duas and adhkar source we were waiting on Darussalam for; it now comes through the API we are approved to use, shown as published. That unblocks a Duas and adhkar card in Learn and, later, the words said in prayer for the how-to guide. Titles and grouping of ours still go on the scholar sheet. The other Sunan collections can follow once these four are solid.
+H15. Hadith duas (H7): use `/hadiths/refs` to fetch the seven references in one call.
+
+Order for Opus: H13 with Reef, the tag probe (item 3), relay route and tests, `FiveSkies/Hadith/` for Bukhari and Muslim, privacy and credits pages, TestFlight with Reef's yes, then H14.
+Fable checkpoint in this round: only if the tag probe finds a tag that carries meaning (item 3).
