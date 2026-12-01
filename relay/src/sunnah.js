@@ -31,7 +31,11 @@ const ROUTES = [
   { re: /^hadiths\/refs$/, query: ["refs"] },
 ];
 
-const REF = new RegExp(`^([a-z0-9]{1,24}):(${SEGMENT})$`);
+// Hadith numbers as sunnah.com sends them (F1 probe): digits and letters, and in Sahih Muslim
+// also spaces and commas ("8 a", "12 a, b"). First and last characters are a letter or digit.
+export const HADITH_NUMBER = /^[A-Za-z0-9](?:[A-Za-z0-9 ,]{0,22}[A-Za-z0-9])?$/;
+// In refs a comma separates refs, so a number there has no comma.
+const REF = /^([a-z0-9]{1,24}):([A-Za-z0-9](?:[A-Za-z0-9 ]{0,22}[A-Za-z0-9])?)$/;
 
 function json(status, body, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -60,12 +64,29 @@ export function parseSunnahRequest(rawUrl) {
   const rawPath = rawUrl.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "").split("?")[0];
   if (rawPath !== url.pathname) return null;
   if (!url.pathname.startsWith(SUNNAH_PREFIX)) return null;
-  const sub = url.pathname.slice(SUNNAH_PREFIX.length);
-  if (!/^[A-Za-z0-9/]+$/.test(sub) || sub.includes("//") || sub.endsWith("/")) return null;
+  let sub = url.pathname.slice(SUNNAH_PREFIX.length);
+  if (sub.includes("//") || sub.endsWith("/")) return null;
 
-  const route = ROUTES.find((r) => r.re.test(sub));
+  // One hadith by number: the last segment may be percent-encoded (space, comma). Decode it once,
+  // check it, and encode it again in one canonical form for sunnah.com and the cache key.
+  let checkSub = sub;
+  const parts = sub.split("/");
+  if (parts.length === 4 && parts[0] === "collections" && parts[2] === "hadiths") {
+    let number;
+    try {
+      number = decodeURIComponent(parts[3]);
+    } catch {
+      return null;
+    }
+    if (!HADITH_NUMBER.test(number)) return null;
+    sub = `collections/${parts[1]}/hadiths/${encodeURIComponent(number)}`;
+    checkSub = `collections/${parts[1]}/hadiths/0`;
+  }
+  if (!/^[A-Za-z0-9/]+$/.test(checkSub)) return null;
+
+  const route = ROUTES.find((r) => r.re.test(checkSub));
   if (!route) return null;
-  const match = sub.match(route.re);
+  const match = checkSub.match(route.re);
   if (match && match[1] && !SUNNAH_COLLECTIONS.includes(match[1])) return null;
 
   const params = new URLSearchParams();

@@ -353,6 +353,9 @@ final class HadithTests: XCTestCase {
     func testPageURL() {
         XCTAssertEqual(HadithLinks.pageURL(collection: "bukhari", number: "25")?.absoluteString, "https://sunnah.com/bukhari:25")
         XCTAssertEqual(HadithLinks.pageURL(collection: "muslim", number: "7a")?.absoluteString, "https://sunnah.com/muslim:7a")
+        XCTAssertEqual(HadithLinks.pageURL(collection: "muslim", number: "8 a")?.absoluteString, "https://sunnah.com/muslim:8a")
+        XCTAssertEqual(HadithLinks.pageURL(collection: "muslim", number: "8 a, b", book: "1")?.absoluteString, "https://sunnah.com/muslim/1")
+        XCTAssertEqual(HadithLinks.pageURL(collection: "muslim", number: "8 a, b")?.absoluteString, "https://sunnah.com")
         XCTAssertNil(HadithLinks.pageURL(collection: "muslim", number: "7/a"))
         XCTAssertNil(HadithLinks.pageURL(collection: "unknown", number: "1"))
         XCTAssertEqual(HadithLinks.site?.absoluteString, "https://sunnah.com")
@@ -366,13 +369,29 @@ final class HadithTests: XCTestCase {
         XCTAssertEqual(try HadithPaths.hadith("hisn", number: "12a"), "/sunnah/v1/collections/hisn/hadiths/12a")
     }
 
+    // MARK: - F1 numbers with a space or comma
+
+    func testMuslimStyleNumbersAreSentBackExactlyPercentEncoded() throws {
+        XCTAssertTrue(HadithPaths.isValidNumber("8 a"))
+        XCTAssertTrue(HadithPaths.isValidNumber("12 a, b"))
+        XCTAssertTrue(HadithPaths.isValidNumber("2552"))
+        XCTAssertEqual(try HadithPaths.hadith("muslim", number: "8 a"), "/sunnah/v1/collections/muslim/hadiths/8%20a")
+        XCTAssertEqual(try HadithPaths.hadith("muslim", number: "12 a, b"), "/sunnah/v1/collections/muslim/hadiths/12%20a%2C%20b")
+        XCTAssertEqual(HadithPaths.spacedForm(of: "2552a"), "2552 a")
+        XCTAssertNil(HadithPaths.spacedForm(of: "2552"))
+        XCTAssertNil(HadithPaths.spacedForm(of: "8 a"))
+        XCTAssertNil(HadithPaths.spacedForm(of: "a8"))
+    }
+
     func testPathValidation() {
-        for bad in ["", "1/2", "a b", "..", "1?x=2", "%41", "\u{00E9}", String(repeating: "1", count: 17)] {
+        for bad in ["", "1/2", "..", "1?x=2", "%41", "\u{00E9}", " 8", "8 ", ",8", "8+a", String(repeating: "1", count: 25)] {
             XCTAssertFalse(HadithPaths.isValidSegment(bad), bad)
             XCTAssertThrowsError(try HadithPaths.hadith("bukhari", number: bad)) { error in
                 XCTAssertEqual(error as? HadithError, .invalidNumber)
             }
         }
+        XCTAssertFalse(HadithPaths.isValidSegment("a b"), "book numbers stay letters and digits")
+        XCTAssertFalse(HadithPaths.isValidSegment(String(repeating: "1", count: 17)))
         XCTAssertTrue(HadithPaths.isValidSegment(String(repeating: "9", count: 16)))
         XCTAssertThrowsError(try HadithPaths.collection("othercollection")) { error in
             XCTAssertEqual(error as? HadithError, .unknownCollection)
@@ -510,6 +529,31 @@ final class HadithTests: XCTestCase {
         clock.now = start.addingTimeInterval(31 * 86_400)
         _ = try await provider.hadith(collection: "bukhari", number: "1")
         XCTAssertEqual(relay.requested, [path, path])
+    }
+
+    func testTypedNumberWithoutTheSpaceTriesTheAPISpellingOnce() async throws {
+        let relay = HadithFakeRelay()
+        let typed = "/sunnah/v1/collections/muslim/hadiths/2552a"
+        let spaced = "/sunnah/v1/collections/muslim/hadiths/2552%20a"
+        relay.fail(typed, with: .client(status: 404, code: nil))
+        relay.serve(spaced, json: hadithJSON)
+        let (provider, _) = makeProvider(relay: relay)
+        _ = try await provider.hadith(collection: "muslim", number: "2552a")
+        XCTAssertEqual(relay.requested, [typed, spaced])
+    }
+
+    func testPlainNumberThatIsMissingIsNotRetried() async throws {
+        let relay = HadithFakeRelay()
+        let path = "/sunnah/v1/collections/muslim/hadiths/99999"
+        relay.fail(path, with: .client(status: 404, code: nil))
+        let (provider, _) = makeProvider(relay: relay)
+        do {
+            _ = try await provider.hadith(collection: "muslim", number: "99999")
+            XCTFail("expected not available")
+        } catch {
+            XCTAssertEqual(error as? HadithError, .notAvailable)
+        }
+        XCTAssertEqual(relay.requested, [path])
     }
 
     func testProviderFetchesOnlyTheRequestedPage() async throws {

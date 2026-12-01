@@ -663,3 +663,21 @@ Decisions for H14:
 - `nawawi40`: 0 books and 404 by number. Probe `/hadiths?collection=nawawi40` (it is in the spec) for how its items are addressed. If it cannot be fetched by a clean route, leave nawawi40 out; do not work around it.
 - Groupings or titles of ours for Duas and adhkar go on the scholar sheet. Chapter titles from sunnah.com are theirs and need no review.
 Next: F1 to F3, then H14, one TestFlight build after, with Reef's yes.
+
+## F1 to F3 done, H14 stopped at a Fable checkpoint (Dec 1, 2026, 01:40 ET, Opus)
+Probes `15_Probe_Sunnah_H14.bat` and `16_Probe_Sunnah_Spans.bat` on Reef's PC (formats, names, counts, page addresses only).
+
+F1, numbers. 400 Muslim numbers seen: "digits space letters" 328 (for example "8 a"), digits 68, "digits space letters, comma, space letters" 3, digits+letters 1. Longest 9 characters. Bukhari: digits only.
+- `/collections/muslim/hadiths/8%20a`: 200, and the answer's own number equals "8 a". `.../2552a` and `.../2552`: 404.
+- Site pages (status only): `sunnah.com/bukhari:1` 200, `sunnah.com/muslim:8a` 200, `sunnah.com/muslim:8%20a` 404, `sunnah.com/hisn:1` 200, `sunnah.com/muslim/1` 200. So the page link is CONFIRMED as `{collection}:{number without spaces}`. A number with a comma has no confirmed page form, so it links to its book page.
+- Built: numbers with spaces and commas are sent back exactly, percent-encoded (app `HadithPaths.isValidNumber` and `encodedNumber`, relay `HADITH_NUMBER`, decoded once and encoded again in one canonical form). In "Go to number", "2552a" typed as on the website is tried as typed, then once as "2552 a" (the API's spelling). A plain number is never retried. Relay tests: 37 pass.
+F2: `div`, `li`, `ul`, `ol`, `blockquote`, `table`, `tr`, `td`, `th`, `h1` to `h6` are paragraph breaks. F3: two-line preview of the English under each row, cut by the layout.
+`sup` is now raised and small, the same characters in the same place.
+
+H14 findings
+- Hisn notes: in book "introduction" (0 hadith, one chapter `0.00`), the intro carries 25 `sup`: one in each of paragraphs 2 to 13, then 13 in the last paragraph, which starts with a `sup`. So the notes are at the END OF THE SAME INTRO, already in order. Shown as published, nothing linked.
+- Hisn book "1": 268 entries, 132 chapters (two pages of 100), chapterId like "1.00", no grades.
+- STOP, a tag that carries meaning (Fable's rule): every Hisn English body is made of `span` blocks with the classes `transliteration` (258), `translation` (269), `reference_label` (267) and `hisn_english_reference` (268), usually in that order. The Arabic has `span.hisn_arabic_instructions` (13). Today's parser drops the spans and keeps the words, so the transliteration, the translation and the reference would run together into one paragraph. That loses which part is which. Also, H6 said sunnah.com gives no transliteration; for Hisn it does.
+  Options for Fable: (a) each of these spans becomes its own paragraph, unlabelled, in the order sent; (b) the same, with small labels of ours ("Transliteration", "Meaning", "Reference"), which go on the scholar sheet; (c) leave Hisn out until sunnah.com answers on #4540. Opus suggests (a) now and (b) after review. One body nests a transliteration and translation inside a translation span, and five bodies have loose text between spans. Both are kept in order whichever option is chosen.
+- nawawi40: `/collections/nawawi40` answers (42 available, hasBooks "no"), but its books list is empty, `/collections/nawawi40/books/1/hadiths` gives 0, and `/hadiths?collection=nawawi40` answers 403 for our key. sunnah.com's own code stores it as book 1 of the collection `forty`, but that is a workaround, so per Fable nawawi40 is LEFT OUT. The relay still allows the name; nothing in the app asks for it.
+Not built: the Duas and adhkar card and hisn in the browser (waiting on the span decision).

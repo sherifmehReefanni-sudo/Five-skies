@@ -184,7 +184,7 @@ struct HadithHomeView: View {
     private func open(_ name: String) {
         let number = trimmedNumber(name)
         guard !number.isEmpty else { return }
-        guard HadithPaths.isValidSegment(number) else {
+        guard HadithPaths.isValidNumber(number) else {
             invalid.insert(name)
             return
         }

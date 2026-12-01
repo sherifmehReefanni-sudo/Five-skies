@@ -42,6 +42,38 @@ enum HadithPaths {
         }
     }
 
+    static let maxNumberLength = 24
+
+    /// Hadith numbers as sunnah.com sends them (F1 probe, Dec 1): digits, letters, and in Sahih Muslim
+    /// also spaces and commas ("8 a", "digits letters, letters"). First and last characters are a letter
+    /// or digit. Sent back exactly as given, percent-encoded.
+    static func isValidNumber(_ value: String) -> Bool {
+        let scalars = Array(value.unicodeScalars)
+        guard (1...maxNumberLength).contains(scalars.count),
+              let first = scalars.first, let last = scalars.last,
+              isASCIIAlphanumeric(first), isASCIIAlphanumeric(last)
+        else { return false }
+        return scalars.allSatisfy { isASCIIAlphanumeric($0) || $0 == " " || $0 == "," }
+    }
+
+    private static func isASCIIAlphanumeric(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 48...57, 65...90, 97...122:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// "2552a" typed by someone who copied it from the website: digits straight followed by letters.
+    /// sunnah.com's API writes these numbers with a space ("2552 a"); nil when the shape is different.
+    static func spacedForm(of typed: String) -> String? {
+        guard let match = typed.range(of: "^[0-9]{1,6}[A-Za-z]{1,3}$", options: .regularExpression), match == typed.startIndex..<typed.endIndex,
+              let split = typed.firstIndex(where: { $0.isLetter })
+        else { return nil }
+        return "\(typed[..<split]) \(typed[split...])"
+    }
+
     static func collection(_ name: String) throws -> String {
         "\(prefix)/collections/\(try checked(name))"
     }
@@ -59,7 +91,7 @@ enum HadithPaths {
     }
 
     static func hadith(_ name: String, number: String) throws -> String {
-        "\(prefix)/collections/\(try checked(name))/hadiths/\(try encoded(number))"
+        "\(prefix)/collections/\(try checked(name))/hadiths/\(try encodedNumber(number))"
     }
 
     private static func checked(_ name: String) throws -> String {
@@ -71,6 +103,18 @@ enum HadithPaths {
         guard page >= 1 else { throw HadithError.invalidNumber }
         return page
     }
+
+    /// Space becomes %20 and comma %2C; letters and digits stay as they are.
+    static func encodedNumber(_ number: String) throws -> String {
+        guard isValidNumber(number),
+              let value = number.addingPercentEncoding(withAllowedCharacters: asciiAlphanumerics)
+        else {
+            throw HadithError.invalidNumber
+        }
+        return value
+    }
+
+    private static let asciiAlphanumerics = CharacterSet(charactersIn: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 
     private static func encoded(_ segment: String) throws -> String {
         guard isValidSegment(segment),
@@ -86,10 +130,19 @@ enum HadithPaths {
 enum HadithLinks {
     static let site = URL(string: "https://sunnah.com")
 
-    /// The hadith's own page. UNVERIFIED format: change it here only.
-    static func pageURL(collection: String, number: String) -> URL? {
-        guard HadithCatalog.isAllowed(collection), HadithPaths.isValidSegment(number) else { return nil }
-        return URL(string: "https://sunnah.com/\(collection):\(number)")
+    /// The hadith's own page. CONFIRMED on the site (link probe, Dec 1): `bukhari:1`, `hisn:1`, and
+    /// `muslim:8a` for the API's "8 a" (the site writes it without the space; `muslim:8%20a` is 404).
+    /// A number with a comma has no confirmed page form, so it links to its book page (`muslim/1`, CONFIRMED),
+    /// or to the site when the book is unknown.
+    static func pageURL(collection: String, number: String, book: String? = nil) -> URL? {
+        guard HadithCatalog.isAllowed(collection), HadithPaths.isValidNumber(number) else { return nil }
+        if number.contains(",") {
+            guard let book, HadithPaths.isValidSegment(book) else { return site }
+            return URL(string: "https://sunnah.com/\(collection)/\(book)")
+        }
+        let compact = number.replacingOccurrences(of: " ", with: "")
+        guard HadithPaths.isValidSegment(compact) else { return site }
+        return URL(string: "https://sunnah.com/\(collection):\(compact)")
     }
 }
 

@@ -42,6 +42,16 @@ struct RelayHadithProvider: HadithProviding {
     }
 
     func hadith(collection: String, number: String) async throws -> Hadith {
+        do {
+            return try await hadithExactly(collection: collection, number: number)
+        } catch HadithError.notAvailable {
+            // "2552a" as written on the website; the API spells it "2552 a". One more try, only then.
+            guard let spaced = HadithPaths.spacedForm(of: number) else { throw HadithError.notAvailable }
+            return try await hadithExactly(collection: collection, number: spaced)
+        }
+    }
+
+    private func hadithExactly(collection: String, number: String) async throws -> Hadith {
         let path = try HadithPaths.hadith(collection, number: number)
         if let saved = store.bookmarkedHadith(collection: collection, number: number) {
             return saved
@@ -160,7 +170,7 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     }
 
     func hadith(collection: String, number: String) async throws -> Hadith {
-        guard HadithPaths.isValidSegment(number) else { throw HadithError.invalidNumber }
+        guard HadithPaths.isValidNumber(number) else { throw HadithError.invalidNumber }
         if let entry = lock.withLock({ saved[HadithBookmark.key(collection: collection, number: number)] }) {
             return entry.hadith
         }

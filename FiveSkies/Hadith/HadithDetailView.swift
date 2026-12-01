@@ -133,7 +133,7 @@ struct HadithDetailView: View {
             .accessibilityIdentifier("hadithEnglishCredit")
 
         HadithSourceLink(
-            url: hadithNumber.flatMap { HadithLinks.pageURL(collection: collection, number: $0) },
+            url: hadithNumber.flatMap { HadithLinks.pageURL(collection: collection, number: $0, book: hadith.bookNumber) },
             identifier: "hadithSourceLink"
         )
     }
@@ -216,7 +216,7 @@ struct HadithDetailView: View {
             return
         }
         guard let requestedNumber else { return }
-        guard HadithPaths.isValidSegment(requestedNumber) else {
+        guard HadithPaths.isValidNumber(requestedNumber) else {
             state = .failed(HadithError.invalidNumber.userMessage)
             return
         }

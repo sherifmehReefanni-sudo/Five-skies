@@ -94,6 +94,10 @@ test("allowed paths are forwarded with the key header and a canonical query", as
     ["/sunnah/v1/collections/bukhari/books/1/chapters?limit=100", "collections/bukhari/books/1/chapters?limit=100"],
     ["/sunnah/v1/collections/bukhari/books/60/hadiths?limit=100&page=2", "collections/bukhari/books/60/hadiths?limit=100&page=2"],
     ["/sunnah/v1/collections/muslim/hadiths/7a", "collections/muslim/hadiths/7a"],
+    ["/sunnah/v1/collections/muslim/hadiths/8%20a", "collections/muslim/hadiths/8%20a"],
+    ["/sunnah/v1/collections/muslim/hadiths/12%20a%2C%20b", "collections/muslim/hadiths/12%20a%2C%20b"],
+    ["/sunnah/v1/collections/muslim/hadiths/%31", "collections/muslim/hadiths/1"],
+    ["/sunnah/v1/hadiths/refs?refs=muslim:8%20a,bukhari:1", "hadiths/refs?refs=muslim:8+a,bukhari:1"],
     ["/sunnah/v1/collections/hisn/hadiths/1", "collections/hisn/hadiths/1"],
     ["/sunnah/v1/hadiths/refs?refs=bukhari:1,muslim:2", "hadiths/refs?refs=bukhari:1,muslim:2"],
   ];
@@ -126,12 +130,17 @@ test("anything outside the allow list is 404 and never reaches sunnah.com", asyn
     "/sunnah/v1/collections/bukhari/books?limit=1&limit=2",
     "/sunnah/v1/collections/bukhari/hadiths/1?limit=1",
     "/sunnah/v1/collections/bukhari/hadiths/..%2F..%2Fx",
-    "/sunnah/v1/collections/bukhari/hadiths/%31",
+    "/sunnah/v1/collections/bukhari/hadiths/%2520a",
+    "/sunnah/v1/collections/bukhari/hadiths/8%20",
+    "/sunnah/v1/collections/bukhari/hadiths/%20%208",
+    "/sunnah/v1/collections/bukhari/hadiths/8%2Ba",
+    "/sunnah/v1/collections/bukhari/hadiths/8%2F1",
+    "/sunnah/v1/collections/bukhari/hadiths/%E0%A4",
     "/sunnah/v1/collections/bukhari//hadiths/1",
     "/sunnah/v1/collections/bukhari/hadiths/1/",
     "/sunnah/v1/collections/BUKHARI",
     "/sunnah/v2/collections/bukhari",
-    "/sunnah/v1/collections/bukhari/hadiths/12345678901234567",
+    "/sunnah/v1/collections/bukhari/hadiths/1234567890123456789012345",
   ];
   for (const path of bad) {
     const res = await worker.fetch(req(path), env());
