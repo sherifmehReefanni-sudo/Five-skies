@@ -642,3 +642,5 @@ App: `FiveSkies/Hadith/` (models, markup parser, device store, provider, home, b
 - Device store (H11): 30 days, 20 MB cap, oldest out first; saved hadith kept until removed, and they open offline.
 - Two choices for Fable to veto: (1) `br` starts a new line inside the paragraph rather than a new paragraph, which is closer to the source than answer 3's wording. (2) When the Arabic side names a grader, it shows in brackets after the Arabic grade, as given.
 - UNVERIFIED: the hadith page link format `https://sunnah.com/{collection}:{number}`. It is built in one place (`HadithLinks.pageURL`). Check one link on the phone.
+- Relay deployed by Reef (`14_Deploy_Hadith_Route.bat`, Dec 1, 00:07 ET): upload OK, health 200. Bukhari collection, Muslim books (total 57), Bukhari hadith 1: all 200 with a 7-day cache. Abu Dawud refused with 404 (allow list). The key in the relay works.
+TestFlight run 46580801406 (Reef yes, 00:08 ET Dec 1) succeeded: build 0.1.0 (18), commit a5f7440 (Hadith for Bukhari and Muslim). Next in order: H14 (hisn, nawawi40), after the Fable notes above on `sup` and the two route checks.
