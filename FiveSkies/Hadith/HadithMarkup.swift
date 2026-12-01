@@ -16,9 +16,34 @@ struct HadithRun: Equatable, Sendable {
     }
 }
 
+/// What a paragraph is, from the `span` class sunnah.com put around it (Hisn al-Muslim).
+/// Everything outside those spans, and every Bukhari and Muslim paragraph, is `.body`.
+enum HadithBlockRole: String, Equatable, Sendable {
+    case body
+    case transliteration
+    case translation
+    /// `reference_label` and `hisn_english_reference`, kept together on one line.
+    case reference
+    /// `hisn_arabic_instructions` on the Arabic side.
+    case arabicInstructions
+
+    /// The small caption over the block: sunnah.com's own name for the part (Fable, Dec 1), or nil.
+    var caption: String? {
+        switch self {
+        case .transliteration:
+            return "Transliteration"
+        case .translation:
+            return "Translation"
+        case .body, .reference, .arabicInstructions:
+            return nil
+        }
+    }
+}
+
 /// One paragraph of hadith text.
 struct HadithParagraph: Equatable, Sendable {
     var runs: [HadithRun]
+    var role: HadithBlockRole = .body
 
     var plainText: String { runs.map(\.text).joined() }
 
@@ -90,6 +115,29 @@ enum HadithMarkup {
         "script": .skipContent,
         "style": .skipContent,
     ]
+
+    /// Fable, HANDOFF "Fable decision on the Hisn al-Muslim spans" (Dec 1, 2026): a `span` whose class
+    /// is in this table becomes its own block with this role, in the order sent. A `span` with any other
+    /// class, or none, stays inline and keeps its words. If a probe shows a new class in hisn, stop and ask.
+    static let spanRoles: [String: HadithBlockRole] = [
+        "transliteration": .transliteration,
+        "translation": .translation,
+        "reference_label": .reference,
+        "hisn_english_reference": .reference,
+        "hisn_arabic_instructions": .arabicInstructions,
+    ]
+
+    /// The role for a `class` attribute value: the first class name found in `spanRoles`, or nil.
+    static func spanRole(forClass value: String?) -> HadithBlockRole? {
+        guard let value else { return nil }
+        let names = value.split(whereSeparator: { character in
+            character.unicodeScalars.allSatisfy { HadithMarkup.isHTMLSpace($0) }
+        })
+        for name in names {
+            if let role = spanRoles[String(name)] { return role }
+        }
+        return nil
+    }
 
     /// Named entities we decode. Any other named entity stays exactly as written.
     static let namedEntities: [String: String] = [
@@ -214,6 +262,8 @@ enum HadithMarkup {
         let closing: Bool
         let selfClosing: Bool
         let end: Int
+        /// The `class` attribute as written, or nil when there is none.
+        var className: String? = nil
     }
 
     private struct Parser {
@@ -225,6 +275,14 @@ enum HadithMarkup {
         var boldDepth = 0
         var italicDepth = 0
         var superDepth = 0
+        /// One entry per open `span`: its block role, or nil for an inline span.
+        var spanStack: [HadithBlockRole?] = []
+        /// True right after a reference span closed and made a paragraph, with nothing since,
+        /// so a following reference span joins that paragraph on the same line.
+        var referenceJoinable = false
+        /// Set when a reference paragraph was reopened: the next text gets one space before it
+        /// unless either side already has whitespace there.
+        var needsJoinSpace = false
         /// True at a paragraph or line start and after a collapsed space, so the next space is dropped.
         var afterSpace = true
 
@@ -258,7 +316,19 @@ enum HadithMarkup {
 
         // MARK: Tags
 
+        /// The role of the innermost open role span, or `.body`.
+        private var currentRole: HadithBlockRole {
+            for entry in spanStack.reversed() {
+                if let role = entry { return role }
+            }
+            return .body
+        }
+
         private mutating func handle(_ tag: Tag) {
+            if tag.name == "span" {
+                handleSpan(tag)
+                return
+            }
             guard !tag.name.isEmpty, let rule = HadithMarkup.rules[tag.name] else { return }
             switch rule {
             case .paragraph:
@@ -290,6 +360,42 @@ enum HadithMarkup {
                     skipRawText(until: tag.name)
                 }
             }
+        }
+
+        /// A role span is its own block: the paragraph ends when it opens and when it closes, and the
+        /// outer role comes back after it. Any other span changes nothing, as before.
+        private mutating func handleSpan(_ tag: Tag) {
+            if tag.closing {
+                guard let entry = spanStack.last else { return }
+                if let role = entry {
+                    // The paragraph ends while it still carries this span's role.
+                    let emitted = endParagraph()
+                    spanStack.removeLast()
+                    referenceJoinable = emitted && role == .reference
+                } else {
+                    spanStack.removeLast()
+                }
+                return
+            }
+            if tag.selfClosing { return }
+            guard let role = HadithMarkup.spanRole(forClass: tag.className) else {
+                spanStack.append(nil)
+                return
+            }
+            if role == .reference, referenceJoinable, runs.isEmpty,
+               let last = paragraphs.last, last.role == .reference {
+                // Label then reference: one paragraph, on one line.
+                paragraphs.removeLast()
+                runs = last.runs
+                needsJoinSpace = true
+                afterSpace = true
+                referenceJoinable = false
+                spanStack.append(role)
+                return
+            }
+            endParagraph()
+            referenceJoinable = false
+            spanStack.append(role)
         }
 
         /// `<!-- ... -->`: returns the index after it (or the end when it is never closed).
@@ -329,7 +435,62 @@ enum HadithMarkup {
             }
             guard let close = closeIndex(from: cursor) else { return nil }
             let selfClosing = close > start && scalars[close - 1] == "/"
-            return Tag(name: String(name).lowercased(), closing: closing, selfClosing: selfClosing, end: close + 1)
+            let className = closing ? nil : classAttribute(from: cursor, to: close)
+            return Tag(name: String(name).lowercased(), closing: closing, selfClosing: selfClosing, end: close + 1, className: className)
+        }
+
+        /// The value of the `class` attribute between the tag name and its `>`, or nil.
+        /// Values may be double quoted, single quoted or bare. Only `class` is read; nothing else is used.
+        private func classAttribute(from start: Int, to close: Int) -> String? {
+            var cursor = start
+            while cursor < close {
+                let scalar = scalars[cursor]
+                if HadithMarkup.isHTMLSpace(scalar) || scalar == "/" {
+                    cursor += 1
+                    continue
+                }
+                var name = String.UnicodeScalarView()
+                while cursor < close {
+                    let current = scalars[cursor]
+                    if HadithMarkup.isHTMLSpace(current) || current == "=" || current == "/" { break }
+                    name.append(current)
+                    cursor += 1
+                }
+                while cursor < close, HadithMarkup.isHTMLSpace(scalars[cursor]) {
+                    cursor += 1
+                }
+                var value: String?
+                if cursor < close, scalars[cursor] == "=" {
+                    cursor += 1
+                    while cursor < close, HadithMarkup.isHTMLSpace(scalars[cursor]) {
+                        cursor += 1
+                    }
+                    var text = String.UnicodeScalarView()
+                    if cursor < close, scalars[cursor] == "\"" || scalars[cursor] == "'" {
+                        let quote = scalars[cursor]
+                        cursor += 1
+                        while cursor < close, scalars[cursor] != quote {
+                            text.append(scalars[cursor])
+                            cursor += 1
+                        }
+                        cursor += 1
+                    } else {
+                        while cursor < close, !HadithMarkup.isHTMLSpace(scalars[cursor]) {
+                            text.append(scalars[cursor])
+                            cursor += 1
+                        }
+                    }
+                    value = String(text)
+                }
+                if name.isEmpty {
+                    cursor += 1
+                    continue
+                }
+                if String(name).lowercased() == "class" {
+                    return value ?? ""
+                }
+            }
+            return nil
         }
 
         /// The index of the `>` that ends a tag, skipping quoted attribute values.
@@ -415,6 +576,19 @@ enum HadithMarkup {
 
         private mutating func append(_ text: String) {
             guard !text.isEmpty else { return }
+            referenceJoinable = false
+            if needsJoinSpace {
+                needsJoinSpace = false
+                let labelEndsInSpace = runs.last?.text.last?.isWhitespace ?? true
+                let referenceStartsWithSpace = text.first?.isWhitespace ?? false
+                if !labelEndsInSpace && !referenceStartsWithSpace {
+                    appendRun(" ")
+                }
+            }
+            appendRun(text)
+        }
+
+        private mutating func appendRun(_ text: String) {
             let bold = boldDepth > 0
             let italic = italicDepth > 0
             let superscript = superDepth > 0
@@ -432,13 +606,20 @@ enum HadithMarkup {
             afterSpace = true
         }
 
-        private mutating func endParagraph() {
+        /// Ends the paragraph with the current role. True when a paragraph was added.
+        @discardableResult
+        private mutating func endParagraph() -> Bool {
             trimTrailingSpaces(includingNewlines: true)
+            needsJoinSpace = false
+            var emitted = false
             if !runs.isEmpty {
-                paragraphs.append(HadithParagraph(runs: runs))
+                paragraphs.append(HadithParagraph(runs: runs, role: currentRole))
+                emitted = true
+                referenceJoinable = false
             }
             runs = []
             afterSpace = true
+            return emitted
         }
 
         /// Removes the collapsed spaces (and our own line breaks) at the end of the paragraph.

@@ -86,25 +86,58 @@ struct HadithMessageCard: View {
 }
 
 /// Hadith text from sunnah.com, rendered with `HadithMarkup`: paragraphs, bold and italic, nothing removed.
+/// Hisn al-Muslim blocks get their style (Fable, Dec 1): a transliteration in italics under a small
+/// "Transliteration" caption, a translation in the normal style under "Translation", the reference small
+/// and dim, and the Arabic instructions smaller than the Arabic text. The words are never changed.
 struct HadithMarkupText: View {
     let html: String
     var font: Font = .body
     var lineSpacing: CGFloat = 6
     var rightToLeft = false
+    /// For the reference line and the Arabic instructions: smaller than `font`.
+    var smallFont: Font = .footnote
 
     var body: some View {
         let paragraphs = HadithMarkup.paragraphs(html)
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                Text(paragraph.styled)
-                    .font(font)
-                    .lineSpacing(lineSpacing)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(paragraphs.enumerated()), id: \.offset) { index, paragraph in
+                let previousRole: HadithBlockRole? = index > 0 ? paragraphs[index - 1].role : nil
+                block(paragraph, showsCaption: previousRole != paragraph.role)
             }
         }
         .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    @ViewBuilder
+    private func block(_ paragraph: HadithParagraph, showsCaption: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if showsCaption, let caption = paragraph.role.caption {
+                Text(verbatim: caption)
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            styledText(paragraph)
+                .lineSpacing(lineSpacing)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func styledText(_ paragraph: HadithParagraph) -> Text {
+        let text = Text(paragraph.styled)
+        switch paragraph.role {
+        case .body, .translation:
+            return text.font(font)
+        case .transliteration:
+            return text.font(font).italic()
+        case .reference:
+            return text.font(smallFont).foregroundStyle(MorePalette.secondaryText)
+        case .arabicInstructions:
+            return text.font(smallFont)
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One hadith, in the order of H12: reference and chapter title, Arabic, Arabic grade, English,
+/// One hadith, in the order of H12 (Hisn al-Muslim entries use `HisnEntryContent` instead): reference and chapter title, Arabic, Arabic grade, English,
 /// grade line, "English as published by sunnah.com", and "From sunnah.com" linking to its page.
 /// Nothing is trimmed, merged or reworded; a missing field shows nothing in its place (H5).
 /// The Arabic uses the plain system font, never the Quran font.
@@ -112,6 +112,16 @@ struct HadithDetailView: View {
 
     @ViewBuilder
     private func content(_ hadith: Hadith) -> some View {
+        if collection == HadithCatalog.hisn {
+            // Hisn al-Muslim has its own order (Fable, Dec 1): chapter title, Arabic, English blocks, credit, link.
+            HisnEntryContent(hadith: hadith, showsChapterTitle: true, identifierPrefix: "hadith")
+        } else {
+            standardContent(hadith)
+        }
+    }
+
+    @ViewBuilder
+    private func standardContent(_ hadith: Hadith) -> some View {
         let hadithNumber = resolvedNumber(hadith)
         let chapterTitle = Self.plainTitle(hadith.english?.chapterTitle)
 
@@ -127,7 +137,7 @@ struct HadithDetailView: View {
         }
         .textSelection(.enabled)
 
-        Text(HadithCopy.englishCredit)
+        Text(HadithCopy.credit(for: collection))
             .font(.footnote.weight(.semibold))
             .foregroundStyle(MorePalette.secondaryText)
             .accessibilityIdentifier("hadithEnglishCredit")

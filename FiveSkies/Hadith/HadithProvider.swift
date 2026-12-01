@@ -113,7 +113,7 @@ struct RelayHadithProvider: HadithProviding {
 }
 
 /// Made-up data for UI tests (`-FSFakeHadith`). No relay calls, no real titles and no religious text.
-/// Numbers 1 to 20 exist in each collection; any other number answers "not available".
+/// Numbers 1 to 20 exist in each collection (1 to 5 in hisn); any other number answers "not available".
 final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     static let sampleEnglish = "Sample hadith text for testing."
     static let sampleArabicPlaceholder = "Sample placeholder for the Arabic side."
@@ -128,6 +128,16 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
 
     func collection(_ name: String) async throws -> HadithCollectionInfo {
         guard HadithCatalog.isAllowed(name) else { throw HadithError.unknownCollection }
+        if name == HadithCatalog.hisn {
+            return HadithCollectionInfo(
+                name: name,
+                hasBooks: "yes",
+                hasChapters: "yes",
+                totalHadith: Self.hisnNumbers.count,
+                totalAvailableHadith: Self.hisnNumbers.count,
+                collection: [HadithCollectionInfo.Text(lang: "en", title: Self.hisnTitle, shortIntro: Self.hisnShortIntro)]
+            )
+        }
         return HadithCollectionInfo(
             name: name,
             hasBooks: "yes",
@@ -139,6 +149,13 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     }
 
     func books(collection: String, page: Int) async throws -> HadithPage<HadithBook> {
+        if collection == HadithCatalog.hisn {
+            let books = [
+                HadithBook(bookNumber: HisnCatalog.introductionBook, book: [HadithBook.Name(lang: "en", name: "Sample Introduction")], hadithStartNumber: 0, hadithEndNumber: 0, numberOfHadith: 0),
+                HadithBook(bookNumber: HisnCatalog.contentBook, book: [HadithBook.Name(lang: "en", name: "Sample Book One")], hadithStartNumber: 1, hadithEndNumber: Self.hisnNumbers.upperBound, numberOfHadith: Self.hisnNumbers.count),
+            ]
+            return HadithPage(data: page == 1 ? books : [], total: books.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
+        }
         let books = [
             HadithBook(bookNumber: "1", book: [HadithBook.Name(lang: "en", name: "Sample Book One")], hadithStartNumber: 1, hadithEndNumber: 10, numberOfHadith: 10),
             HadithBook(bookNumber: "2", book: [HadithBook.Name(lang: "en", name: "Sample Book Two")], hadithStartNumber: 11, hadithEndNumber: 20, numberOfHadith: 10),
@@ -147,6 +164,10 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     }
 
     func chapters(collection: String, book: String, page: Int) async throws -> HadithPage<HadithChapter> {
+        if collection == HadithCatalog.hisn {
+            let chapters = book == HisnCatalog.introductionBook ? [Self.hisnIntroductionChapter] : Self.hisnChapters
+            return HadithPage(data: page == 1 ? chapters : [], total: chapters.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
+        }
         let chapters = ["1", "2"].map { id in
             HadithChapter(
                 bookNumber: book,
@@ -164,6 +185,10 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     }
 
     func hadiths(collection: String, book: String, page: Int) async throws -> HadithPage<Hadith> {
+        if collection == HadithCatalog.hisn {
+            let list = book == HisnCatalog.contentBook ? Self.hisnNumbers.map { Self.hisnSample(number: $0) } : []
+            return HadithPage(data: page == 1 ? list : [], total: list.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
+        }
         let start = book == "2" ? 11 : 1
         let list = (start..<(start + 10)).map { Self.sample(collection: collection, number: $0, book: book) }
         return HadithPage(data: page == 1 ? list : [], total: list.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
@@ -173,6 +198,10 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
         guard HadithPaths.isValidNumber(number) else { throw HadithError.invalidNumber }
         if let entry = lock.withLock({ saved[HadithBookmark.key(collection: collection, number: number)] }) {
             return entry.hadith
+        }
+        if collection == HadithCatalog.hisn {
+            guard let value = Int(number), Self.hisnNumbers.contains(value) else { throw HadithError.notAvailable }
+            return Self.hisnSample(number: value)
         }
         guard let value = Int(number), Self.validNumbers.contains(value) else { throw HadithError.notAvailable }
         return Self.sample(collection: collection, number: value, book: value > 10 ? "2" : "1")
@@ -196,6 +225,75 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
                 saved[key] = nil
             }
         }
+    }
+
+    // MARK: Hisn al-Muslim placeholders (made up: no real titles, no religious text, no Arabic letters)
+
+    static let hisnTitle = "Sample Duas Collection"
+    static let hisnShortIntro = "<p>Sample short intro for testing.</p>"
+    static let hisnTransliteration = "Sample transliteration line."
+    static let hisnTranslation = "Sample translation line."
+    static let hisnReferenceLabel = "Reference:"
+    /// Entries 1 to 3 are in chapter "1.00", 4 and 5 in "2.00".
+    static let hisnNumbers = 1...5
+
+    static let hisnChapters: [HadithChapter] = [
+        hisnChapter(id: "1.00", number: "1", title: "Sample Chapter One"),
+        hisnChapter(id: "2.00", number: "2", title: "Sample Chapter Two"),
+    ]
+
+    private static func hisnChapter(id: String, number: String, title: String) -> HadithChapter {
+        HadithChapter(
+            bookNumber: HisnCatalog.contentBook,
+            chapterId: id,
+            chapter: [
+                HadithChapter.Text(lang: "en", chapterNumber: HadithLooseText(number), chapterTitle: title, intro: nil, ending: nil),
+                HadithChapter.Text(lang: "ar", chapterNumber: HadithLooseText(number), chapterTitle: "Sample Arabic chapter placeholder", intro: nil, ending: nil),
+            ]
+        )
+    }
+
+    /// The introduction: a raised note number in the text and the note paragraph at its end.
+    static let hisnIntroductionChapter = HadithChapter(
+        bookNumber: HisnCatalog.introductionBook,
+        chapterId: "0.00",
+        chapter: [
+            HadithChapter.Text(
+                lang: "en",
+                chapterNumber: HadithLooseText("0"),
+                chapterTitle: "Sample Introduction Title",
+                intro: "<p>Sample introduction paragraph for testing.<sup>1</sup></p><p><sup>1</sup> Sample note for testing.</p>",
+                ending: nil
+            ),
+            HadithChapter.Text(
+                lang: "ar",
+                chapterNumber: HadithLooseText("0"),
+                chapterTitle: "Sample Arabic chapter placeholder",
+                intro: "<p>Sample placeholder for the Arabic introduction.<sup>1</sup></p>",
+                ending: nil
+            ),
+        ]
+    )
+
+    static func hisnSample(number: Int) -> Hadith {
+        let chapter = number <= 3 ? hisnChapters[0] : hisnChapters[1]
+        let englishTitle = chapter.english?.chapterTitle
+        let english = "<span class=\"transliteration\">\(hisnTransliteration)</span> "
+            + "<span class=\"translation\">\(hisnTranslation)</span> "
+            + "<span class=\"reference_label\">\(hisnReferenceLabel)</span> "
+            + "<span class=\"hisn_english_reference\">Sample Reference \(number)</span>"
+        let arabic = "<p>\(sampleArabicPlaceholder)</p>"
+            + "<span class=\"hisn_arabic_instructions\">Sample placeholder for the Arabic instructions.</span>"
+        return Hadith(
+            collection: HadithCatalog.hisn,
+            bookNumber: HisnCatalog.contentBook,
+            chapterId: chapter.chapterId,
+            hadithNumber: String(number),
+            hadith: [
+                HadithText(lang: "en", chapterNumber: chapter.english?.chapterNumber, chapterTitle: englishTitle, urn: 300_000 + number, body: english, grades: []),
+                HadithText(lang: "ar", chapterNumber: chapter.english?.chapterNumber, chapterTitle: "Sample Arabic chapter placeholder", urn: 400_000 + number, body: arabic, grades: []),
+            ]
+        )
     }
 
     static func sample(collection: String, number: Int, book: String) -> Hadith {

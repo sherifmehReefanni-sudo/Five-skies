@@ -7,12 +7,16 @@ enum HadithCatalog {
     static let allowed: [String] = ["bukhari", "muslim", "hisn", "nawawi40"]
     /// The collections listed on the Hadith home screen this round.
     static let shown: [String] = ["bukhari", "muslim"]
+    /// Hisn al-Muslim, shown on its own "Duas and adhkar" screen (H14), never on the Hadith card.
+    /// nawawi40 stays out of the app (Fable, Dec 1).
+    static let hisn = "hisn"
 
     /// A plain UI label used until the API's own title has loaded.
     static func fallbackTitle(_ name: String) -> String {
         switch name {
         case "bukhari": return "Sahih al-Bukhari"
         case "muslim": return "Sahih Muslim"
+        case HadithCatalog.hisn: return HisnCopy.screenTitle
         default: return name
         }
     }
@@ -434,4 +438,10 @@ enum HadithCopy {
     static let needsConnection = "Hadith needs a connection to the Five Skies service."
     static let englishCredit = "English as published by sunnah.com"
     static let fromSunnah = "From sunnah.com"
+
+    /// The credit line under one entry: Hisn al-Muslim sends the transliteration and translation
+    /// together, so its line is "As published by sunnah.com"; Bukhari and Muslim keep the English line.
+    static func credit(for collection: String) -> String {
+        collection == HadithCatalog.hisn ? HisnCopy.credit : englishCredit
+    }
 }
