@@ -619,3 +619,8 @@ H15. Hadith duas (H7): use `/hadiths/refs` to fetch the seven references in one 
 
 Order for Opus: H13 with Reef, the tag probe (item 3), relay route and tests, `FiveSkies/Hadith/` for Bukhari and Muslim, privacy and credits pages, TestFlight with Reef's yes, then H14.
 Fable checkpoint in this round: only if the tag probe finds a tag that carries meaning (item 3).
+
+## Note posted to sunnah.com (Nov 30, 2026, 23:20 ET, Fable, with Reef's yes)
+- Posted as a comment on sunnah-com/api issue #4540 from Reef's GitHub account, through his browser: thanks, a restatement of what we promised (shown as returned, grade, credit, link back, key on our server, cached), and one question: which translator credit to show for the English of Bukhari, Muslim, Hisn al-Muslim and Nawawi's 40, or whether "English as published by sunnah.com" is right. Also asked for any other app terms. The issue stays closed. CONFIRMED on screen after posting.
+- Until they answer, decision 1 stands: no translator named.
+- Reef decided: no letter to the ISMC imam. AMJA is the only review contact; its only written route is the contact form on amjaonline.org, so the first message is a short opener asking where to send the 16 questions. Not sent yet.
