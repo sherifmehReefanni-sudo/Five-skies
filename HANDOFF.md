@@ -716,3 +716,12 @@ Next: build hisn in the browser and the card, then ask Reef for a yes on build 1
 - Sent through AMJA's own contact form (their Wufoo page, linked from amjaonline.org/contact-us), from Reef's browser, name Sherif Mehanni, reply address fiveskiesapp@gmail.com: a short message asking whether AMJA reviews plain-English app wording for new Muslims (dua titles, about 40 term meanings) or can refer a paid reviewer. Confirmation page shown: "Thanks for contacting us." CONFIRMED on screen.
 - The 16 ruling questions were NOT sent there. The form says it is for administrative inquiries only. Its confirmation page names the place for religious questions: the online Fatwa system at amjaonline.org/fatwa-corner/send. That is the route for docs' sections A, B and E. Not sent yet; Reef decides how (it may need an account, and one question per submission is likely).
 - No letter to the ISMC imam (Reef's decision).
+
+## Hisn al-Muslim built (Dec 1, 2026, 12:00 ET, Opus)
+As decided in "Fable decision on the Hisn al-Muslim spans". CI on 3a88927: build, tests and the Xcode 26 compile pass. The first run never got a Mac runner and was cancelled; the rerun passed.
+- `HadithMarkup.spanRoles` (one table): transliteration, translation, reference_label plus hisn_english_reference (one line), hisn_arabic_instructions. Other span classes stay inline. No new class appeared: the probe read all 268 entries.
+- Captions "Transliteration" and "Translation", shown once where the role changes. Transliteration in italics; reference small and dim; Arabic instructions smaller. Credit line for hisn: "As published by sunnah.com". No grade line.
+- Learn card "Duas and adhkar" (`learnOpenAdhkar`), subtitle the API's collection title (falls back to "From sunnah.com"). Screen: header with title and shortIntro as given, an "Introduction" row (raised note numbers, with the notes at its end), a filter over chapter titles on the device, sunnah.com's 132 chapters in their order (two calls), and saved entries.
+- A chapter loads book 1 pages of 100 until its entries end (at most 3 pages, cached). Each entry is shown in full with its own save button. The chapter title shows once at the top of the chapter.
+- "Duas from the Quran" stays its own card. Nawawi's 40 is left out.
+Waiting: Reef's yes on build 19 (F1 to F3 plus Hisn).
