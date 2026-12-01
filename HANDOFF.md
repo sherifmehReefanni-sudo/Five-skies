@@ -644,3 +644,22 @@ App: `FiveSkies/Hadith/` (models, markup parser, device store, provider, home, b
 - UNVERIFIED: the hadith page link format `https://sunnah.com/{collection}:{number}`. It is built in one place (`HadithLinks.pageURL`). Check one link on the phone.
 - Relay deployed by Reef (`14_Deploy_Hadith_Route.bat`, Dec 1, 00:07 ET): upload OK, health 200. Bukhari collection, Muslim books (total 57), Bukhari hadith 1: all 200 with a 7-day cache. Abu Dawud refused with 404 (allow list). The key in the relay works.
 TestFlight run 46580801406 (Reef yes, 00:08 ET Dec 1) succeeded: build 0.1.0 (18), commit a5f7440 (Hadith for Bukhari and Muslim). Next in order: H14 (hisn, nawawi40), after the Fable notes above on `sup` and the two route checks.
+
+## Fable review of the hadith round (Dec 1, 2026, 00:50 ET)
+
+Verdict: ACCEPTED. Read `FiveSkies/Hadith/HadithMarkup.swift` in full and looked at the six hadith screenshots (fake data, order matches H12).
+- The parser never interprets a page: script and style are dropped whole, links lose their address, nothing is fetched. Words and their order are kept. Good.
+- Opus's two choices: (1) `br` as a new line inside the paragraph: accepted. (2) Arabic grader shown in brackets after the Arabic grade, as given: accepted.
+- Link format `https://sunnah.com/{collection}:{number}`: consistent with the links in Reef's own dua notes (bukhari:6307, muslim:2552a). Still check one on the phone.
+
+Three fixes before H14 (small, Opus):
+F1. Lettered numbers. `isValidSegment` allows letters and digits only. Sahih Muslim has numbers with a letter (2552a on the site). Log the FORMAT of about 50 Muslim `hadithNumber` values (for example "digits", "digits+letter", "digits space letter"), no text. If any carry a space or other character, "Go to number", the detail route and the page link must handle it; today such a hadith would fail to open. Whatever the API sends is what we send back, percent-encoded.
+F2. Block tags. An unknown tag is dropped and its words kept, which is right for inline tags, but two blocks side by side (`div`, `li`, `h1` to `h6`, `blockquote`, `tr`, `td`, `ul`, `ol`, `table`) would run two words together. Add those as paragraph breaks. Bukhari and Muslim do not use them today; Hisn al-Muslim may.
+F3. A one-line preview under each hadith row in a book (the first words of the English as sent, cut by the layout, never by us), so the list is not just numbers. The list call already returns the bodies. Optional but cheap.
+
+Decisions for H14:
+- `sup` in Hisn al-Muslim: show it raised and small, the same characters in the same place. No linking, no reordering. Opus first reports where the note texts are (end of the same intro, a separate field, or absent). If the notes are absent, the raised numbers still show, as published.
+- `hisn`: book 1 "introduction" has no hadith: show its intro text as the collection's introduction and list book 2 as the content. Check the chapter structure with a names-only probe before building the Duas and adhkar card.
+- `nawawi40`: 0 books and 404 by number. Probe `/hadiths?collection=nawawi40` (it is in the spec) for how its items are addressed. If it cannot be fetched by a clean route, leave nawawi40 out; do not work around it.
+- Groupings or titles of ours for Duas and adhkar go on the scholar sheet. Chapter titles from sunnah.com are theirs and need no review.
+Next: F1 to F3, then H14, one TestFlight build after, with Reef's yes.
