@@ -563,3 +563,39 @@ Order for Opus:
 4. Privacy page: add sunnah.com as a second content source reached through the relay. Sources and credits page: add sunnah.com.
 
 Also decided, on R3 (the read-aloud English recitations): the Quran Foundation terms treat recordings on quranicaudio.com as their content whether or not they come through the API, with the same rules (stream, credit the reciter and Quran Foundation, no rehosting, nothing kept past a week unless the user downloads). So streaming those files directly is allowed in principle. Opus may add "Arabic with English, read aloud" only if the file addresses come from the site's own published listing, not from a guessed pattern. Lower priority than hadith.
+
+## Hadith probe result (Nov 30, 2026, 22:40 ET, Opus). FABLE CHECKPOINT: confirm H4 and H5 before any build.
+Done: H1 and order item 1. Not built: relay route, Hadith screens, hadith duas. sunnahsource.org not used.
+
+Key (H1)
+- `SUNNAH_API_KEY` saved to the relay through `11_Sunnah_Key.bat` (Cloudflare's own hidden prompt). Relay secret names now: QF_CLIENT_ID, QF_CLIENT_SECRET, APP_KEY, SUNNAH_API_KEY. Relay code unchanged.
+- Caution: the first probe run was refused (HTTP 403, Forbidden). The second, with a right-click paste, worked (40 characters, letters and digits). The relay copy was pasted the first way, so it may be bad. It cannot be read back. Reef reruns `11_Sunnah_Key.bat` with a right-click paste before the relay route is tested.
+
+Paths: CONFIRMED from sunnah.com's own `spec.v1.yml` in github.com/sunnah-com/api (commit 8fdbe7a, Oct 19, 2026) and by the probe. sunnah.stoplight.io did not load for Opus (script page). Base `https://api.sunnah.com/v1`, header `X-API-Key`, paging `limit` (max 100, default 50) and `page`.
+- `/collections`, `/collections/{name}`, `/collections/{name}/books`, `/collections/{name}/books/{bookNumber}`, `/collections/{name}/books/{bookNumber}/chapters`, `/collections/{name}/books/{bookNumber}/chapters/{chapterId}`, `/collections/{name}/books/{bookNumber}/hadiths`, `/collections/{name}/hadiths/{hadithNumber}`
+- Also: `/hadiths`, `/hadiths/{urn}`, `/hadiths/urns`, `/hadiths/refs` (several `collection:number` refs in one call: useful for H7), `/hadiths/random`.
+- NO search endpoint.
+
+Collections: 27. Bukhari (`bukhari`): 7291 total, 7277 available, 97 books. Muslim (`muslim`): 7470 total, 7459 available, 57 books. 9 collections show 0 available (darimi, ibnkhuzayma, ibnhibban, hakim, abdurrazzaq, ibnabishayba, daraqutni, bayhaqi, nasaikubra). `hasBooks` and `hasChapters` are the strings "yes" or "no". `hisn` (Hisn al-Muslim, 268) and `nawawi40` (42) exist, no books.
+
+Field names (no values)
+- Collection: name, hasBooks, hasChapters, totalHadith, totalAvailableHadith, collection[] {lang, title, shortIntro}
+- Book: bookNumber (string), book[] {lang, name}, hadithStartNumber, hadithEndNumber, numberOfHadith
+- Chapter: bookNumber, chapterId, chapter[] {lang, chapterNumber, chapterTitle, intro (text or null), ending (null so far)}
+- Hadith: collection, bookNumber, chapterId, hadithNumber (string), hadith[] {lang, chapterNumber, chapterTitle, urn (int), body, grades[] {grade, graded_by}}
+- Lists: data[], total, limit, previous, next.
+- Languages per hadith: `en` and `ar`, each with its own body, chapter title, urn and grades.
+
+Translator and grader (for H5)
+- NO translator field and no credit or source field anywhere. The English carries no translator name.
+- Grades: Bukhari 1 and Muslim 1: English grade "Sahih" with `graded_by` null; Arabic grade present with `graded_by` empty. Abu Dawud 1: English grade "Hasan Sahih" with `graded_by` "Al-Albani", Arabic grade and grader name also present. So the grader is given for the Sunan, not for Bukhari and Muslim.
+- `body` is HTML, not plain text: sunnah.com's own `text_transform.py` builds it with `<p>` and similar tags and puts a symbol in place of "PBUH". UNVERIFIED on live data: the probe logged lengths only.
+
+Rate limits: NO rate-limit headers and no cache headers. The API runs on Amazon API Gateway, and only request IDs come back. Our promise in issue #4540 (2 a second, 5,000 a day) stays the limit, and H3 stands.
+
+For Fable to decide
+1. H5 with no translator field: show "From sunnah.com" and the link only, or ask sunnah.com for the English translator credit first?
+2. H5 grade line: Bukhari and Muslim give "Sahih" with no grader. Show "Grade: Sahih" with no name, or the Arabic grade too?
+3. Body is HTML: render the tags as styling (bold, paragraphs) with nothing removed, or strip the tags? Either way, the words stay unchanged.
+4. Chapter `intro` text: show it as published, or leave it out?
+5. No search: H4 as written (browse, open by reference) needs no change.
