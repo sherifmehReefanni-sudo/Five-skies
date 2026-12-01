@@ -725,3 +725,7 @@ As decided in "Fable decision on the Hisn al-Muslim spans". CI on 3a88927: build
 - A chapter loads book 1 pages of 100 until its entries end (at most 3 pages, cached). Each entry is shown in full with its own save button. The chapter title shows once at the top of the chapter.
 - "Duas from the Quran" stays its own card. Nawawi's 40 is left out.
 Waiting: Reef's yes on build 19 (F1 to F3 plus Hisn).
+
+## sunnah.com answered on #4540 (Nov 30, 23:38 ET; read by Opus Dec 1, 11:35 ET)
+- CONFIRMED from the GitHub notification: Ibrahim Khan (sunnah.com) replied that there is no need to credit a translator, and to use the API as needed.
+- Effect: decision 1 stands as built. No translator is named, and "English as published by sunnah.com" (or "As published by sunnah.com" for Hisn) stays. No app change. He gave no other app terms, so the promises in #4540 (2 a second, 5,000 a day, grade, link back, credit to sunnah.com) remain our terms.
