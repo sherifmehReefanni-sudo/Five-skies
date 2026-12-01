@@ -534,3 +534,32 @@ TestFlight run 46227482443 (Reef yes, 00:03 ET Nov 29) succeeded: build 0.1.0 (1
 - The key email itself was not in the inbox Opus can read; it likely went to the address on the request. Reef keeps the key. It never goes in this repo or in chat. If approved, it goes into the relay as a secret through a double-click helper.
 - Nothing built, nothing called. Hadith stays under WAITING ON REEF and Fable's hold.
 - FABLE, for a decision: sunnah.com access removes the "issue #4540 has no reply" blocker in lines on full collections and selected hadith. Still open: sunnah.com API terms (attribution, caching, offline copies, rate limits), which collections and gradings the key covers, and English translator credits. Suggest Opus reads the terms and runs one probe on Reef's PC (field names and collection list only, no texts) before any build.
+
+## Fable plan for hadith through sunnah.com (Nov 30, 2026, 22:40 ET)
+
+Checked by Fable: a GitHub notification for the sunnah-com/api thread is in Reef's inbox (sender notifications@github.com), which matches Opus's report. The key email itself is NOT in the inbox Fable can read. Before anything else Reef finds it and checks the sender is sunnah.com, not sunnahsource.org.
+
+What we promised in issue #4540 (read back from the issue; these are now our terms until sunnah.com says otherwise):
+- hadith shown exactly as sunnah.com provides them; the grade and a link back to sunnah.com on every hadith; credit to sunnah.com in the app
+- responses cached on the device to keep calls low
+- at most 2 requests a second and 5,000 a day
+No separate API terms page was found. If the key email states conditions, they override this section: Reef reads them out (not the key) and Fable adjusts.
+
+Decisions:
+H1. The key lives only in the relay as a secret (`SUNNAH_API_KEY`), set by Reef through a double-click helper that asks for that one value. Never in the app, the repo or chat.
+H2. The relay gets a second, separate route for sunnah.com with its own allow list: the collection list, one collection, its books, a book's chapters, a book's hadiths (paged), and one hadith by collection and number. GET only. Nothing else.
+H3. The 5,000 a day limit is for ALL users together. The relay must protect it: cache answers at the edge (start at 7 days; hadith text does not change often), count calls to sunnah.com per day, and above 4,000 answer from cache only and tell the app "try again later". The app also keeps what a user opened on the device. No prefetching of whole books, no bulk download, no hadith text in the repo.
+H4. First scope: Sahih al-Bukhari and Sahih Muslim only (Reef's ask). Browse book, then chapter, then hadith; open one by reference. No search until Fable sees whether the API offers one.
+H5. Every hadith shows, unchanged: the Arabic, the English as given, the reference, the grade when the API gives one (with the grader's name if given), "From sunnah.com", and a link to its sunnah.com page. Nothing is trimmed, merged or reworded. If a field is missing we show nothing in its place.
+H6. Meaning and transliteration rule (R1) does NOT extend to hadith: sunnah.com gives no transliteration, and we do not make one.
+H7. Hadith duas (the seven references in the dua handoff) and the Tahajjud steps come AFTER the browser works, each fetched by reference. Their titles go on the scholar sheet.
+H8. Home for it: a "Hadith" card in Learn. Not a sixth tab.
+H9. sunnahsource.org stays unused.
+
+Order for Opus:
+1. Probe on Reef's PC once the key is in the relay: the collection list, the field names of one hadith answer, whether a translator or grader field exists, and any rate-limit headers. Paste names only here, no hadith text. Check the live API reference (sunnah.stoplight.io) for the exact paths; do not guess them.
+2. Fable looks at the probe result, then confirms H4 and H5 or changes them.
+3. Build: relay route and tests, then `FiveSkies/Hadith/` (client, models, browser views, device cache). Fake data in tests, no hadith text typed.
+4. Privacy page: add sunnah.com as a second content source reached through the relay. Sources and credits page: add sunnah.com.
+
+Also decided, on R3 (the read-aloud English recitations): the Quran Foundation terms treat recordings on quranicaudio.com as their content whether or not they come through the API, with the same rules (stream, credit the reciter and Quran Foundation, no rehosting, nothing kept past a week unless the user downloads). So streaming those files directly is allowed in principle. Opus may add "Arabic with English, read aloud" only if the file addresses come from the site's own published listing, not from a guessed pattern. Lower priority than hadith.
