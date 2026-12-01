@@ -5,6 +5,7 @@ import SwiftUI
 struct SourcesView: View {
     private let tanzilURL = URL(string: "https://tanzil.net")
     private let geoNamesURL = URL(string: "https://www.geonames.org")
+    private let sunnahURL = URL(string: "https://sunnah.com")
 
     @EnvironmentObject private var translations: TranslationStore
 
@@ -35,6 +36,22 @@ struct SourcesView: View {
                         Text(verbatim: TranslationText.attribution(name: summary.name, authorName: summary.authorName))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(MorePalette.secondaryText)
+                    }
+                }
+
+                card {
+                    Text("Hadith: from sunnah.com, through their API, with their permission. Each hadith is shown as published, with its reference, its grade when sunnah.com gives one, and a link to its page. The English is as published by sunnah.com.")
+                    if let sunnahURL {
+                        Link(destination: sunnahURL) {
+                            HStack(spacing: 6) {
+                                Text(verbatim: "sunnah.com")
+                                Image(systemName: "arrow.up.right")
+                                    .accessibilityHidden(true)
+                            }
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(MorePalette.gold)
+                        }
+                        .accessibilityIdentifier("sourcesSunnahLink")
                     }
                 }
 

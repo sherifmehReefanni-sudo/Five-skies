@@ -624,3 +624,21 @@ Fable checkpoint in this round: only if the tag probe finds a tag that carries m
 - Posted as a comment on sunnah-com/api issue #4540 from Reef's GitHub account, through his browser: thanks, a restatement of what we promised (shown as returned, grade, credit, link back, key on our server, cached), and one question: which translator credit to show for the English of Bukhari, Muslim, Hisn al-Muslim and Nawawi's 40, or whether "English as published by sunnah.com" is right. Also asked for any other app terms. The issue stays closed. CONFIRMED on screen after posting.
 - Until they answer, decision 1 stands: no translator named.
 - Reef decided: no letter to the ISMC imam. AMJA is the only review contact; its only written route is the contact form on amjaonline.org, so the first message is a short opener asking where to send the 16 questions. Not sent yet.
+## Hadith round built (Nov 30, 2026, Opus)
+H13: done. Reef reran `11_Sunnah_Key.bat` with a right-click paste (23:19). Secret names: QF_CLIENT_ID, QF_CLIENT_SECRET, APP_KEY, SUNNAH_API_KEY.
+
+Tag probe (item 3), names only, 434 hadith (Bukhari books 1, 2, 3, 60; Muslim books 1, 5) and their chapters:
+- Bukhari and Muslim bodies, English: `p`, `br`, `a` (with `href`, 1 each), `i` (Muslim, 3). Arabic: `p`, `a` (1). Chapter intros: `p` only. Arabic chapter titles: `a` (4). No entities, no comments, no tables, no footnotes. Nothing that carries meaning the allow list would lose, so no Fable stop.
+- Allow list as built: `p`, `br` paragraph breaks; `b`, `strong` bold; `i`, `em` italic; `a` words kept, address dropped; `script`, `style` dropped whole; any other tag dropped with its words kept. Chapter titles go through the same parser, because of the `a` tags.
+- FABLE, for H14 (not needed now): Hisn al-Muslim's intro uses `sup` (25 times), which looks like footnote numbers, so it does carry meaning. The parser keeps the numbers in order as plain text. Decide before H14 whether to show them raised and where the notes are. Also: `hisn` lists 2 books, and the first ("introduction") has 0 hadith. `nawawi40` lists 0 books, and `/collections/nawawi40/hadiths/1` answers 404. Both need their own route check before H14.
+
+Relay route (H2, H3, H10, H15): `relay/src/sunnah.js`, wired in `relay/src/index.js`, tests in `relay/test/sunnah.test.mjs` (37 relay tests pass).
+- `/sunnah/v1/` with an allow list: collection, books, a book's chapters, a book's hadiths (paged, limit 1 to 100, page 1 to 1000), one hadith by number, and `hadiths/refs` (up to 10 refs). GET and HEAD only. Collections: bukhari, muslim, hisn, nawawi40. Unknown query keys are refused, and the query is rebuilt in a fixed order, so the cache key never holds a key.
+- Edge cache 7 days for 200 answers, 1 day for "not found". Only the body and content type come from sunnah.com.
+- Budget: a Durable Object `SunnahBudget` (SQLite-backed, Free plan) counts calls to sunnah.com for everyone. At most 2 a second (the relay waits once, then answers 429). From 4,000 in a UTC day it answers from cache only, with 503 `daily_limit` and Retry-After set to UTC midnight. If the key or the budget is missing, it answers 503 and calls nobody.
+- Deploy: `14_Deploy_Hadith_Route.bat` on Reef's PC. Result below.
+
+App: `FiveSkies/Hadith/` (models, markup parser, device store, provider, home, books, book, detail views), `HadithTests`, `HadithUITests`. Learn card "Hadith" (`learnOpenHadith`). `RelayClient.url` accepts `/sunnah/v1/` paths as given. Sources page and privacy page updated (Hadith section; the relay keeps copies of answers for up to 7 days and a daily count, with nothing about the user).
+- Device store (H11): 30 days, 20 MB cap, oldest out first; saved hadith kept until removed, and they open offline.
+- Two choices for Fable to veto: (1) `br` starts a new line inside the paragraph rather than a new paragraph, which is closer to the source than answer 3's wording. (2) When the Arabic side names a grader, it shows in brackets after the Arabic grade, as given.
+- UNVERIFIED: the hadith page link format `https://sunnah.com/{collection}:{number}`. It is built in one place (`HadithLinks.pageURL`). Check one link on the phone.

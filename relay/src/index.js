@@ -3,6 +3,10 @@
 // The relay stores no Quran content; only small metadata lists are edge cached.
 
 import { TokenManager, TokenError } from "./token.js";
+import { handleSunnah } from "./sunnah.js";
+
+// Durable Object classes must be exported from the main module.
+export { SunnahBudget } from "./sunnah.js";
 
 const ENVIRONMENTS = {
   prelive: {
@@ -290,6 +294,11 @@ export default {
       if (!safeEqual(given, env.APP_KEY)) {
         return json(401, { error: "unauthorized" });
       }
+    }
+
+    // sunnah.com hadith (HANDOFF H2): its own route and allow list.
+    if (url.pathname.startsWith("/sunnah/")) {
+      return handleSunnah(request, env, ctx, url);
     }
 
     const sub = safeSubPath(request.url, url.pathname);

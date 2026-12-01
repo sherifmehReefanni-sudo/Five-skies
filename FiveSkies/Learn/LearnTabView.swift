@@ -5,7 +5,7 @@ import SwiftUI
 /// opens in the Quran tab through `QuranNavigator`.
 struct LearnTabView: View {
     enum Destination: Hashable {
-        case review, path, memorize, duas, prophets, words, plan
+        case review, path, memorize, duas, prophets, hadith, words, plan
     }
 
     @EnvironmentObject private var quran: QuranStore
@@ -17,6 +17,7 @@ struct LearnTabView: View {
 
     @State private var path: [Destination] = []
     @State private var wordsProvider: (any AyahWordsProviding)? = AyahWordsProviderFactory.live()
+    @State private var hadithProvider: (any HadithProviding)? = HadithProviderFactory.live()
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -65,6 +66,14 @@ struct LearnTabView: View {
                         identifier: "learnOpenProphets"
                     ) {
                         LearnCardLine(text: "The Quran's own telling")
+                    }
+                    card(
+                        .hadith,
+                        symbol: "book.closed",
+                        title: "Hadith",
+                        identifier: "learnOpenHadith"
+                    ) {
+                        LearnCardLine(text: "Sahih al-Bukhari and Sahih Muslim, from sunnah.com")
                     }
                     card(
                         .words,
@@ -160,6 +169,8 @@ struct LearnTabView: View {
                 QuranDuasView(data: data, onOpen: open)
             case .prophets:
                 ProphetsView(data: data, onOpen: openToLearn)
+            case .hadith:
+                HadithHomeView(provider: hadithProvider)
             case .words:
                 CommonWordsView(data: data, provider: wordsProvider, onOpen: open)
             case .plan:

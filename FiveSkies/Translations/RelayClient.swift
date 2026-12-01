@@ -102,6 +102,8 @@ struct RelayHealth: Decodable, Equatable, Sendable {
 struct RelayClient: RelayFetching {
     static let appKeyHeader = "x-app-key"
     static let contentPrefix = "/content"
+    /// The relay's sunnah.com route (HANDOFF H2). Paths under it are sent as given.
+    static let sunnahPrefix = "/sunnah/v1/"
 
     let config: RelayConfig
     let session: URLSession
@@ -118,13 +120,13 @@ struct RelayClient: RelayFetching {
     }
 
     /// Joins the relay base, `/content` and a relative API path.
-    /// Accepts `/api/v4/...` (as Content Sync returns it) and `/content/api/v4/...`.
+    /// Accepts `/api/v4/...` (as Content Sync returns it), `/content/api/v4/...` and `/sunnah/v1/...`.
     /// The path and query are kept exactly as given, so cursors are never re-encoded.
     static func url(base: URL, relativePath: String) throws -> URL {
         let path: String
         if relativePath.hasPrefix("/api/v4/") {
             path = contentPrefix + relativePath
-        } else if relativePath.hasPrefix("/content/api/v4/") {
+        } else if relativePath.hasPrefix("/content/api/v4/") || relativePath.hasPrefix(sunnahPrefix) {
             path = relativePath
         } else {
             throw RelayError.invalidPath

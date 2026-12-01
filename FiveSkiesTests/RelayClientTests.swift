@@ -112,9 +112,17 @@ final class RelayClientTests: XCTestCase {
         )
     }
 
+    func testSunnahPathsAreSentAsGiven() throws {
+        let base = try XCTUnwrap(URL(string: "https://relay.example.test"))
+        XCTAssertEqual(
+            try RelayClient.url(base: base, relativePath: "/sunnah/v1/collections/bukhari/books?limit=100&page=1").absoluteString,
+            "https://relay.example.test/sunnah/v1/collections/bukhari/books?limit=100&page=1"
+        )
+    }
+
     func testAbsoluteAndUnsafePathsAreRejected() throws {
         let base = try XCTUnwrap(URL(string: "https://relay.example.test"))
-        for path in ["https://other.example.test/api/v4/x", "api/v4/resources", "/api/v3/resources", "/api/v4/../secret", "/api/v4/a?next=https://other.example.test"] {
+        for path in ["https://other.example.test/api/v4/x", "api/v4/resources", "/api/v3/resources", "/api/v4/../secret", "/api/v4/a?next=https://other.example.test", "/sunnah/v2/collections", "/sunnah/v1/../content/api/v4/x"] {
             XCTAssertThrowsError(try RelayClient.url(base: base, relativePath: path), path) { error in
                 XCTAssertEqual(error as? RelayError, .invalidPath)
             }

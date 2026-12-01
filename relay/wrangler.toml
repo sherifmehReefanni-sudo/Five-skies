@@ -4,6 +4,7 @@
 #   npx wrangler secret put QF_CLIENT_ID       # Quran Foundation client id
 #   npx wrangler secret put QF_CLIENT_SECRET   # Quran Foundation client secret
 #   npx wrangler secret put APP_KEY            # optional shared key the app sends as x-app-key
+#   npx wrangler secret put SUNNAH_API_KEY     # sunnah.com API key (route /sunnah/v1/)
 
 name = "five-skies-relay"
 main = "src/index.js"
@@ -23,3 +24,13 @@ namespace_id = "5151"
   [ratelimits.simple]
   limit = 120
   period = 60
+
+# Counts calls to sunnah.com for all users together (HANDOFF H3: under 5,000 a day).
+# SQLite-backed Durable Object, available on the Workers Free plan.
+[[durable_objects.bindings]]
+name = "SUNNAH_BUDGET"
+class_name = "SunnahBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SunnahBudget"]
