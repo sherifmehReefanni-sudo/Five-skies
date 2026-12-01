@@ -729,3 +729,4 @@ Waiting: Reef's yes on build 19 (F1 to F3 plus Hisn).
 ## sunnah.com answered on #4540 (Nov 30, 23:38 ET; read by Opus Dec 1, 11:35 ET)
 - CONFIRMED from the GitHub notification: Ibrahim Khan (sunnah.com) replied that there is no need to credit a translator, and to use the API as needed.
 - Effect: decision 1 stands as built. No translator is named, and "English as published by sunnah.com" (or "As published by sunnah.com" for Hisn) stays. No app change. He gave no other app terms, so the promises in #4540 (2 a second, 5,000 a day, grade, link back, credit to sunnah.com) remain our terms.
+TestFlight run 46692755969 (Reef yes, 11:34 ET Dec 1) succeeded: build 0.1.0 (19), commit 7d53864, app code as 3a88927 (F1 to F3, Hisn al-Muslim).
