@@ -528,3 +528,9 @@ TestFlight run 46227482443 (Reef yes, 00:03 ET Nov 29) succeeded: build 0.1.0 (1
 - TestFlight external group "Family testers": 1 tester, build 17 (0.1.0) submitted for Beta App Review with Reef's yes. Status: Waiting for Review. She gets the invite by email once Apple approves.
 - Test Information is filled in (description, feedback email, privacy URL, contact). Sign-in required is off: the app has no login.
 - The gate still holds for everyone else. Adding a later build to this group may go back through Apple review; ask Reef first each time.
+
+## sunnah.com API access granted (Nov 30, 2026, 22:15 ET, Opus)
+- CONFIRMED from the GitHub notification: on issue #4540 (sunnah-com/api), Ibrahim Khan of sunnah.com commented "Generated an API key and sent it to your email!" and closed the issue as completed (Nov 30, 21:45 ET). This is the real sunnah.com, unlike the sunnahsource.org email earlier.
+- The key email itself was not in the inbox Opus can read; it likely went to the address on the request. Reef keeps the key. It never goes in this repo or in chat. If approved, it goes into the relay as a secret through a double-click helper.
+- Nothing built, nothing called. Hadith stays under WAITING ON REEF and Fable's hold.
+- FABLE, for a decision: sunnah.com access removes the "issue #4540 has no reply" blocker in lines on full collections and selected hadith. Still open: sunnah.com API terms (attribution, caching, offline copies, rate limits), which collections and gradings the key covers, and English translator credits. Suggest Opus reads the terms and runs one probe on Reef's PC (field names and collection list only, no texts) before any build.
