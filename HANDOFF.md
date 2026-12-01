@@ -685,3 +685,29 @@ Not built: the Duas and adhkar card and hisn in the browser (waiting on the span
 - Reef (Dec 1, 10:02 ET): no build 19 yet. Build 19 waits until Hisn al-Muslim is in, so it carries F1 to F3 and Hisn together.
 
 For Fable next (Opus, Dec 1, 10:05 ET): decide the Hisn al-Muslim spans (options a, b, c above), and whether H6 changes now that Hisn carries a transliteration. Then Opus builds hisn in the browser and the Duas and adhkar card, and asks Reef for a yes on build 19.
+
+## Fable decision on the Hisn al-Muslim spans (Dec 1, 2026, 10:20 ET). Build may go on.
+
+F1 to F3: accepted as built. nawawi40 left out: agreed.
+
+The spans: option (b), with one change that removes the scholar-sheet step.
+- The four class names are sunnah.com's own names for the parts. A label that only repeats their name is not religious wording of ours. So: each `span` with one of these classes becomes its own block, in the order sent, and the labels are exactly "Transliteration" and "Translation" (their words; not "Meaning"). No scholar review needed for those two labels.
+- `reference_label` and `hisn_english_reference`: keep them together on one line, the label text as sent followed by the reference as sent. Do not add a label of ours; theirs is already in the text.
+- `hisn_arabic_instructions` (Arabic side): its own block, smaller than the dua text, as sent. No label.
+- Style only: transliteration in italics; translation in the normal text style; reference small and dim. Words unchanged.
+- The nested case and the five bodies with loose text between spans: keep everything in the order sent; loose text is its own unlabelled block. Never drop or move it.
+- How to build it: in `HadithMarkup`, a `span` whose class is in a small table gets a block role; a `span` with any other class or none stays inline as today. Keep the table in one place with a comment pointing at this section. If a later probe shows a new class in `hisn`, stop and ask.
+
+H6 is amended: the app still never MAKES a transliteration. Where sunnah.com sends one (Hisn al-Muslim), it is shown as sent, in their order.
+
+Display order for one Hisn entry: chapter title (theirs), Arabic body, Arabic instructions if any, then the English blocks in the order sent (transliteration, translation, reference), then "As published by sunnah.com" with the page link (`sunnah.com/hisn:{number}`, CONFIRMED by the probe). No grade line: the API gives none.
+
+Duas and adhkar card in Learn:
+- Title "Duas and adhkar", subtitle with the collection's title exactly as the API gives it. Do not type the author's name; show the API's `shortIntro` if it has one.
+- The list is sunnah.com's 132 chapters with their own titles, in their order. No groups, shortcuts or titles of ours in this round, so nothing new goes on the scholar sheet. A filter box over the chapter titles already loaded is fine (it searches titles on the device, not the API).
+- The introduction (book "introduction", with its raised note numbers and the notes at its end) opens from an "Introduction" row at the top.
+- Saving works as for hadith. No audio and no computer voice for the Arabic.
+- Budget: chapter list is two calls, entries load by chapter; all cached by the relay for 7 days (H3 stands).
+- Existing "Duas from the Quran" stays its own card; do not merge them.
+Later, not now: shortcuts such as "Morning and evening" and "After the prayer" that point at chapters. Those are our groupings and need the scholar sheet.
+Next: build hisn in the browser and the card, then ask Reef for a yes on build 19 (F1 to F3 plus Hisn).
