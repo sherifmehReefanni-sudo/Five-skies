@@ -134,11 +134,12 @@ struct ShareCardView: View {
     }
 
     private var isLong: Bool {
-        ayah.text.count > Self.longAyahLength
+        ayah.displayText.count > Self.longAyahLength
     }
 
+    /// The same text the reader shows: ayah 1 without the basmala where it is a header.
     private var art: ShareCardArt {
-        ShareCardArt(text: ayah.text, reference: reference, sky: sky, format: format)
+        ShareCardArt(text: ayah.displayText, reference: reference, sky: sky, format: format)
     }
 
     var body: some View {

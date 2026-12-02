@@ -170,6 +170,8 @@ struct HadithRowLabel: View {
     let detail: String?
     /// When set, the detail is cut by the layout after this many lines (a preview); nil shows it whole.
     var detailLineLimit: Int? = nil
+    /// A small dim line of our own under the detail, such as a book's hadith count.
+    var footnote: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
@@ -195,6 +197,13 @@ struct HadithRowLabel: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                if let footnote, !footnote.isEmpty {
+                    Text(verbatim: footnote)
+                        .font(.footnote)
+                        .foregroundStyle(MorePalette.secondaryText)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
@@ -207,6 +216,128 @@ struct HadithRowLabel: View {
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .moreGlass(.dark, cornerRadius: 22)
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// "Go to hadith number" for one collection: a field and an Open button. The number is sent as typed
+/// (spaces around it removed); a shape sunnah.com never uses shows a short hint instead of opening.
+/// Identifiers: "{prefix}Field-{collection}", "{prefix}Open-{collection}", "{prefix}Invalid-{collection}".
+struct HadithGoToField: View {
+    let collection: String
+    let collectionTitle: String
+    let identifierPrefix: String
+    let onOpen: (String) -> Void
+
+    @State private var text = ""
+    @State private var invalid = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(HadithLibraryText.goToTitle)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(MorePalette.secondaryText)
+            HStack(spacing: 10) {
+                TextField("Number", text: binding)
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { open() }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .moreGlass(.light, cornerRadius: 14)
+                    .accessibilityLabel(Text(verbatim: "Hadith number in \(collectionTitle)"))
+                    .accessibilityIdentifier("\(identifierPrefix)Field-\(collection)")
+                Button {
+                    open()
+                } label: {
+                    Text("Open")
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(MorePalette.ink)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(MorePalette.goldGradient))
+                }
+                .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
+                .disabled(trimmed.isEmpty)
+                .accessibilityIdentifier("\(identifierPrefix)Open-\(collection)")
+            }
+            if invalid {
+                Text(HadithError.invalidNumber.userMessage)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("\(identifierPrefix)Invalid-\(collection)")
+            }
+        }
+    }
+
+    private var binding: Binding<String> {
+        Binding(
+            get: { text },
+            set: { value in
+                text = value
+                invalid = false
+            }
+        )
+    }
+
+    private var trimmed: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func open() {
+        guard !trimmed.isEmpty else { return }
+        guard let number = HadithLibraryText.goToNumber(text) else {
+            invalid = true
+            return
+        }
+        invalid = false
+        onOpen(number)
+    }
+}
+
+/// "Continue where you left off" with the reference under it. Opens that hadith by number.
+struct HadithContinueRow: View {
+    let reference: String
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "bookmark.circle")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(QuranPalette.gold)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(HadithLibraryText.continueTitle)
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: reference)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(MorePalette.secondaryText)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .moreGlass(.light, cornerRadius: 16)
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
     }
 }
 

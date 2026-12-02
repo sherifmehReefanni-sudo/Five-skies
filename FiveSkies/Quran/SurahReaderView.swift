@@ -115,7 +115,13 @@ struct SurahReaderView: View {
                             .environment(\.layoutDirection, .rightToLeft)
                             .quranSpeechLanguage("ar")
                             .accessibilityIdentifier("basmalaHeader")
+                        // The header's aids are those of 1:1 (FABLE approved, D1). Not shown for
+                        // surah 9 (no header) or surah 1 (ayah 1 shows its own).
+                        AyahAidsView(sura: 1, ayah: 1)
                     }
+
+                    // Once per screen, not under every ayah.
+                    AyahAidsNotice()
 
                     ForEach(ayahs, id: \.number) { ayah in
                         ayahButton(ayah, data: data, size: size)

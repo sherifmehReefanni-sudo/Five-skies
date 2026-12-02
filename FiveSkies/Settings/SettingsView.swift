@@ -126,6 +126,10 @@ struct SettingsView: View {
                             }
                         }
                         footnote("On iOS 26 this uses a real alarm. On earlier versions it is a notification and follows your Focus settings.")
+                        adhanLabLink
+                            .padding(.top, 12)
+                        draftContentLink
+                            .padding(.top, 12)
                     }
 
                     sectionTitle("Calculation")
@@ -270,6 +274,53 @@ struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("matchMosqueLink")
+    }
+
+    /// Opens the draft content switch (stories not yet reviewed by a scholar).
+    private var draftContentLink: some View {
+        SettingsCard {
+            NavigationLink {
+                StoriesDraftSettingsView(showsDone: false)
+            } label: {
+                HStack(spacing: 12) {
+                    Text("Draft content")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("draftContentLink")
+        }
+    }
+
+    /// Opens the adhan sound test (AdhanLabView), a test screen for the owner.
+    private var adhanLabLink: some View {
+        SettingsCard {
+            NavigationLink {
+                AdhanLabView()
+            } label: {
+                HStack(spacing: 12) {
+                    Text("Adhan sound test")
+                        .font(.subheadline.weight(.bold))
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Color(hex: 0xFFE0A3))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("adhanLabLink")
+        }
     }
 
     /// A row with a bold title and a menu picker on the right.

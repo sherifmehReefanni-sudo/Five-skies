@@ -149,7 +149,7 @@ struct TasbihView: View {
                     Label("Reset", systemImage: "arrow.counterclockwise")
                         .font(.subheadline.weight(.heavy))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .moreGlass(.light, cornerRadius: 22)
+                        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tasbihReset")
@@ -181,7 +181,7 @@ struct TasbihView: View {
             .tint(MorePalette.mint)
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
             .accessibilityIdentifier("tasbihHaptics")
         }
     }
@@ -198,13 +198,13 @@ struct TasbihView: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
-        .moreGlass(.light, cornerRadius: 22)
+        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
     private func pill(selected: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if selected {
             shape.fill(MorePalette.goldGradient)
                 .overlay(shape.strokeBorder(Color.white, lineWidth: 1))
@@ -230,7 +230,7 @@ struct TasbihView: View {
                 goalMenu
             }
             Text(verbatim: String(total))
-                .font(.system(size: 44, weight: .black))
+                .moreScaledFont(size: 44, weight: .black)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -258,9 +258,9 @@ struct TasbihView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
                 .stroke(MorePalette.mint, lineWidth: 3)
                 .blur(radius: 3)
                 .modifier(PulseEffect(progress: goalPulse, growth: 0.03))
@@ -332,7 +332,7 @@ struct TasbihView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dhikrWeekChart")
     }
@@ -347,7 +347,7 @@ struct TasbihView: View {
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(MorePalette.secondaryText)
             Spacer(minLength: 0)
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous)
                 .fill(isToday ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.white.opacity(0.55)))
                 .frame(height: value > 0 ? max(height, 6) : 3)
                 .opacity(value > 0 ? 1 : 0.4)

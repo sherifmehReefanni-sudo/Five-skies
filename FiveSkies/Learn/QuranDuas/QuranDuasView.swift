@@ -89,6 +89,8 @@ struct QuranDuasView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
 
+                AyahAidsNotice()
+
                 ForEach(QuranDuas.groups) { group in
                     MoreCaption(text: group.title)
                         .padding(.top, 8)
@@ -119,8 +121,9 @@ struct QuranDuasView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("quranDuas")
         .task {
-            // Reef, Nov 28: duas show the meaning and the transliteration.
-            await translations.turnOnReadingAids()
+            // Reef, Nov 28: duas show the meaning and the transliteration. Only what is missing
+            // is downloaded; the Reading sheet switches are left as the user set them (D1).
+            await translations.fillMissingReadingAids()
         }
     }
 

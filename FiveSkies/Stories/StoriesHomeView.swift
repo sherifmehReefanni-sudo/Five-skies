@@ -1,0 +1,196 @@
+import SwiftUI
+
+/// Stories and lessons: the collections the relay sends, grouped in the app's fixed order.
+/// A row opens the reader. Pushed inside the Learn tab's NavigationStack.
+/// All titles, intros and text come from the fetched document; the app types none of it.
+struct StoriesHomeView: View {
+    static let title = "Stories and lessons"
+
+    let data: QuranData
+    let hadithProvider: (any HadithProviding)?
+    let onOpen: (QuranReaderTarget) -> Void
+
+    @ObservedObject private var store = StoriesStore.shared
+
+    init(data: QuranData, hadithProvider: (any HadithProviding)?, onOpen: @escaping (QuranReaderTarget) -> Void) {
+        self.data = data
+        self.hadithProvider = hadithProvider
+        self.onOpen = onOpen
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                MoreScreenTitle(text: Self.title, identifier: "storiesTitle")
+
+                if let document = store.document {
+                    if StoriesGate.showsDraftBanner(reviewed: document.reviewed) {
+                        StoriesDraftBanner(identifier: "storiesDraftBanner")
+                    }
+                    let collections = document.shownCollections
+                    if collections.isEmpty {
+                        message(StoriesStore.noContentMessage)
+                    }
+                    ForEach(collections) { collection in
+                        collectionGroup(collection)
+                    }
+                } else {
+                    switch store.phase {
+                    case .failed(let text):
+                        HadithErrorCard(message: text, identifier: "storiesError") {
+                            Task { await store.refresh(force: true) }
+                        }
+                    case .loading, .idle:
+                        HadithLoadingCard(identifier: "storiesLoading")
+                    }
+                }
+
+                if store.showDrafts {
+                    NavigationLink {
+                        StoriesDraftSettingsView(showsDone: false)
+                    } label: {
+                        Label("Draft settings", systemImage: "gearshape")
+                            .font(.footnote.weight(.heavy))
+                            .foregroundStyle(QuranPalette.gold)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("storiesDraftSettingsLink")
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 28)
+        }
+        .quranSkyBackground()
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("stories")
+        .refreshable {
+            await store.refresh(force: true)
+        }
+        .task {
+            await store.refreshIfDue()
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(MorePalette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .moreGlass(.dark, cornerRadius: 20)
+            .accessibilityIdentifier("storiesEmpty")
+    }
+
+    @ViewBuilder
+    private func collectionGroup(_ collection: StoryCollection) -> some View {
+        let kind = collection.kind
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: kind?.symbol ?? "book")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(QuranPalette.gold)
+                    .accessibilityHidden(true)
+                Text(verbatim: kind?.groupTitle ?? collection.title)
+                    .font(.title3.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                Text(verbatim: "\(store.readCount(in: collection)) of \(collection.items.count) read")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(MorePalette.secondaryText)
+            }
+            if !collection.title.isEmpty, collection.title != kind?.groupTitle {
+                Text(verbatim: collection.title)
+                    .font(.subheadline.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let intro = collection.intro, !intro.isEmpty {
+                Text(verbatim: intro)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(collection.items) { story in
+                NavigationLink {
+                    StoryReaderView(
+                        collectionID: collection.id,
+                        story: story,
+                        data: data,
+                        hadithProvider: hadithProvider,
+                        onOpen: onOpen
+                    )
+                } label: {
+                    StoryRow(story: story, progress: store.progress(collection: collection.id, story: story.id))
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityIdentifier("storyRow-\(collection.id)-\(story.id)")
+            }
+        }
+        .padding(.top, 6)
+        .accessibilityIdentifier("storiesGroup-\(collection.id)")
+    }
+}
+
+private struct StoryRow: View {
+    let story: Story
+    let progress: StoryProgress
+
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: story.title)
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle = story.subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MorePalette.secondaryText)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(verbatim: statusText)
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(QuranPalette.gold)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: progress.isRead ? "checkmark.circle.fill" : "chevron.right")
+                .font(progress.isRead ? .body.weight(.bold) : .footnote.weight(.bold))
+                .foregroundStyle(progress.isRead ? QuranPalette.gold : MorePalette.secondaryText)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: 22)
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var statusText: String {
+        StoryRowText.status(
+            minutesText: story.minutesText,
+            progress: progress,
+            sectionCount: story.sections.count
+        )
+    }
+}
+
+/// The small status line on a story row.
+enum StoryRowText {
+    static func status(minutesText: String?, progress: StoryProgress, sectionCount: Int) -> String {
+        var parts: [String] = []
+        if let minutesText { parts.append(minutesText) }
+        if progress.isRead {
+            parts.append("Read")
+        } else if progress.furthestSection != nil {
+            let percent = Int((progress.fraction(sectionCount: sectionCount) * 100).rounded())
+            parts.append("\(percent)% read")
+        }
+        return parts.isEmpty ? "Not started" : parts.joined(separator: " \u{00B7} ")
+    }
+}

@@ -13,16 +13,30 @@ protocol HadithProviding: Sendable {
     func savedHadith() -> [HadithBookmark]
     func isSaved(collection: String, number: String) -> Bool
     func setSaved(_ saved: Bool, hadith: Hadith, collection: String, number: String, collectionTitle: String)
+
+    /// "Continue where you left off": the last hadith opened in a collection, by reference only.
+    func lastOpened(collection: String) -> HadithResume?
+    func noteOpened(collection: String, number: String, book: String?)
 }
 
 /// sunnah.com through the Five Skies relay (`/sunnah/v1/...`), with the device copy in front.
 struct RelayHadithProvider: HadithProviding {
     private let client: any RelayFetching
     private let store: HadithStore
+    private let resume: HadithResumeStore
 
-    init(client: any RelayFetching, store: HadithStore) {
+    init(client: any RelayFetching, store: HadithStore, resume: HadithResumeStore = HadithResumeStore()) {
         self.client = client
         self.store = store
+        self.resume = resume
+    }
+
+    func lastOpened(collection: String) -> HadithResume? {
+        resume.resume(collection: collection)
+    }
+
+    func noteOpened(collection: String, number: String, book: String?) {
+        resume.note(collection: collection, number: number, book: book)
     }
 
     func collection(_ name: String) async throws -> HadithCollectionInfo {
@@ -121,6 +135,17 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
 
     private let lock = NSLock()
     private var saved: [String: (bookmark: HadithBookmark, hadith: Hadith)] = [:]
+    private var opened: [String: HadithResume] = [:]
+
+    func lastOpened(collection: String) -> HadithResume? {
+        lock.withLock { opened[collection] }
+    }
+
+    func noteOpened(collection: String, number: String, book: String?) {
+        guard HadithResumeStore.isKept(collection: collection, number: number) else { return }
+        let entry = HadithResume(collection: collection, number: number, bookNumber: book, openedAt: Date())
+        lock.withLock { opened[collection] = entry }
+    }
 
     static func title(for collection: String) -> String {
         collection == "muslim" ? "Sample Collection Two" : "Sample Collection One"

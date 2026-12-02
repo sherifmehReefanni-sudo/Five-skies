@@ -53,7 +53,7 @@ struct ZakatView: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 4)
-        .moreGlass(.light, cornerRadius: 24)
+        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
     }
 
     private var resultCard: some View {
@@ -61,7 +61,7 @@ struct ZakatView: View {
             Text("Zakat due")
                 .font(.subheadline.weight(.heavy))
             Text(ZakatCalculator.formatted(ZakatCalculator.zakatDue(inputs)))
-                .font(.system(size: 44, weight: .black))
+                .moreScaledFont(size: 44, weight: .black)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .accessibilityIdentifier("zakatDue")
@@ -73,11 +73,11 @@ struct ZakatView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
                 .fill(MorePalette.goldGradient)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
                 .strokeBorder(Color.white, lineWidth: 1)
         )
         .shadow(color: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
@@ -93,7 +93,7 @@ struct ZakatView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
     }
 
     private var inputs: ZakatInputs {

@@ -5,7 +5,7 @@ import SwiftUI
 /// opens in the Quran tab through `QuranNavigator`.
 struct LearnTabView: View {
     enum Destination: Hashable {
-        case review, path, memorize, duas, prophets, hadith, adhkar, words, plan
+        case review, path, memorize, duas, prophets, stories, hadith, adhkar, words, plan
     }
 
     @EnvironmentObject private var quran: QuranStore
@@ -18,6 +18,9 @@ struct LearnTabView: View {
     @State private var path: [Destination] = []
     @State private var wordsProvider: (any AyahWordsProviding)? = AyahWordsProviderFactory.live()
     @State private var hadithProvider: (any HadithProviding)? = HadithProviderFactory.live()
+    /// Stories and lessons. Hidden unless the content is reviewed or drafts are switched on (`StoriesGate`).
+    @ObservedObject private var stories = StoriesStore.shared
+    @State private var showsDraftSettings = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -67,6 +70,20 @@ struct LearnTabView: View {
                     ) {
                         LearnCardLine(text: "The Quran's own telling")
                     }
+                    if stories.isVisible {
+                        card(
+                            .stories,
+                            symbol: "text.book.closed",
+                            title: StoriesHomeView.title,
+                            identifier: "learnOpenStories"
+                        ) {
+                            LearnCardLine(
+                                text: stories.document?.reviewed == true
+                                    ? "Prophets, companions, history and how-tos"
+                                    : "Draft. Not yet reviewed."
+                            )
+                        }
+                    }
                     card(
                         .hadith,
                         symbol: "book.closed",
@@ -110,6 +127,15 @@ struct LearnTabView: View {
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: Destination.self) { destination in
                 screen(destination)
+            }
+            .task {
+                // At most once a day; with drafts off this asks for headers only.
+                await stories.refreshIfDue()
+            }
+            .sheet(isPresented: $showsDraftSettings) {
+                NavigationStack {
+                    StoriesDraftSettingsView(showsDone: true)
+                }
             }
         }
     }
@@ -177,6 +203,8 @@ struct LearnTabView: View {
                 QuranDuasView(data: data, onOpen: open)
             case .prophets:
                 ProphetsView(data: data, onOpen: openToLearn)
+            case .stories:
+                StoriesHomeView(data: data, hadithProvider: hadithProvider, onOpen: openToLearn)
             case .hadith:
                 HadithHomeView(provider: hadithProvider)
             case .adhkar:
@@ -207,7 +235,7 @@ struct LearnTabView: View {
 
     /// From Start here, the reader shows the meaning and the transliteration (Reef, Nov 28).
     private func openToLearn(_ target: QuranReaderTarget) {
-        Task { await translations.turnOnReadingAids() }
+        Task { await translations.fillMissingReadingAids() }
         navigator.open(target)
     }
 }

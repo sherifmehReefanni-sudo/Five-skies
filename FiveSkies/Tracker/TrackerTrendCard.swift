@@ -27,7 +27,7 @@ struct TrackerTrendCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private var summaryText: String {

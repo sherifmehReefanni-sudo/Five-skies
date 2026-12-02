@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The play modes in the player sheet (docs/LEARN_LISTEN_PLAN.md section 3): when this surah
-/// ends, repeat each ayah, recite after me, read the meaning, pause for prayer, and start over.
+/// The play modes on the player's Play options page (docs/LEARN_LISTEN_PLAN.md section 3).
+/// The three presets come first. One Custom row opens the detailed modes: when this surah ends,
+/// repeat each ayah, recite after me, read the meaning and pause for prayer.
 /// The options that follow single ayahs need timings, so they are greyed with a short note when
 /// there are none. Reading the meaning also needs a translation chosen in Aa.
 struct ListenPlayModesSection: View {
@@ -20,50 +21,98 @@ struct ListenPlayModesSection: View {
     var onReadingAids: (() -> Void)? = nil
 
     @State private var picks = 0
-    @State private var restarts = 0
+    /// Whether the detailed modes are showing under the Custom row.
+    @State private var showsCustom = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             presetsSection
-                .padding(.bottom, 8)
 
-            MoreCaption(text: "Play modes")
-                .padding(.horizontal, 4)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("playModes")
+            customRow
 
-            VStack(spacing: 0) {
-                surahEndMenu
-                if case .playSet(let first, let last) = player.modes.surahEnd {
-                    divider
-                    setPicker(title: "From", symbol: "arrow.right.to.line", selection: first, identifier: "playerSetFirst") { chosen in
-                        player.modes.surahEnd = ListenSetRange.changingFirst(chosen, last: last)
-                    }
-                    divider
-                    setPicker(title: "To", symbol: "arrow.left.to.line", selection: last, identifier: "playerSetLast") { chosen in
-                        player.modes.surahEnd = ListenSetRange.changingLast(chosen, first: first)
-                    }
-                }
-                divider
-                timedOptions
-                divider
-                toggleRow(
-                    symbol: "moon.stars.fill",
-                    title: "Pause for prayer",
-                    isOn: Binding(
-                        get: { player.modes.pausesForPrayer },
-                        set: { player.modes.pausesForPrayer = $0 }
-                    ),
-                    identifier: "playerPauseForPrayer"
-                )
-                .accessibilityHint("Pauses when a prayer time comes and offers to resume")
-                divider
-                startOverButton
+            if showsCustom {
+                customDetail
             }
-            .moreGlass(.dark, cornerRadius: 22)
         }
         .sensoryFeedback(.selection, trigger: picks)
-        .sensoryFeedback(.impact(weight: .light), trigger: restarts)
+        .onAppear {
+            if ListenModesDisclosure.startsOpen(preset: ListenPreset.matching(player.modes)) {
+                showsCustom = true
+            }
+        }
+    }
+
+    // MARK: - Custom
+
+    /// The one row that opens and closes the detailed modes. It shows as chosen when the saved
+    /// modes match no preset.
+    private var customRow: some View {
+        let isCustom = ListenPreset.matching(player.modes) == nil
+        return Button {
+            picks += 1
+            showsCustom.toggle()
+        } label: {
+            HStack(spacing: 14) {
+                optionIcon("slider.horizontal.3")
+                Text("Custom")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 8)
+                if isCustom {
+                    Text("On")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MorePalette.goldLight)
+                }
+                Image(systemName: showsCustom ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, MoreMetrics.cardPadding)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Custom")
+        .accessibilityValue(Text(verbatim: ListenModesDisclosure.spokenValue(isCustom: isCustom, isOpen: showsCustom)))
+        .accessibilityHint("Shows or hides the detailed play modes")
+        .accessibilityAddTraits(isCustom ? .isSelected : [])
+        .accessibilityIdentifier("presetCustom")
+    }
+
+    /// The detailed modes. The `playModes` identifier stays on the card that holds them.
+    private var customDetail: some View {
+        VStack(spacing: 0) {
+            surahEndMenu
+            if case .playSet(let first, let last) = player.modes.surahEnd {
+                divider
+                setPicker(title: "From", symbol: "arrow.right.to.line", selection: first, identifier: "playerSetFirst") { chosen in
+                    player.modes.surahEnd = ListenSetRange.changingFirst(chosen, last: last)
+                }
+                divider
+                setPicker(title: "To", symbol: "arrow.left.to.line", selection: last, identifier: "playerSetLast") { chosen in
+                    player.modes.surahEnd = ListenSetRange.changingLast(chosen, first: first)
+                }
+            }
+            divider
+            timedOptions
+            divider
+            toggleRow(
+                symbol: "moon.stars.fill",
+                title: "Pause for prayer",
+                isOn: Binding(
+                    get: { player.modes.pausesForPrayer },
+                    set: { player.modes.pausesForPrayer = $0 }
+                ),
+                identifier: "playerPauseForPrayer"
+            )
+            .accessibilityHint("Pauses when a prayer time comes and offers to resume")
+        }
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("playModes")
     }
 
     // MARK: - Quick start presets
@@ -71,16 +120,10 @@ struct ListenPlayModesSection: View {
     private var presetsSection: some View {
         let selected = ListenPreset.matching(player.modes)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                MoreCaption(text: "Quick start")
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("presetsHeader")
-                Spacer(minLength: 8)
-                if selected == nil {
-                    customChip(isSelected: true)
-                }
-            }
-            .padding(.horizontal, 4)
+            MoreCaption(text: "Quick start")
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("presetsHeader")
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
@@ -95,7 +138,7 @@ struct ListenPlayModesSection: View {
                 }
             }
 
-            Text(verbatim: selected?.subtitle ?? "Custom keeps the detailed controls below")
+            Text(verbatim: selected?.subtitle ?? ListenModesDisclosure.customSubtitle)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(MorePalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -160,12 +203,12 @@ struct ListenPlayModesSection: View {
                 .frame(maxWidth: .infinity, minHeight: stacked ? 64 : 48)
                 .background {
                     if selected {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                             .fill(MorePalette.goldGradient)
                     }
                 }
-                .moreGlass(.dark, cornerRadius: 18)
-                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .moreGlass(.dark, cornerRadius: MoreMetrics.controlRadius)
+                .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(!enabled)
@@ -203,33 +246,6 @@ struct ListenPlayModesSection: View {
                 Spacer(minLength: 0)
             }
         }
-    }
-
-    /// Shown selected when the modes match no preset. A label, not a button: Custom is made below.
-    private func customChip(isSelected: Bool) -> some View {
-        HStack(spacing: 4) {
-            if isSelected {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.caption2.weight(.bold))
-                    .accessibilityHidden(true)
-            }
-            Text("Custom")
-                .font(.caption.weight(.heavy))
-        }
-        .foregroundStyle(isSelected ? MorePalette.ink : MorePalette.secondaryText)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background {
-            if isSelected {
-                Capsule().fill(MorePalette.goldGradient)
-            } else {
-                Capsule().stroke(Color.white.opacity(0.3), lineWidth: 1)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Custom")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("presetCustom")
     }
 
     // MARK: - When this surah ends
@@ -484,33 +500,6 @@ struct ListenPlayModesSection: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private var startOverButton: some View {
-        Button {
-            restarts += 1
-            player.startOver()
-        } label: {
-            HStack(spacing: 14) {
-                optionIcon("backward.end.fill")
-                Text("Start over")
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 8)
-                if let resumed = player.resumedFrom {
-                    Text(verbatim: "Resumed at \(ListenTimeFormat.clock(resumed))")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(MorePalette.secondaryText)
-                        .accessibilityIdentifier("playerResumedFrom")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Plays this surah again from the beginning")
-        .accessibilityIdentifier("playerStartOver")
-    }
-
     private func optionIcon(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 16, weight: .bold))
@@ -539,4 +528,65 @@ struct ListenSurahChoice: Identifiable {
     let title: String
 
     var id: Int { number }
+}
+
+/// How the Custom row behaves and what the player's Play options row says. Pure, for tests.
+enum ListenModesDisclosure {
+    static let customTitle = "Custom"
+    static let customSubtitle = "Custom uses the play modes you set below"
+
+    /// The detailed modes start open only when the saved modes match no preset.
+    static func startsOpen(preset: ListenPreset?) -> Bool {
+        preset == nil
+    }
+
+    /// What the Play options row shows: the preset's name, or Custom.
+    static func summary(preset: ListenPreset?) -> String {
+        preset?.title ?? customTitle
+    }
+
+    /// What VoiceOver reads after "Custom".
+    static func spokenValue(isCustom: Bool, isOpen: Bool) -> String {
+        let state = isOpen ? "Showing the play modes" : "Play modes hidden"
+        return isCustom ? "On. \(state)" : state
+    }
+}
+
+/// "Start over": plays this surah again from the beginning. Shows where playback resumed from.
+struct ListenStartOverRow: View {
+    @EnvironmentObject private var player: ListenPlayer
+
+    @State private var restarts = 0
+
+    var body: some View {
+        Button {
+            restarts += 1
+            player.startOver()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "backward.end.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(MorePalette.gold)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text("Start over")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 8)
+                if let resumed = player.resumedFrom {
+                    Text(verbatim: "Resumed at \(ListenTimeFormat.clock(resumed))")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(MorePalette.secondaryText)
+                        .accessibilityIdentifier("playerResumedFrom")
+                }
+            }
+            .padding(.horizontal, MoreMetrics.cardPadding)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: restarts)
+        .accessibilityHint("Plays this surah again from the beginning")
+        .accessibilityIdentifier("playerStartOver")
+    }
 }

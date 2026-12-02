@@ -73,34 +73,41 @@ struct FiveSkiesApp: App {
                 )
                 .id(firstRunPending)
                 .tabArrival()
-                .legibleTabBar()
+                .skinTabBar()
+                .tint(MorePalette.gold)
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(AppTab.today)
 
                 QuranTabView()
                     .tabArrival()
                     .legibleTabBar()
+                    .tint(MorePalette.gold)
                     .tabItem { Label("Quran", systemImage: "book") }
                     .tag(AppTab.quran)
 
                 LearnTabView()
                     .tabArrival()
                     .legibleTabBar()
+                    .tint(MorePalette.gold)
                     .tabItem { Label("Learn", systemImage: "graduationcap") }
                     .tag(AppTab.learn)
 
                 QiblaTabView()
                     .tabArrival()
                     .legibleTabBar()
+                    .tint(MorePalette.gold)
                     .tabItem { Label("Qibla", systemImage: "safari") }
                     .tag(AppTab.qibla)
 
                 MoreTabView()
                     .tabArrival()
                     .legibleTabBar()
+                    .tint(MorePalette.gold)
                     .tabItem { Label("More", systemImage: "ellipsis.circle") }
                     .tag(AppTab.more)
             }
+            // Colours the selected tab bar item only; each tab sets its own tint for its content.
+            .modifier(SkinTabSelectionTint(isOnToday: navigator.selectedTab == AppTab.today))
             .firstRunFlow(location: location) { firstRunPending = false }
             .whatsNewSheet()
             .modifier(WidgetGalleryOverride(
@@ -122,8 +129,9 @@ struct FiveSkiesApp: App {
                 isFixedPhase: launch.fixedPhase != nil,
                 forcesAnimation: MotionPolicy.forcesAnimation()
             ))
-            .tint(Color(hex: 0xFFD27A))
-            .preferredColorScheme(.dark)
+            .tint(MorePalette.gold)
+            // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
+            .modifier(FSSkinEnvironment())
             .environment(\.appClock, clock)
             .environmentObject(settings)
             .environmentObject(scheduler)
@@ -218,11 +226,44 @@ private struct PrayerPauseWiring: ViewModifier {
 extension View {
     /// A dark, always visible tab bar so its icons stay legible over every sky.
     /// Applied to the content inside each tab, where these modifiers take effect.
+    /// For the tabs that stay dark in both skins.
     func legibleTabBar() -> some View {
         self
             .toolbarBackground(.visible, for: .tabBar)
-            .toolbarBackground(Color(hex: 0x120B1F, opacity: 0.55), for: .tabBar)
+            .toolbarBackground(Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.94), for: .tabBar)
             .toolbarColorScheme(.dark, for: .tabBar)
+    }
+
+    /// The tab bar in the current skin, for tabs converted to the skin tokens:
+    /// night ink in Mihrab, white in Iznik.
+    func skinTabBar() -> some View {
+        modifier(SkinTabBar())
+    }
+}
+
+private struct SkinTabBar: ViewModifier {
+    @Environment(\.fsSkin) private var skin
+
+    func body(content: Content) -> some View {
+        content
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarBackground(
+                skin.isDark ? Color(hex: skin.palette.ground, opacity: 0.94) : skin.panel,
+                for: .tabBar
+            )
+            .toolbarColorScheme(skin.isDark ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
+    }
+}
+
+/// The selected tab bar item takes the skin's accent on a converted tab (Today) and the
+/// Mihrab gold on the tabs that stay dark, so it is readable on either tab bar.
+private struct SkinTabSelectionTint: ViewModifier {
+    let isOnToday: Bool
+
+    @Environment(\.fsSkin) private var skin
+
+    func body(content: Content) -> some View {
+        content.tint(isOnToday ? skin.accent : MorePalette.gold)
     }
 }
 

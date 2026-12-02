@@ -13,31 +13,48 @@ struct SkyView: View {
     var themeOverride: SkyTheme?
     /// False for previews inside a card, so the sky keeps to its own frame.
     var fillsScreen = true
+    /// Where the top of the skyline sits, as a share of the view's height.
+    var skylineFraction: CGFloat = 0.52
 
     @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
+    @Environment(\.motionEnabled) private var motionEnabled
 
-    init(phase: Prayer, showsCelestial: Bool = true, themeOverride: SkyTheme? = nil, fillsScreen: Bool = true) {
+    init(
+        phase: Prayer,
+        showsCelestial: Bool = true,
+        themeOverride: SkyTheme? = nil,
+        fillsScreen: Bool = true,
+        skylineFraction: CGFloat = 0.52
+    ) {
         self.phase = phase
         self.showsCelestial = showsCelestial
         self.themeOverride = themeOverride
         self.fillsScreen = fillsScreen
+        self.skylineFraction = skylineFraction
     }
 
     var body: some View {
         let theme = themeOverride ?? SkyTheme.effective(stored: storedTheme, arguments: SkyTheme.processArguments)
         return ZStack {
             if let fixedStyle = SkyStyle.style(forTheme: theme) {
-                SkyScene(phase: .isha, style: fixedStyle, showsCelestial: false)
+                SkyScene(phase: .isha, style: fixedStyle, showsCelestial: false, skylineFraction: skylineFraction)
                     .id("theme-\(theme.rawValue)")
                     .transition(.opacity)
             } else {
-                SkyScene(phase: phase, style: SkyStyle.style(for: phase), showsCelestial: showsCelestial)
+                SkyScene(
+                    phase: phase,
+                    style: SkyStyle.style(for: phase),
+                    showsCelestial: showsCelestial,
+                    skylineFraction: skylineFraction
+                )
                     .id("phase-\(phase.rawValue)")
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 2.5), value: phase)
-        .animation(.easeInOut(duration: 0.8), value: theme)
+        // The slow crossfades follow MotionPolicy: with Reduce Motion or the still screenshot mode
+        // the sky changes at once.
+        .animation(motionEnabled ? .easeInOut(duration: 2.5) : nil, value: phase)
+        .animation(motionEnabled ? .easeInOut(duration: 0.8) : nil, value: theme)
         .ignoresSafeArea(edges: fillsScreen ? Edge.Set.all : Edge.Set())
         .accessibilityHidden(true)
     }
@@ -50,6 +67,7 @@ struct SkyLegibilityScrim: View {
     let phase: Prayer
 
     @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
+    @Environment(\.motionEnabled) private var motionEnabled
 
     /// Strength at the very top; it fades to nothing at half the screen height.
     static func strength(for phase: Prayer) -> Double {
@@ -72,14 +90,11 @@ struct SkyLegibilityScrim: View {
             endPoint: .bottom
         )
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 2.5), value: strength)
+        .animation(motionEnabled ? .easeInOut(duration: 2.5) : nil, value: strength)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
-
-/// Where the top of the skyline sits, as a fraction of the screen height.
-private let skylineTopFraction: CGFloat = 0.52
 
 private extension Prayer {
     /// Daytime and sunset skies carry faint drifting haze.
@@ -103,13 +118,14 @@ private struct SkyScene: View {
     let phase: Prayer
     let style: SkyStyle
     let showsCelestial: Bool
+    let skylineFraction: CGFloat
 
     @Environment(\.ambientMotionEnabled) private var animates
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let skylineTop = size.height * skylineTopFraction
+            let skylineTop = size.height * skylineFraction
             ZStack(alignment: .topLeading) {
                 LinearGradient(
                     gradient: Gradient(stops: style.skyStops),

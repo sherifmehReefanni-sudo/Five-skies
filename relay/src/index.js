@@ -4,6 +4,7 @@
 
 import { TokenManager, TokenError } from "./token.js";
 import { handleSunnah } from "./sunnah.js";
+import { handleAppContent, APP_CONTENT_PREFIX } from "./appcontent.js";
 
 // Durable Object classes must be exported from the main module.
 export { SunnahBudget } from "./sunnah.js";
@@ -299,6 +300,11 @@ export default {
     // sunnah.com hadith (HANDOFF H2): its own route and allow list.
     if (url.pathname.startsWith("/sunnah/")) {
       return handleSunnah(request, env, ctx, url);
+    }
+
+    // Text written for the app (stories). Not in the repository; see appcontent.js.
+    if (url.pathname.startsWith(APP_CONTENT_PREFIX)) {
+      return handleAppContent(request, env, url);
     }
 
     const sub = safeSubPath(request.url, url.pathname);

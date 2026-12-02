@@ -72,6 +72,18 @@ struct HadithDetailView: View {
                     .accessibilityIdentifier("hadithBookmark")
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                // Shares the hadith's sunnah.com page link only, never the text.
+                if let hadith = loadedHadith, let hadithNumber = resolvedNumber(hadith),
+                   let url = HadithShare.url(collection: collection, number: hadithNumber, book: hadith.bookNumber) {
+                    ShareLink(item: url) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(QuranPalette.gold)
+                    }
+                    .accessibilityLabel(Text(verbatim: "Share the sunnah.com link"))
+                    .accessibilityIdentifier("hadithShare")
+                }
+            }
         }
         .sensoryFeedback(.selection, trigger: saved)
         .task(id: request) {
@@ -146,6 +158,17 @@ struct HadithDetailView: View {
             url: hadithNumber.flatMap { HadithLinks.pageURL(collection: collection, number: $0, book: hadith.bookNumber) },
             identifier: "hadithSourceLink"
         )
+
+        // Opened by number (Go to hadith number, Continue, Saved): a way on into the hadith's own book.
+        if requestedNumber != nil, let book = HadithShare.book(of: hadith), let bookNumber = book.bookNumber {
+            NavigationLink {
+                HadithBookView(provider: provider, collection: collection, collectionTitle: collectionTitle, book: book)
+            } label: {
+                HadithRowLabel(title: "Open Book \(bookNumber)", detail: nil)
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityIdentifier("hadithOpenBook")
+        }
     }
 
     @ViewBuilder
@@ -222,6 +245,7 @@ struct HadithDetailView: View {
         if let hadith = loadedHadith {
             if let hadithNumber = resolvedNumber(hadith) {
                 saved = provider.isSaved(collection: collection, number: hadithNumber)
+                provider.noteOpened(collection: collection, number: hadithNumber, book: hadith.bookNumber)
             }
             return
         }
@@ -237,6 +261,7 @@ struct HadithDetailView: View {
             state = .loaded(hadith)
             if let hadithNumber = resolvedNumber(hadith) {
                 saved = provider.isSaved(collection: collection, number: hadithNumber)
+                provider.noteOpened(collection: collection, number: hadithNumber, book: hadith.bookNumber)
             }
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }

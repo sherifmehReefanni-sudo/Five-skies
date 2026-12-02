@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// The full player: play and pause, 15 second skips, a scrubber, speed, the sleep timer and
-/// the play modes. The credit line sits under the title so it is always in view (D9).
+/// The full player. The first page has only what you need while listening: title, reciter
+/// credit, the scrubber, play and pause with 15 second skips, and one Play options row.
+/// Play options is a second page with speed, the sleep timer, start over and the play modes.
+/// The credit line sits under the title so it is always in view (D9).
 struct ListenPlayerSheet: View {
     @EnvironmentObject private var player: ListenPlayer
     @Environment(\.dismiss) private var dismiss
@@ -16,18 +18,28 @@ struct ListenPlayerSheet: View {
     @State private var isScrubbing = false
     @State private var skips = 0
     @State private var picks = 0
+    /// False shows the player page, true the Play options page.
+    @State private var showsOptions = false
 
     var body: some View {
         ZStack {
             Color.clear.moreSkyBackground(.tasbih)
             if let item = player.item {
                 ScrollView {
-                    content(item)
-                        .padding(.horizontal, 22)
-                        .padding(.top, 12)
-                        .padding(.bottom, 28)
+                    Group {
+                        if showsOptions {
+                            optionsPage(item)
+                        } else {
+                            content(item)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 12)
+                    .padding(.bottom, 28)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // A new identity per page, so each page opens at its top.
+                .id(showsOptions)
             } else {
                 VStack(spacing: 14) {
                     Text("Nothing is playing")
@@ -98,6 +110,76 @@ struct ListenPlayerSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("playerFailed")
             }
+
+            playOptionsRow
+        }
+    }
+
+    // MARK: - Play options
+
+    /// The one row on the player page that opens the Play options page.
+    private var playOptionsRow: some View {
+        let summary = ListenModesDisclosure.summary(preset: ListenPreset.matching(player.modes))
+        return Button {
+            picks += 1
+            showsOptions = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(MorePalette.gold)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text("Play options")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 8)
+                Text(verbatim: summary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, MoreMetrics.cardPadding)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play options")
+        .accessibilityValue(Text(verbatim: summary))
+        .accessibilityHint("Speed, sleep timer and play modes")
+        .accessibilityIdentifier("playerPlayOptions")
+    }
+
+    private func optionsPage(_ item: NowPlayingItem) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                Button {
+                    showsOptions = false
+                } label: {
+                    Label("Player", systemImage: "chevron.left")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(MorePalette.gold)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to the player")
+                .accessibilityIdentifier("playerOptionsBack")
+                Spacer()
+                Button("Done") { dismiss() }
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(MorePalette.gold)
+                    .accessibilityHint("Closes the player")
+                    .accessibilityIdentifier("playerDone")
+            }
+
+            Text("Play options")
+                .font(.title.weight(.heavy))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("playerOptionsTitle")
 
             options(item)
 
@@ -176,7 +258,7 @@ struct ListenPlayerSheet: View {
             player.skip(by: seconds)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 28, weight: .bold))
+                .moreScaledFont(size: 28, weight: .bold, relativeTo: .title)
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
                 .contentShape(Circle())
@@ -194,8 +276,10 @@ struct ListenPlayerSheet: View {
             speedMenu
             divider
             sleepMenu(item)
+            divider
+            ListenStartOverRow()
         }
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
     }
 
     private var divider: some View {

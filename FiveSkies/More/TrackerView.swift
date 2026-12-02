@@ -65,7 +65,7 @@ struct TrackerView: View {
         return VStack(alignment: .leading, spacing: 6) {
             MoreCaption(text: "Current streak")
             Text(Self.daysText(current))
-                .font(.system(size: 64, weight: .black))
+                .moreScaledFont(size: 64, weight: .black)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .accessibilityIdentifier("currentStreak")
@@ -88,7 +88,7 @@ struct TrackerView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityElement(children: .combine)
     }
 
@@ -110,7 +110,7 @@ struct TrackerView: View {
             weekLegend(showsPaused: showsPaused, showsNotStarted: showsNotStarted)
         }
         .padding(16)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private func weekColumn(_ day: TrackerDay) -> some View {
@@ -130,7 +130,7 @@ struct TrackerView: View {
         .frame(maxWidth: .infinity)
         .background {
             if day.status.isPaused {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                     .fill(TrackerPalette.pause.opacity(0.14))
                     .padding(.horizontal, 2)
             }
@@ -257,7 +257,7 @@ struct TrackerView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private var sinceText: String {
@@ -288,7 +288,7 @@ struct TrackerView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private var startPauseContent: some View {
@@ -308,11 +308,11 @@ struct TrackerView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                             .fill(TrackerPalette.pause.opacity(0.22))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                             .strokeBorder(TrackerPalette.pause.opacity(0.7), lineWidth: 1)
                     )
             }
@@ -339,7 +339,7 @@ struct TrackerView: View {
                     .foregroundStyle(MorePalette.ink)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                             .fill(MorePalette.goldGradient)
                     )
             }
@@ -428,12 +428,12 @@ struct TrackerView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     @ViewBuilder
     private var fastButtonBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if fasting.loggedToday {
             shape.fill(Color.white.opacity(0.1))
                 .overlay(shape.strokeBorder(MorePalette.mint, lineWidth: 1))

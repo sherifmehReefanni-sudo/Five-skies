@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One compact glass card on Today: "Continue: Al-Baqara, ayah 45", for whichever of
+/// One compact card on Today, in the current skin: "Continue: Al-Baqara, ayah 45", for whichever of
 /// reading or listening was last. Tapping opens the reader there. Shows nothing when there is
 /// nothing to continue. Carries its own padding like `DayCardsView`, so place it without any.
 /// With `-FSFixedPhase` it shows nothing, unless `-FSContinueSample` asks for a sample entry.
@@ -12,6 +12,7 @@ struct ContinueCard: View {
     @EnvironmentObject private var navigator: QuranNavigator
     @ObservedObject private var store: ContinueStore
     @State private var tapCount = 0
+    @Environment(\.fsSkin) private var skin
 
     private let mode: ContinueCardMode
 
@@ -34,7 +35,7 @@ struct ContinueCard: View {
     }
 
     private func card(_ entry: ContinueEntry) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
         let suraName = quran.sura(entry.sura)?.transliteratedName
         let title = ContinueCardText.title(for: entry, suraName: suraName)
         let subtitle = ContinueCardText.subtitle(for: entry)
@@ -45,30 +46,30 @@ struct ContinueCard: View {
             HStack(spacing: 9) {
                 Image(systemName: ContinueCardText.symbol(for: entry.kind))
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(MorePalette.gold)
-                    .frame(width: 22)
+                    .foregroundStyle(skin.onAccent)
+                    .frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous).fill(skin.accent))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: title)
                         .font(.footnote.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(skin.text)
                     Text(verbatim: subtitle)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(skin.secondary)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(Color.white.opacity(0.7))
+                    .foregroundStyle(skin.accent)
                     .accessibilityHidden(true)
             }
-            .padding(.leading, 12)
+            .padding(.leading, FSCardPadding.compact)
             .padding(.trailing, 14)
-            .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
-            .background(shape.fill(Color(hex: 0x120B1F, opacity: 0.88)))
-            .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+            .fsCard(padding: 0, cornerRadius: FSRadius.medium)
             .contentShape(shape)
         }
         .buttonStyle(PressScaleButtonStyle())

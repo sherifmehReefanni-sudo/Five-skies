@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The More tab: a grid of every tool in the app, plus the tip row.
+/// The More tab: every tool in the app in three short groups, with the tip row under App.
 struct MoreTabView: View {
     @State private var showsTipJar = false
     /// Turns true on first appearance to play the tile entrance once.
@@ -17,19 +17,13 @@ struct MoreTabView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 22) {
                     MoreScreenTitle(text: "Everything", identifier: "moreTitle")
                         .padding(.horizontal, 4)
 
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(Array(MoreTool.allCases.enumerated()), id: \.element) { index, tool in
-                            tile(for: tool)
-                                .riseIn(revealed: revealed, delay: 0.035 * Double(index), distance: 12, duration: 0.4)
-                        }
+                    ForEach(MoreGroup.allCases) { group in
+                        section(for: group)
                     }
-
-                    supportRow
-                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -47,26 +41,40 @@ struct MoreTabView: View {
         }
     }
 
-    @ViewBuilder
-    private func tile(for tool: MoreTool) -> some View {
-        if tool.isAvailable {
-            NavigationLink {
-                tool.destination
-            } label: {
-                MoreTile(tool: tool)
+    private func section(for group: MoreGroup) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            MoreCaption(text: group.title)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("moreGroup-\(group.rawValue)")
+
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(group.tiles) { tool in
+                    tile(for: tool)
+                        .riseIn(
+                            revealed: revealed,
+                            delay: 0.035 * Double(MoreGroup.position(of: tool)),
+                            distance: 12,
+                            duration: 0.4
+                        )
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(tool.title))
-            .accessibilityIdentifier("moreTile-\(tool.rawValue)")
-        } else {
-            Button {} label: {
-                MoreTile(tool: tool)
+
+            if group.showsSupportRow {
+                supportRow
             }
-            .buttonStyle(.plain)
-            .disabled(true)
-            .accessibilityLabel(Text("\(tool.title), coming soon"))
-            .accessibilityIdentifier("moreTile-\(tool.rawValue)")
         }
+    }
+
+    private func tile(for tool: MoreTool) -> some View {
+        NavigationLink {
+            tool.destination
+        } label: {
+            MoreTile(tool: tool)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(tool.title))
+        .accessibilityIdentifier("moreTile-\(tool.rawValue)")
     }
 
     /// The row's button carries `supportRow`; the earlier `moreSupport` identifier stays on a
@@ -101,11 +109,11 @@ struct MoreTabView: View {
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                     .fill(MorePalette.goldGradient)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                     .strokeBorder(Color.white, lineWidth: 1)
             )
             .shadow(color: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
@@ -115,21 +123,63 @@ struct MoreTabView: View {
     }
 }
 
-/// Every tile on the More screen, in display order.
+/// The three groups on the More screen, in display order.
+enum MoreGroup: String, CaseIterable, Identifiable {
+    case prayer
+    case tools
+    case app
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .prayer: return "Prayer"
+        case .tools: return "Tools"
+        case .app: return "App"
+        }
+    }
+
+    /// The tiles in this group, in display order.
+    var tiles: [MoreTool] {
+        switch self {
+        case .prayer: return [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih]
+        case .tools: return [.zakat, .mosques, .halal, .themes]
+        case .app: return [.preferences, .glossary, .sources]
+        }
+    }
+
+    /// The tip row sits under the App tiles.
+    var showsSupportRow: Bool {
+        self == .app
+    }
+
+    /// Every tile in the order it is shown on screen.
+    static var orderedTools: [MoreTool] {
+        allCases.flatMap { $0.tiles }
+    }
+
+    /// The group a tile belongs to. Every tile is in exactly one (checked by DeclutterTests).
+    static func group(of tool: MoreTool) -> MoreGroup {
+        allCases.first { $0.tiles.contains(tool) } ?? .app
+    }
+
+    /// Where a tile comes on screen, counted from 0, for the entrance delay.
+    static func position(of tool: MoreTool) -> Int {
+        orderedTools.firstIndex(of: tool) ?? 0
+    }
+}
+
+/// Every tile on the More screen. Hadith, duas and stories open from Learn, so they have no tile.
 enum MoreTool: String, CaseIterable, Identifiable {
     case tracker
     case goals
+    case timetable
+    case hijriCalendar
+    case ramadan
     case tasbih
     case zakat
-    case hijriCalendar
-    case timetable
-    case hadith
-    case duas
-    case ramadan
-    case names
     case mosques
     case halal
-    case stories
     case themes
     case preferences
     case glossary
@@ -146,13 +196,9 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .tasbih: return "Tasbih"
         case .zakat: return "Zakat"
         case .hijriCalendar: return "Hijri calendar"
-        case .hadith: return "Hadith"
-        case .duas: return "Duas and adhkar"
         case .ramadan: return "Ramadan"
-        case .names: return "99 Names"
         case .mosques: return "Mosques nearby"
         case .halal: return "Halal food"
-        case .stories: return "Stories"
         case .themes: return "Themes"
         case .glossary: return "Words used in the app"
         case .sources: return "About and sources"
@@ -168,39 +214,21 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .tasbih: return "hand.tap"
         case .zakat: return "banknote"
         case .hijriCalendar: return "calendar"
-        case .hadith: return "book.closed"
-        case .duas: return "hands.sparkles"
         case .ramadan: return "moon.stars"
-        case .names: return "sparkles"
         case .mosques: return "mappin.and.ellipse"
         case .halal: return "fork.knife"
-        case .stories: return "book"
         case .themes: return "paintpalette"
         case .glossary: return "character.book.closed"
         case .sources: return "info.circle"
         }
     }
 
+    /// One quiet tint per group, from the shared palette.
     var tint: Color {
-        switch self {
-        case .tracker, .zakat, .goals: return Color(red: 90 / 255, green: 200 / 255, blue: 120 / 255).opacity(0.45)
-        case .tasbih, .stories: return Color(red: 90 / 255, green: 150 / 255, blue: 240 / 255).opacity(0.45)
-        case .hijriCalendar, .halal, .timetable: return Color(red: 240 / 255, green: 150 / 255, blue: 80 / 255).opacity(0.45)
-        case .hadith, .mosques: return Color(red: 64 / 255, green: 200 / 255, blue: 180 / 255).opacity(0.4)
-        case .duas: return Color(red: 160 / 255, green: 120 / 255, blue: 240 / 255).opacity(0.45)
-        case .ramadan: return Color(red: 240 / 255, green: 110 / 255, blue: 150 / 255).opacity(0.45)
-        case .names, .themes: return Color(red: 240 / 255, green: 200 / 255, blue: 90 / 255).opacity(0.45)
-        case .sources, .preferences, .glossary: return Color.white.opacity(0.22)
-        }
-    }
-
-    var isAvailable: Bool {
-        switch self {
-        case .tracker, .goals, .tasbih, .zakat, .hijriCalendar, .timetable, .ramadan, .mosques, .halal,
-             .themes, .preferences, .sources, .glossary:
-            return true
-        case .hadith, .duas, .names, .stories:
-            return false
+        switch MoreGroup.group(of: self) {
+        case .prayer: return MorePalette.gold.opacity(0.4)
+        case .tools: return MorePalette.mint.opacity(0.3)
+        case .app: return Color.white.opacity(0.22)
         }
     }
 
@@ -220,7 +248,6 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .themes: ThemesView()
         case .glossary: GlossaryView()
         case .sources: SourcesView()
-        case .hadith, .duas, .names, .stories: EmptyView()
         }
     }
 }
@@ -246,20 +273,7 @@ private struct MoreTile: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 84)
-        .moreGlass(.light, cornerRadius: 22)
-        .overlay(alignment: .topTrailing) {
-            if !tool.isAvailable {
-                Text("Soon")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(MorePalette.ink)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(MorePalette.goldLight))
-                    .padding(6)
-                    .accessibilityHidden(true)
-            }
-        }
-        .opacity(tool.isAvailable ? 1 : 0.5)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+        .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
     }
 }

@@ -154,11 +154,11 @@ struct ListenPrayerPauseBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                 .fill(.ultraThickMaterial)
                 .environment(\.colorScheme, .dark)
         )
-        .moreGlass(.dark, cornerRadius: 18)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.controlRadius)
         .sensoryFeedback(.impact(weight: .medium), trigger: taps)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)

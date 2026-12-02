@@ -94,12 +94,12 @@ struct QuranPlayBar: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                     .fill(.ultraThickMaterial)
                     .environment(\.colorScheme, .dark)
             )
-            .moreGlass(.dark, cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isFetching)
@@ -138,11 +138,11 @@ struct QuranPlayBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                 .fill(.ultraThickMaterial)
                 .environment(\.colorScheme, .dark)
         )
-        .moreGlass(.dark, cornerRadius: 18)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.controlRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("listenProblem")
     }
@@ -167,7 +167,7 @@ struct QuranReciterRow: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .moreGlass(.dark, cornerRadius: 20)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("listenRecitersLoading")
         case .failed:
@@ -211,8 +211,8 @@ struct QuranReciterRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .moreGlass(.dark, cornerRadius: 20)
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(Text(verbatim: "Reciter, \(ListenReciterPicker.accessibilityName(reciter))"))
@@ -247,7 +247,7 @@ struct QuranReciterRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

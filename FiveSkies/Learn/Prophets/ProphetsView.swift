@@ -85,6 +85,8 @@ struct ProphetDetailView: View {
                     .foregroundStyle(MorePalette.secondaryText)
                     .padding(.bottom, 4)
 
+                AyahAidsNotice()
+
                 ForEach(Array(entry.passages.enumerated()), id: \.element) { passageIndex, range in
                     if let sura = data.sura(range.sura), range.isValid(in: data) {
                         ProphetPassageCard(

@@ -78,7 +78,7 @@ struct LearnReviewCard: View {
                     .quranSpeechLanguage("ar")
                     .accessibilityIdentifier("reviewAyahText")
                     .transition(.opacity)
-                AyahAidsView(sura: ayah.sura, ayah: ayah.number)
+                AyahAidsView(sura: ayah.sura, ayah: ayah.number, showsNotice: true)
                     .transition(.opacity)
                 AyahAidsCredits()
             } else if isPeeking {

@@ -40,16 +40,22 @@ final class ListenUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["playerCredit"].exists, "The credit line is missing from the player")
         attachScreenshot(named: "listen-player")
 
-        let surahEnd = app.descendants(matching: .any)["playerSurahEnd"]
-        XCTAssertTrue(surahEnd.waitForExistence(timeout: 10), "The play modes are missing from the player")
+        let options = app.buttons["playerPlayOptions"]
+        XCTAssertTrue(options.waitForExistence(timeout: 10), "The Play options row is missing from the player")
+        options.tap()
         let startOver = app.buttons["playerStartOver"]
+        XCTAssertTrue(startOver.waitForExistence(timeout: 10), "The play options page did not open")
+        let custom = app.descendants(matching: .any)["presetCustom"]
         var swipes = 0
-        while !(startOver.exists && startOver.isHittable) && swipes < 6 {
+        while !(custom.exists && custom.isHittable) && swipes < 6 {
             app.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(startOver.isHittable, "Could not scroll to the play modes")
-        XCTAssertTrue(app.switches["playerPauseForPrayer"].exists, "Pause for prayer is missing")
+        XCTAssertTrue(custom.isHittable, "Could not scroll to the Custom row")
+        custom.tap()
+        let surahEnd = app.descendants(matching: .any)["playerSurahEnd"]
+        XCTAssertTrue(surahEnd.waitForExistence(timeout: 10), "The play modes are missing from the player")
+        XCTAssertTrue(app.switches["playerPauseForPrayer"].waitForExistence(timeout: 5), "Pause for prayer is missing")
         attachScreenshot(named: "listen-modes")
 
         let done = app.buttons["playerDone"]

@@ -100,8 +100,8 @@ struct GoalCreatorSheet: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .moreGlass(selected ? .light : .dark, cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .moreGlass(selected ? .light : .dark, cornerRadius: MoreMetrics.cardRadius)
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
@@ -121,7 +121,7 @@ struct GoalCreatorSheet: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityIdentifier("goalTarget")
     }
 
@@ -144,7 +144,7 @@ struct GoalCreatorSheet: View {
             .submitLabel(.done)
             .padding(.horizontal, 16)
             .frame(minHeight: 52)
-            .moreGlass(.dark, cornerRadius: 22)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
             .onChange(of: name) { _, newName in
                 if newName.count > Self.nameLimit {
                     name = String(newName.prefix(Self.nameLimit))
@@ -163,7 +163,7 @@ struct GoalCreatorSheet: View {
                 .foregroundStyle(MorePalette.ink)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                         .fill(MorePalette.goldGradient)
                 )
         }

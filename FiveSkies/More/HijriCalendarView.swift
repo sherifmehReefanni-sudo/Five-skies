@@ -35,7 +35,7 @@ struct HijriCalendarView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 14)
-                .moreGlass(.dark, cornerRadius: 26)
+                .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
 
                 Text("Hijri dates use the Umm al-Qura calculation and can differ by a day from local moon sighting.")
                     .font(.caption.weight(.medium))
@@ -119,7 +119,7 @@ struct HijriCalendarView: View {
         .foregroundStyle(isToday ? MorePalette.ink : Color.white)
         .frame(width: 40, height: 44)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                 .fill(isToday ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.clear))
         )
         .shadow(color: isToday ? MorePalette.gold.opacity(0.4) : .clear, radius: 10, y: 6)

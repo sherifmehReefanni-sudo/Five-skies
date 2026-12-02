@@ -56,11 +56,11 @@ struct NowPlayingBar: View {
         }
         // A solid frosted backing first, so rows scrolling underneath never show through the text.
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                 .fill(.ultraThickMaterial)
                 .environment(\.colorScheme, .dark)
         )
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nowPlayingBar")
     }

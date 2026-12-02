@@ -9,15 +9,17 @@ struct HadithTarget: Hashable, Identifiable {
     var id: String { HadithBookmark.key(collection: collection, number: number) }
 }
 
-/// The Hadith home (H4, H8): Sahih al-Bukhari and Sahih Muslim, "Go to number" for each, the saved
-/// hadith, and the sunnah.com credit. Pushed inside the Learn tab's NavigationStack.
+/// The Hadith home (H4, H8): Sahih al-Bukhari and Sahih Muslim, each with its hadith count as the API
+/// gives it, "Continue where you left off", "Go to hadith number", then the saved hadith and the
+/// sunnah.com credit. Pushed inside the Learn tab's NavigationStack.
 struct HadithHomeView: View {
     let provider: (any HadithProviding)?
 
     /// English titles from the API, by collection name. Until loaded the plain fallback names show.
     @State private var titles: [String: String] = [:]
-    @State private var numbers: [String: String] = [:]
-    @State private var invalid: Set<String> = []
+    /// Hadith counts as the API gives them, by collection name.
+    @State private var counts: [String: Int] = [:]
+    @State private var resume: [String: HadithResume] = [:]
     @State private var saved: [HadithBookmark] = []
     @State private var target: HadithTarget?
 
@@ -84,6 +86,7 @@ struct HadithHomeView: View {
         }
         .onAppear {
             saved = provider?.savedHadith() ?? []
+            refreshResume()
         }
         .task {
             await loadTitles()
@@ -122,43 +125,24 @@ struct HadithHomeView: View {
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("hadithCollection-\(name)")
 
-            Text("Go to number")
-                .font(.caption.weight(.heavy))
-                .foregroundStyle(MorePalette.secondaryText)
-            HStack(spacing: 10) {
-                TextField("Number", text: numberBinding(name))
-                    .keyboardType(.asciiCapable)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit { open(name) }
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .moreGlass(.light, cornerRadius: 14)
-                    .accessibilityLabel(Text(verbatim: "Hadith number in \(title(name))"))
-                    .accessibilityIdentifier("hadithGoToField-\(name)")
-                Button {
-                    open(name)
-                } label: {
-                    Text("Open")
-                        .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(MorePalette.ink)
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(MorePalette.goldGradient))
-                }
-                .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
-                .disabled(trimmedNumber(name).isEmpty)
-                .accessibilityIdentifier("hadithGoToOpen-\(name)")
-            }
-            if invalid.contains(name) {
-                Text(HadithError.invalidNumber.userMessage)
-                    .font(.footnote.weight(.semibold))
+            if let count = counts[name] {
+                Text(verbatim: HadithLibraryText.hadithCount(count))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("hadithGoToInvalid-\(name)")
+                    .accessibilityIdentifier("hadithCount-\(name)")
+            }
+
+            if let last = resume[name] {
+                HadithContinueRow(
+                    reference: HadithLibraryText.reference(collectionTitle: title(name), number: last.number),
+                    identifier: "hadithContinue-\(name)"
+                ) {
+                    target = HadithTarget(collection: name, collectionTitle: title(name), number: last.number)
+                }
+            }
+
+            HadithGoToField(collection: name, collectionTitle: title(name), identifierPrefix: "hadithGoTo") { number in
+                target = HadithTarget(collection: name, collectionTitle: title(name), number: number)
             }
         }
         .padding(16)
@@ -167,29 +151,15 @@ struct HadithHomeView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func numberBinding(_ name: String) -> Binding<String> {
-        Binding(
-            get: { numbers[name] ?? "" },
-            set: { value in
-                numbers[name] = value
-                invalid.remove(name)
+    private func refreshResume() {
+        guard let provider else { return }
+        var found: [String: HadithResume] = [:]
+        for name in HadithCatalog.shown {
+            if let last = provider.lastOpened(collection: name) {
+                found[name] = last
             }
-        )
-    }
-
-    private func trimmedNumber(_ name: String) -> String {
-        (numbers[name] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func open(_ name: String) {
-        let number = trimmedNumber(name)
-        guard !number.isEmpty else { return }
-        guard HadithPaths.isValidNumber(number) else {
-            invalid.insert(name)
-            return
         }
-        invalid.remove(name)
-        target = HadithTarget(collection: name, collectionTitle: title(name), number: number)
+        resume = found
     }
 
     /// One collection call each, served from the device copy after the first time.
@@ -201,6 +171,9 @@ struct HadithHomeView: View {
             guard !Task.isCancelled else { return }
             if let english = info.englishTitle {
                 titles[name] = english
+            }
+            if let count = HadithLibraryText.availableCount(info) {
+                counts[name] = count
             }
         }
     }

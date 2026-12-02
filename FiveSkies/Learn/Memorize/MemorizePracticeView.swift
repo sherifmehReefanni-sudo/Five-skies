@@ -65,6 +65,7 @@ struct MemorizePracticeView: View {
                     let ayah = list[index]
                     ayahCard(ayah)
                     controls(ayah: ayah, index: index, count: list.count)
+                    AyahAidsNotice()
                     AyahAidsCredits()
                 } else {
                     Text("These ayahs could not be found.")

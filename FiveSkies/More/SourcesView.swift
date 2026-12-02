@@ -100,6 +100,6 @@ struct SourcesView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
     }
 }

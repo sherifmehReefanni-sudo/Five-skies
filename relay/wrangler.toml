@@ -34,3 +34,6 @@ class_name = "SunnahBudget"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SunnahBudget"]
+
+# Stories route (/app-content/v1/stories.json) needs no binding here. Its text is the module
+# src/stories.content.js, which is null in the repository; see README "Stories route".

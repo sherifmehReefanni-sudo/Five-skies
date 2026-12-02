@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// Colors shared by the More tab and its tools, taken from the mockups.
+/// Colors shared by the More tab and its tools, and by every screen not yet converted to the
+/// skin tokens in `FiveSkies/Design`. They are the Mihrab (dark) tokens in BOTH skins: these
+/// screens draw white text on a dark sky, so they stay dark even when Today is in the light skin.
+/// New and converted screens should read `@Environment(\.fsSkin)` instead.
 enum MorePalette {
-    static let ink = Color(hex: 0x120B1F)
-    static let gold = Color(hex: 0xFBC56A)
-    static let goldLight = Color(hex: 0xFFF1C9)
+    static let ink = Color(hex: FSSkin.mihrab.palette.ground)
+    static let gold = Color(hex: FSSkin.mihrab.palette.accent)
+    static let goldLight = Color(hex: FSSkin.mihrab.palette.accentBright)
     static let mint = Color(hex: 0x8FF0C8)
     static let secondaryText = Color.white.opacity(0.84)
 
@@ -15,7 +18,9 @@ enum MorePalette {
     )
 }
 
-/// The night-sky backgrounds behind each More screen.
+/// The night backgrounds behind each More screen: the Mihrab ground with a little lift in the
+/// middle, a slightly different tone per tool. Dark in both skins, top and bottom end on the ground
+/// colour so the navigation bar and tab bar stay legible.
 enum MoreSky {
     case more
     case tracker
@@ -24,18 +29,19 @@ enum MoreSky {
     case calendar
 
     private var colors: [Color] {
+        let ground = Color(hex: FSSkin.mihrab.palette.ground)
+        let panel = Color(hex: FSSkin.mihrab.palette.panel)
         switch self {
         case .more:
-            return [Color(hex: 0x0B1030), Color(hex: 0x2B2A7A), Color(hex: 0x6B3F8F), Color(hex: 0x120B1F)]
+            return [ground, panel, Color(hex: 0x1B2150), ground]
         case .tracker:
-            // Ends dark so the tab bar icons stay legible.
-            return [Color(hex: 0x0A1440), Color(hex: 0x3A3F8F), Color(hex: 0x5B4A8F), Color(hex: 0x2A1638)]
+            return [ground, Color(hex: 0x16204A), panel, ground]
         case .tasbih:
-            return [Color(hex: 0x03061A), Color(hex: 0x141E55), Color(hex: 0x2E2560)]
+            return [Color(hex: 0x060A1C), ground, panel]
         case .zakat:
-            return [Color(hex: 0x0A1440), Color(hex: 0x1F4C7A), Color(hex: 0x3A3F8F), Color(hex: 0x120B1F)]
+            return [ground, Color(hex: 0x12264A), panel, ground]
         case .calendar:
-            return [Color(hex: 0x050B24), Color(hex: 0x1B2A6B), Color(hex: 0x5B4A8F), Color(hex: 0x2A1638)]
+            return [ground, Color(hex: 0x141C48), Color(hex: 0x1E1F4C), ground]
         }
     }
 
@@ -54,20 +60,22 @@ private struct MoreGlassModifier: ViewModifier {
     let tone: MoreGlassTone
     let cornerRadius: CGFloat
 
+    private static let panel = Color(hex: FSSkin.mihrab.palette.panel)
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return content
             .background(
-                shape.fill(tone == .dark ? MorePalette.ink.opacity(0.55) : Color.white.opacity(0.1))
-                    .shadow(color: Color(hex: 0x05040F, opacity: 0.3), radius: 12, y: 6)
+                shape.fill(tone == .dark ? Self.panel.opacity(0.62) : Color.white.opacity(0.1))
+                    .shadow(color: Color(hex: 0x05040F, opacity: 0.22), radius: 8, y: 4)
             )
             .overlay(
-                // Lit along the top edge and fading down, like light catching a pane of glass.
+                // A thin gold line, a little brighter along the top edge.
                 shape.strokeBorder(
                     LinearGradient(
                         colors: tone == .dark
-                            ? [Color.white.opacity(0.42), Color.white.opacity(0.16)]
-                            : [Color.white.opacity(0.4), Color.white.opacity(0.1)],
+                            ? [MorePalette.gold.opacity(0.5), MorePalette.gold.opacity(0.24)]
+                            : [MorePalette.gold.opacity(0.46), Color.white.opacity(0.14)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
@@ -111,6 +119,7 @@ extension View {
         background(
             ZStack {
                 sky.gradient
+                FSStarPattern(color: MorePalette.gold.opacity(0.05))
                 MoreStarDust()
             }
             .ignoresSafeArea()
@@ -118,15 +127,15 @@ extension View {
     }
 }
 
-/// The large heavy screen title used across the More screens.
+/// The large screen title used across the More screens, in the Mihrab display font.
 struct MoreScreenTitle: View {
     let text: String
     let identifier: String
 
     var body: some View {
         Text(text)
-            .font(.largeTitle.weight(.heavy))
-            .foregroundStyle(.white)
+            .font(FSFont.display(.mihrab, size: 40, relativeTo: .largeTitle))
+            .foregroundStyle(Color(hex: FSSkin.mihrab.palette.text))
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(identifier)

@@ -93,7 +93,7 @@ struct GoalsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("goalsEmpty")
     }
@@ -107,7 +107,7 @@ struct GoalsView: View {
                 .foregroundStyle(MorePalette.ink)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                         .fill(MorePalette.goldGradient)
                 )
         }
@@ -226,9 +226,9 @@ private struct GoalCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
+            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
                 .stroke(MorePalette.goldLight, lineWidth: 3)
                 .blur(radius: 3)
                 .modifier(PulseEffect(progress: pulse, growth: 0.03))
@@ -330,7 +330,7 @@ private struct GoalCard: View {
 
     @ViewBuilder
     private func buttonBackground(filled: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if filled {
             shape.fill(MorePalette.goldGradient)
         } else {

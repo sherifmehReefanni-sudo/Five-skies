@@ -65,6 +65,18 @@ The rate limit binding needs Wrangler 4.36.0 or later.
 
 Any value other than `production` means prelive.
 
+## Stories route (app content)
+
+```
+GET https://<your-relay>/app-content/v1/stories.json
+```
+
+Text written for the app (stories, history, lessons, how-tos). Needs the `x-app-key` header and an `APP_KEY` set on the relay; without one the route answers 503. It answers 200 with the JSON, an `ETag`, `Cache-Control: private, max-age=300` and `X-Stories-Reviewed: true` or `false`; 304 when `If-None-Match` names the current ETag; and 404 `{"error":"no_content"}` when no stories are deployed. `HEAD` gives the headers without the text.
+
+Storage choice: the stories are one text module, `src/stories.content.js`, which is `null` in this public repository; the owner's PC helper deploys from a temporary copy where that file holds the JSON. This was chosen over Workers KV because it needs no new Cloudflare resource, no id in `wrangler.toml` and no extra step: one double-click deploys relay and stories together.
+
+Note: any other deploy of this folder (plain `npx wrangler deploy`) uploads the `null` file, so the route goes back to 404 until the stories helper is run again. The app keeps its saved copy meanwhile.
+
 ## Run the tests
 
 Needs Node 18 or later. No installs needed.

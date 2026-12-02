@@ -47,7 +47,7 @@ struct TrackerMonthCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     // MARK: - Header
@@ -114,7 +114,7 @@ struct TrackerMonthCard: View {
         .frame(height: 36)
         .overlay {
             if isToday {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                     .strokeBorder(MorePalette.gold, lineWidth: 1.5)
             }
         }
@@ -133,7 +133,7 @@ struct TrackerMonthCard: View {
 
     @ViewBuilder
     private func cellBackground(_ status: TrackerDayStatus) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
         switch status.phase {
         case .notStarted:
             Color.clear
@@ -205,13 +205,13 @@ struct TrackerMonthCard: View {
     private var legend: some View {
         HStack(spacing: 12) {
             legendItem("All five") {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(MorePalette.mint)
+                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint)
             }
             legendItem("Some") {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(MorePalette.mint.opacity(0.45))
+                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint.opacity(0.45))
             }
             legendItem("Paused") {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(TrackerPalette.pause.opacity(0.5))
+                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(TrackerPalette.pause.opacity(0.5))
             }
             legendItem("Fast") {
                 Circle().fill(MorePalette.gold).padding(2)

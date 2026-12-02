@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Themes: choose the app's sky, and save sky wallpapers for the phone.
+/// Themes: choose the appearance (Auto, Light, Dark) and the app's sky, and save sky wallpapers.
 struct ThemesView: View {
     @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
+    @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
     @State private var shareImage: SkySharedImage?
     @State private var renderingWallpaper: ThemeWallpaper?
 
@@ -24,6 +25,7 @@ struct ThemesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     MoreScreenTitle(text: "Themes", identifier: "themesTitle")
+                    appearanceCard
                     MoreCaption(text: "App theme")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(SkyTheme.allCases) { theme in
@@ -62,6 +64,38 @@ struct ThemesView: View {
             QuranActivityView(items: [item.image])
                 .presentationDetents([.medium, .large])
         }
+    }
+
+    // MARK: - Appearance
+
+    /// Auto, Light or Dark. Light is the Iznik skin and Dark is the Mihrab skin.
+    private var appearanceCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            MoreCaption(text: "Appearance")
+            Picker("Appearance", selection: $appearance) {
+                ForEach(FSAppearance.allCases) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("appearancePicker")
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(FSAppearance.allCases) { choice in
+                    Text(choice.label)
+                        .font(.footnote.weight(choice == appearance ? .heavy : .medium))
+                        .foregroundStyle(choice == appearance ? Color.white : MorePalette.secondaryText)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Text("Light changes the Today screen for now. Other screens stay dark until they are redesigned.")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(MorePalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(FSCardPadding.regular)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
+        .sensoryFeedback(.selection, trigger: appearance)
     }
 
     // MARK: - Theme cards

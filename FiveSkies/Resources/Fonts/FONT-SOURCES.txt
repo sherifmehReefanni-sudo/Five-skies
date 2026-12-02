@@ -1,0 +1,16 @@
+Display fonts for the two skins. Both are under the SIL Open Font License 1.1 (see the OFL files here).
+Files are unchanged from the source; only the file names were changed.
+
+CormorantGaramond-Variable.ttf
+  Cormorant Garamond, copyright 2015 the Cormorant Project Authors.
+  Source: https://github.com/google/fonts/tree/main/ofl/cormorantgaramond  (file "CormorantGaramond[wght].ttf")
+  sha256 b20b7d9626dd956b2c5e558692ad328b1f19e3275e2782db4fa07670d83f35e0
+  Used for: display text in the Mihrab (dark) skin. PostScript name used: CormorantGaramond-SemiBold.
+
+ElMessiri-Variable.ttf
+  El Messiri, copyright 2015 the El Messiri Project Authors.
+  Source: https://github.com/google/fonts/tree/main/ofl/elmessiri  (file "ElMessiri[wght].ttf")
+  sha256 5d58d5259d2accccba39cffe12e1226e88b6afc5150e3605eb2a9c2fe06ccab0
+  Used for: display text in the Iznik (light) skin. PostScript name used: ElMessiri-Bold.
+
+Downloaded: 2026-12-02 (UTC)
