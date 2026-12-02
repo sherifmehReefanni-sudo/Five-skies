@@ -731,3 +731,17 @@ Waiting: Reef's yes on build 19 (F1 to F3 plus Hisn).
 - Effect: decision 1 stands as built. No translator is named, and "English as published by sunnah.com" (or "As published by sunnah.com" for Hisn) stays. No app change. He gave no other app terms, so the promises in #4540 (2 a second, 5,000 a day, grade, link back, credit to sunnah.com) remain our terms.
 TestFlight run 46692755969 (Reef yes, 11:34 ET Dec 1) succeeded: build 0.1.0 (19), commit 7d53864, app code as 3a88927 (F1 to F3, Hisn al-Muslim).
 - Reef (Dec 1, 13:29 ET): the outside tester's group stays on build 17 for now; he will say when to add a newer build.
+
+## Redesign, adhan and stories (Dec 2, 2026, 17:15 ET, Fable). Reef is running planning and building through Fable today.
+
+Redesign: Reef asked for a complete redesign (streamlined, less cluttered, Islamic art and graphics, with motion). Two directions are mocked up on a Design canvas in his account ("Five Skies redesign: two directions"), three screens each (Today, Quran reader, Learn), a first pass and an enhanced pass with animation: A "Mihrab" (night ink, gold line, sky inside an arch, serif names) and B "Iznik" (daylight white, cobalt and turquoise tilework). Both propose four tabs (Today, Quran, Learn, You) with Qibla as a button on Today, the five prayers as one line or list, no box around each ayah, and Learn grouped into Start here, Quran tools and Library. NOT chosen yet and NOT built. Do not restyle the app until Reef picks a direction and Fable writes the build plan.
+
+Stories and history: Reef said YES (Dec 2) to route 2. The rule "no religious text of ours ships" becomes "no religious text ships unreviewed": text may be written for the app when every sentence is tied to a verse or hadith reference and a qualified reviewer has read it before it ships. No reviewer exists yet (AMJA was asked for a referral on Dec 1; no reply), so written stories can be drafted but not shipped.
+
+Adhan (research by an agent, Dec 2; sources in Fable's reply to Reef):
+- Today: prayer alerts use the default notification sound; no adhan audio is bundled; the night alarm uses AlarmKit on iOS 26.
+- CONFIRMED (Apple docs): a custom notification sound must be under 30 seconds; longer files fall back to the default sound.
+- CONFIRMED (Apple docs): AlarmKit (iOS 26) lets an app schedule an alarm with a custom bundled sound, it sounds through silent mode and Focus, and it needs the alarm permission the app already asks for. It shows as an alarm with a Stop button.
+- UNVERIFIED and load-bearing: whether AlarmKit plays a 2 to 4 minute sound file in full. Not documented. Must be tested on a real iPhone on iOS 26 before any design is settled.
+- Rights: aladhan.com's terms say the audio keeps its own copyright; forum replies are contradictory; our post d/365 was not answered. Do NOT ship aladhan.com files. Wikimedia Commons has adhan recordings with stated licences (one CC0, several CC BY-SA 4.0), none by a famous muezzin and all on the uploader's word. Safest: a recording made for the app with rights in writing.
+- Proposed design, pending the test: per-prayer choice of Silent, Tone, Adhan opening (under 30 seconds, notification) or Full adhan (AlarmKit, iOS 26, opt in); tapping any alert opens the app and plays the full adhan.
