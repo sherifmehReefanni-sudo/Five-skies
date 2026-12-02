@@ -133,7 +133,7 @@ final class StoriesStore: ObservableObject {
     static let furthestKey = "stories.progress"
     static let readKey = "stories.read"
     static let fileName = "stories.json"
-    static let revalidateInterval: TimeInterval = 24 * 60 * 60
+    nonisolated static let revalidateInterval: TimeInterval = 24 * 60 * 60
 
     static let notConnectedMessage = "Stories need a connection. They will be here soon."
     static let noContentMessage = "No stories have been published yet."
@@ -210,7 +210,7 @@ final class StoriesStore: ObservableObject {
     // MARK: - Staleness
 
     /// True when the relay should be asked again: never asked, a day or more ago, or the clock went back.
-    static func isStale(lastChecked: Date?, now: Date, interval: TimeInterval = revalidateInterval) -> Bool {
+    nonisolated static func isStale(lastChecked: Date?, now: Date, interval: TimeInterval = revalidateInterval) -> Bool {
         guard let lastChecked else { return true }
         let age = now.timeIntervalSince(lastChecked)
         return age < 0 || age >= interval
