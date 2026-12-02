@@ -745,3 +745,25 @@ Adhan (research by an agent, Dec 2; sources in Fable's reply to Reef):
 - UNVERIFIED and load-bearing: whether AlarmKit plays a 2 to 4 minute sound file in full. Not documented. Must be tested on a real iPhone on iOS 26 before any design is settled.
 - Rights: aladhan.com's terms say the audio keeps its own copyright; forum replies are contradictory; our post d/365 was not answered. Do NOT ship aladhan.com files. Wikimedia Commons has adhan recordings with stated licences (one CC0, several CC BY-SA 4.0), none by a famous muezzin and all on the uploader's word. Safest: a recording made for the app with rights in writing.
 - Proposed design, pending the test: per-prayer choice of Silent, Tone, Adhan opening (under 30 seconds, notification) or Full adhan (AlarmKit, iOS 26, opt in); tapping any alert opens the app and plays the full adhan.
+
+## Round D1 built (Dec 2, 2026, 19:55 ET, Fable with agents). CI green on 958d65f (run 46994262752).
+
+Reef's decisions today: Mihrab is the dark skin and Iznik the light skin (one layout, two skins); stories go into the app now but stay hidden and out of this public repo until a scholar has reviewed them; hadith by surah only from a published link; he likes commissioning the app's own adhan (no one contacted yet).
+
+Built:
+- Design system `FiveSkies/Design/` (FSSkin tokens, FSAppearance auto/light/dark, ornament shapes, fonts Cormorant Garamond and El Messiri in `Resources/Fonts`). Only Today and its tab bar are skin-aware. Every other screen stays dark in both skins because 346 hard-coded `.white` uses would vanish on a light ground; the window stays `.preferredColorScheme(.dark)` until `FSSkinEnvironment.windowFollowsSkin` is flipped. CI simulators are in light mode, so screenshots show Iznik; pass `-FSSkin mihrab` for the dark skin.
+- Today: sky hero with arch row and tile strip, prayers as one list (`tile-<prayer>` ids kept), now scrolls.
+- Stories: `FiveSkies/Stories/`, relay route `/app-content/v1/stories.json` (`relay/src/appcontent.js`; the text is a module that exists only at deploy time, stub in the repo). Hidden unless Settings > "Draft content" is on or the content says reviewed. Draft banner on every screen. Any other relay deploy resets the route to 404 until `18_Deploy_Stories.bat` runs again.
+- Stories text batch one (NOT in the repo; on Reef's PC as `stories.json` with `STORIES_REVIEW_NOTES.md`): 10 prophets and 2 how-tos, 301 Quran refs, 28 hadith refs. UNVERIFIED: Quran refs were mostly written from memory by the agent; hadith numbers were checked only through page summaries. Not read by Fable yet. Needs a verifier pass and then the scholar.
+- Hadith library: counts, continue, go to number, share link, open book. Saved hadith still keep a device copy (H11 unchanged).
+- Adhan sound test: Settings > "Adhan sound test" (`AdhanLabView`), 180 s and 29 s synthetic test sounds in `Resources/Sounds`.
+- Reading aids: "Get them" notice, basmala header aids (source 1:1, Fable approved), transliteration no longer switched back on, share card uses `displayText`.
+- Declutter: More in three groups with dead tiles removed, player "Play options" page with presets and a Custom row, scaled big numbers, radii 14/20/28 in `MoreMetrics.swift`.
+
+On Reef's PC (new): `17_Probe_Sunnah_Tafsir.bat` (does Bukhari book 65 and Muslim book 56 label chapters by surah; build "Hadith about this surah" only if at least 95% map cleanly), `18_Deploy_Stories.bat`. Relay `src` there was refreshed (index.js, appcontent.js, stories.content.js).
+
+Open:
+- TestFlight build with this round needs Reef's yes. Not yet viewed on a phone.
+- Fable checkpoint 2: may a translation's text go on a shared image? Read the QF terms before building the share card meaning line.
+- Round D2: four tabs (Today, Quran, Learn, You; Qibla as a Today button), Learn in three groups, one settings screen, convert the `.white` uses to FSSkin tokens screen by screen, then flip `windowFollowsSkin`. Tasbih meanings go into the draft content, not the screen.
+- Seen in screenshots: the day card sits on top of the skyline on Today.
