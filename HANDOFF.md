@@ -785,3 +785,5 @@ Build 21 (rounds D1 and D2) uploaded to TestFlight with Reef's yes (Dec 2, 2026,
 ## Hadith about this surah built (Dec 2, 2026, 22:15 ET, Fable with an agent). CI green.
 
 Probe (`log_probe_sunnah_tafsir.txt` on Reef's PC): Bukhari book 65 chapter ids are `<surah>.<nn>`; the integer part matched the surah named in the title in 481 of 481 marked chapters, covers 1 to 114, never goes down. Title markers alone were 94.5%, under the 95% rule set beforehand; Fable went ahead on the chapter id because it is complete and conflict free, and told Reef so. Muslim book 56: 1 of 8 chapters marked, nothing built. Built: `Hadith/HadithTafsirIndex.swift`, `HadithTafsirView.swift`, reader entry `readerSurahHadith` in the surah header card, Hadith home row `hadithTafsirBySurah`. Surah level only; verse level waits for a scholar. No relay change. Not yet on TestFlight (needs a yes). UNVERIFIED: the credit link form `sunnah.com/bukhari/65`.
+
+Build 22 (adds hadith about this surah) uploaded to TestFlight with Reef's yes (Dec 2, 2026, 22:00 ET).
