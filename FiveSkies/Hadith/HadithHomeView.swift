@@ -37,6 +37,15 @@ struct HadithHomeView: View {
                         collectionCard(name: name, provider: provider)
                     }
 
+                    // Sahih al-Bukhari's Book of Tafsir, by surah as sunnah.com groups it.
+                    NavigationLink {
+                        HadithTafsirPickerView(provider: provider, collectionTitle: title(HadithTafsirSource.collection))
+                    } label: {
+                        HadithRowLabel(title: HadithTafsirCopy.homeTitle, detail: HadithTafsirCopy.entryCaption)
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityIdentifier("hadithTafsirBySurah")
+
                     MoreCaption(text: "Saved")
                         .padding(.top, 8)
                         .accessibilityAddTraits(.isHeader)

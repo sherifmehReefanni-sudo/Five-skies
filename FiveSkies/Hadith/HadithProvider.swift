@@ -214,6 +214,10 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
             let list = book == HisnCatalog.contentBook ? Self.hisnNumbers.map { Self.hisnSample(number: $0) } : []
             return HadithPage(data: page == 1 ? list : [], total: list.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
         }
+        if collection == HadithTafsirSource.collection, book == HadithTafsirSource.book {
+            let list = Self.tafsirNumbers.map { Self.tafsirSample(number: $0) }
+            return HadithPage(data: page == 1 ? list : [], total: list.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
+        }
         let start = book == "2" ? 11 : 1
         let list = (start..<(start + 10)).map { Self.sample(collection: collection, number: $0, book: book) }
         return HadithPage(data: page == 1 ? list : [], total: list.count, limit: HadithPaths.pageSize, previous: nil, next: nil)
@@ -318,6 +322,43 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
                 HadithText(lang: "en", chapterNumber: chapter.english?.chapterNumber, chapterTitle: englishTitle, urn: 300_000 + number, body: english, grades: []),
                 HadithText(lang: "ar", chapterNumber: chapter.english?.chapterNumber, chapterTitle: "Sample Arabic chapter placeholder", urn: 400_000 + number, body: arabic, grades: []),
             ]
+        )
+    }
+
+    // MARK: "Hadith about this surah" placeholders (made up: chapter ids only shaped like the real ones)
+
+    /// Six made-up hadith in the tafsir book: 1 and 2 under surah 1, 3 to 5 under surah 2 in two
+    /// chapters, 6 under surah 114. Surah 3 and the rest have none.
+    static let tafsirNumbers = 1...6
+
+    static func tafsirChapterId(number: Int) -> String {
+        switch number {
+        case 1, 2: return "1.01"
+        case 3: return "2.01"
+        case 4, 5: return "2.02"
+        default: return "114.01"
+        }
+    }
+
+    static func tafsirSample(number: Int) -> Hadith {
+        let base = sample(collection: HadithTafsirSource.collection, number: number, book: HadithTafsirSource.book)
+        let chapterId = tafsirChapterId(number: number)
+        let texts = base.texts.map { text in
+            HadithText(
+                lang: text.lang,
+                chapterNumber: HadithLooseText(chapterId),
+                chapterTitle: text.lang == "en" ? "Sample Tafsir Chapter \(chapterId)" : text.chapterTitle,
+                urn: text.urn,
+                body: text.body,
+                grades: text.grades
+            )
+        }
+        return Hadith(
+            collection: base.collection,
+            bookNumber: base.bookNumber,
+            chapterId: chapterId,
+            hadithNumber: base.hadithNumber,
+            hadith: texts
         )
     }
 

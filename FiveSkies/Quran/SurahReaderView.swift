@@ -49,6 +49,8 @@ struct SurahReaderView: View {
     /// The ayah whose tafsir sheet is open.
     @State private var tafsirAyah: Ayah?
     @State private var tafsirProvider: (any TafsirProviding)? = TafsirProviderFactory.live()
+    /// "Hadith about this surah" in the header. Nil (no relay) hides the entry.
+    @State private var hadithProvider: (any HadithProviding)? = HadithProviderFactory.live()
 
     var body: some View {
         Group {
@@ -331,6 +333,21 @@ struct SurahReaderView: View {
                 .padding(.top, 8)
                 .accessibilityLabel("Play this surah")
                 .accessibilityIdentifier("readerHeaderPlay")
+            }
+            if let hadithProvider {
+                NavigationLink {
+                    HadithTafsirSurahView(
+                        provider: hadithProvider,
+                        surah: sura.number,
+                        surahName: sura.transliteratedName
+                    )
+                } label: {
+                    HadithTafsirEntryLabel()
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .padding(.top, 8)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("readerSurahHadith")
             }
         }
         .multilineTextAlignment(.center)
