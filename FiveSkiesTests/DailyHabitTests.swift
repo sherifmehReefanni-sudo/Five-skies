@@ -304,7 +304,7 @@ final class DailyHabitTests: XCTestCase {
         XCTAssertEqual(store.days, [DayStamp(year: 2030, month: 1, day: 1)])
     }
 
-    func testSampleDaysShowAStreakWithARestDay() {
+    @MainActor func testSampleDaysShowAStreakWithARestDay() {
         let today = june(20)
         let sample = Set(ReadingHistoryStore.sample(today: today))
         let summary = ReadingStreak.summary(days: sample, today: today)
