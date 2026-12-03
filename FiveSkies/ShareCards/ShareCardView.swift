@@ -39,6 +39,16 @@ enum ShareCardFormat: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The text block of a card that also carries the meaning: a little taller, so more
+    /// ayahs fit whole. It still ends above the app mark.
+    var meaningTextBand: (top: CGFloat, bottom: CGFloat) {
+        switch self {
+        case .story: return (0.12, 0.76)
+        case .square: return (0.06, 0.84)
+        case .wallpaper: return (0.3, 0.74)
+        }
+    }
+
     /// The Arabic size before any shrinking to fit.
     var arabicSize: CGFloat {
         switch self {
@@ -47,6 +57,27 @@ enum ShareCardFormat: String, CaseIterable, Identifiable {
         case .wallpaper: return 36
         }
     }
+
+    /// Whether this card can carry the ayah with its whole meaning, and at which sizes.
+    func meaningDecision(arabic: String, meaning: String, credit: String) -> ShareCardMeaningFit.Decision {
+        let inner = ShareCardMeaningFit.panelInnerSize(cardSize: pointSize, band: meaningTextBand)
+        return ShareCardMeaningFit.decide(
+            arabicCharacters: arabic.count,
+            meaning: meaning,
+            credit: credit,
+            width: inner.width,
+            height: inner.height,
+            baseArabicSize: arabicSize
+        )
+    }
+}
+
+/// The meaning drawn on a card: the translation's text for the ayah, whole, its credit line
+/// and the sizes it fits at.
+struct ShareCardMeaning: Equatable {
+    let text: String
+    let credit: String
+    let plan: ShareCardMeaningFit.Plan
 }
 
 /// The card itself: sky, skyline, the ayah as stored, its reference and the app mark.
@@ -56,17 +87,19 @@ struct ShareCardArt: View {
     let reference: String
     let sky: Prayer
     let format: ShareCardFormat
+    /// Nil draws the card as it always was: the Arabic and its reference.
+    var meaning: ShareCardMeaning? = nil
 
     var body: some View {
         let size = format.pointSize
-        let band = format.textBand
-        let fontSize = format.arabicSize
+        let band = meaning == nil ? format.textBand : format.meaningTextBand
+        let fontSize = meaning?.plan.arabicSize ?? format.arabicSize
         return ZStack(alignment: .top) {
             SkyView(phase: sky, showsCelestial: false, themeOverride: .living, fillsScreen: false)
             VStack(spacing: 0) {
                 Color.clear
                     .frame(height: size.height * band.top)
-                VStack(spacing: 14) {
+                VStack(spacing: meaning == nil ? 14 : ShareCardMeaningFit.spacing) {
                     Text(verbatim: text)
                         .font(QuranPalette.arabicFont(size: fontSize))
                         .lineSpacing(fontSize * 0.35)
@@ -77,13 +110,34 @@ struct ShareCardArt: View {
                         .environment(\.layoutDirection, .rightToLeft)
                         .quranSpeechLanguage("ar")
                         .shadow(color: Color.black.opacity(0.45), radius: 6, y: 2)
+                    if let meaning {
+                        // Whole and at its planned size: it takes the height it needs and is never cut.
+                        Text(verbatim: meaning.text)
+                            .font(.system(size: meaning.plan.meaningSize, weight: .medium))
+                            .lineSpacing(ShareCardMeaningFit.meaningLineSpacing)
+                            .foregroundStyle(Color.white.opacity(0.94))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .environment(\.layoutDirection, .leftToRight)
+                            .shadow(color: Color.black.opacity(0.45), radius: 4, y: 1)
+                    }
                     Text(verbatim: reference)
                         .font(.system(size: 15, weight: .heavy))
                         .foregroundStyle(Color(hex: 0xFFE9B8))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                    if let meaning {
+                        Text(verbatim: meaning.credit)
+                            .font(.system(size: ShareCardMeaningFit.creditSize, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.82))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .environment(\.layoutDirection, .leftToRight)
+                    }
                 }
-                .padding(18)
+                .padding(ShareCardMeaningFit.panelPadding)
                 .frame(height: size.height * (band.bottom - band.top))
                 .background(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -93,7 +147,7 @@ struct ShareCardArt: View {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
                 )
-                .padding(.horizontal, 22)
+                .padding(.horizontal, ShareCardMeaningFit.panelMargin)
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
                     Image(systemName: "moon.stars.fill")
@@ -119,6 +173,8 @@ struct ShareCardView: View {
     let sura: Sura
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var translations: TranslationStore
+    @State private var includeMeaning = true
     @State private var sky: Prayer = .isha
     @State private var format: ShareCardFormat = .story
     @State private var shareImage: SkySharedImage?
@@ -137,9 +193,36 @@ struct ShareCardView: View {
         ayah.displayText.count > Self.longAyahLength
     }
 
+    /// The selected translation's text for this exact ayah, as the reader shows it
+    /// (footnote markers removed by the reader's own function, nothing else changed).
+    /// Nil when no translation for this ayah is on the device.
+    private var meaningText: String? {
+        guard let stored = translations.text(for: ayah.sura, aya: ayah.number) else { return nil }
+        let shown = TranslationText.removingFootnotes(stored)
+        return shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : shown
+    }
+
+    /// The app's own credit line for the selected translation, as under the reader.
+    private var meaningCredit: String? {
+        guard let summary = translations.loaded?.summary else { return nil }
+        return TranslationText.attribution(name: summary.name, authorName: summary.authorName)
+    }
+
+    /// The fit or drop decision for the chosen format. Nil when there is no meaning to show.
+    private var meaningDecision: ShareCardMeaningFit.Decision? {
+        guard let text = meaningText, let credit = meaningCredit else { return nil }
+        return format.meaningDecision(arabic: ayah.displayText, meaning: text, credit: credit)
+    }
+
+    private var cardMeaning: ShareCardMeaning? {
+        guard includeMeaning, let text = meaningText, let credit = meaningCredit,
+              let plan = meaningDecision?.plan else { return nil }
+        return ShareCardMeaning(text: text, credit: credit, plan: plan)
+    }
+
     /// The same text the reader shows: ayah 1 without the basmala where it is a header.
     private var art: ShareCardArt {
-        ShareCardArt(text: ayah.displayText, reference: reference, sky: sky, format: format)
+        ShareCardArt(text: ayah.displayText, reference: reference, sky: sky, format: format, meaning: cardMeaning)
     }
 
     var body: some View {
@@ -155,6 +238,7 @@ struct ShareCardView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("shareCardLongNote")
                     }
+                    meaningChoice
                     swatches
                     formats
                     shareButton
@@ -198,6 +282,7 @@ struct ShareCardView: View {
         let scale = min(height / size.height, 320 / size.width)
         return art
             .environment(\.ambientMotionEnabled, false)
+            .environment(\.colorScheme, .dark)
             .scaleEffect(scale)
             .frame(width: size.width * scale, height: size.height * scale)
             .clipShape(RoundedRectangle(cornerRadius: 22 * scale + 6, style: .continuous))
@@ -213,6 +298,42 @@ struct ShareCardView: View {
     }
 
     // MARK: - Choices
+
+    /// "Include the meaning": only when this ayah's meaning is on the device.
+    @ViewBuilder
+    private var meaningChoice: some View {
+        if meaningText != nil, meaningCredit != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: $includeMeaning) {
+                    Text("Include the meaning")
+                        .font(.headline)
+                        .foregroundStyle(FSColor.text)
+                }
+                .tint(FSColor.accent)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("shareIncludeMeaning")
+                if includeMeaning, meaningDecision == ShareCardMeaningFit.Decision.tooLong {
+                    Text("This ayah is too long to fit with its meaning.")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(FSColor.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("shareMeaningTooLongNote")
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(FSColor.panel)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(FSColor.hairline, lineWidth: 1)
+            )
+        }
+    }
 
     private var swatches: some View {
         VStack(alignment: .leading, spacing: 8) {

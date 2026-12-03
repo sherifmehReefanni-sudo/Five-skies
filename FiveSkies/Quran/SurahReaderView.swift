@@ -247,6 +247,7 @@ struct SurahReaderView: View {
         }
         .sheet(item: $shareCardAyah) { ayah in
             ShareCardView(ayah: ayah, sura: sura)
+                .environmentObject(translations)
         }
         .sheet(item: $tafsirAyah) { ayah in
             TafsirSheet(

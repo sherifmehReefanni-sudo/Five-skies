@@ -787,3 +787,21 @@ Build 21 (rounds D1 and D2) uploaded to TestFlight with Reef's yes (Dec 2, 2026,
 Probe (`log_probe_sunnah_tafsir.txt` on Reef's PC): Bukhari book 65 chapter ids are `<surah>.<nn>`; the integer part matched the surah named in the title in 481 of 481 marked chapters, covers 1 to 114, never goes down. Title markers alone were 94.5%, under the 95% rule set beforehand; Fable went ahead on the chapter id because it is complete and conflict free, and told Reef so. Muslim book 56: 1 of 8 chapters marked, nothing built. Built: `Hadith/HadithTafsirIndex.swift`, `HadithTafsirView.swift`, reader entry `readerSurahHadith` in the surah header card, Hadith home row `hadithTafsirBySurah`. Surah level only; verse level waits for a scholar. No relay change. Not yet on TestFlight (needs a yes). UNVERIFIED: the credit link form `sunnah.com/bukhari/65`.
 
 Build 22 (adds hadith about this surah) uploaded to TestFlight with Reef's yes (Dec 2, 2026, 22:00 ET).
+
+## Round D3 (Dec 3, 2026, 00:50 ET, Fable with agents). CI green on 6acf990; the share card commit after it is still in CI.
+
+Reef's decisions: English narration everywhere in a natural voice, but he will not pay. So narration is on-device with Apple voices; no cloud voice, no stored audio.
+
+Built and green:
+- Reader without ayah boxes (`Quran/ReaderOrnament.swift`: `ReaderSurahTitlePanel`, `ReaderAyahBand`, marker ornament). Fable checked the diff: the displayed string (`FollowAlongAyahText`), Arabic font, split and highlight code and basmala rules are untouched. `AyahNumberMarker` is 34 pt everywhere.
+- Quran tab as a contents list; floating `QuranPlayBar` and `NowPlayingBar` with `QuranLevelMeter`.
+- Narration: `FiveSkies/Narration/` (voice ranking, player, voice help card, voice picker). Listen buttons on stories, hadith detail (English translation span only) and Hisn entries. The speech string drops Arabic-script glyphs and footnote numbers; displayed text is untouched. `LiveMeaningSpeaker` now prefers the picked voice.
+- `MihrabSkinUITests`: 16 dark screenshots (`mihrab-*`). Fable has now seen the dark skin on the main screens: readable.
+- Settings: "Draft content" row on the settings home; "Match your mosque" place fix (`SettingsPlace.resolve`); You tab Tools group two per row. `DayCards/DayCardsView.swift` deleted.
+- Share card meaning toggle (`shareIncludeMeaning`, `ShareCardMeaningFit.swift`), allowed by QF terms section 2.2 per `LICENCE_NOTES.md` (kept outside the repo). In CI now.
+
+Stories text (outside the repo, on Reef's PC as `stories.json`, not yet redeployed): 42 items, 614 paragraphs: 22 prophets, 2 how-tos, 8 seerah chapters, 10 companions. Each batch was checked by a separate verifier agent that did not see the writer's notes (reports in `STORIES_VERIFY_REPORTS.md` on the PC): batch one 17 of 268 paragraphs failed and were fixed (three Muslim numbers needed letter suffixes); batch two 8 failures; batch three 7 of 151. Still a draft: no scholar has read it. `reviewed` stays false. Reef must run `18_Deploy_Stories.bat` again to load it.
+
+Licence notes (agent research through page extracts, treat as UNVERIFIED until read in full): on-device text to speech is not restricted by QF or sunnah.com terms; stored AI audio of a translation needs the publisher's permission; no Apple API can download or select an uninstalled voice; iOS 26 menu name "Read & Speak" is unconfirmed.
+
+Open: adhan sound test result from Reef; TestFlight build with D3 needs his yes; light reader screenshot shows no Play or hadith row under the header while the dark one does (check why); verse-level hadith links wait for a scholar; adhan commissioning (no one contacted).
