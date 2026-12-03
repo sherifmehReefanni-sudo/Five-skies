@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "listCheckedOn": "2026-12-03",
+  "regions": [
+    {
+      "id": "gaza-palestine",
+      "title": "Gaza and Palestine"
+    },
+    {
+      "id": "sudan",
+      "title": "Sudan"
+    },
+    {
+      "id": "congo",
+      "title": "Congo"
+    },
+    {
+      "id": "rohingya",
+      "title": "Rohingya"
+    },
+    {
+      "id": "syria",
+      "title": "Syria"
+    },
+    {
+      "id": "lebanon",
+      "title": "Lebanon"
+    },
+    {
+      "id": "yemen",
+      "title": "Yemen"
+    },
+    {
+      "id": "worldwide",
+      "title": "Worldwide"
+    }
+  ],
+  "charities": [
+    {
+      "id": "anera",
+      "legalName": "American Near East Refugee Aid Inc.",
+      "displayName": "Anera",
+      "ein": "52-0882226",
+      "summary": "Aid for refugees and people in need. Its current appeals name Gaza, the West Bank and Lebanon.",
+      "regions": [
+        "gaza-palestine",
+        "lebanon"
+      ],
+      "donationURL": "https://support.anera.org/donate/now",
+      "urlChecked": true,
+      "charityNavigatorScore": 95
+    },
+    {
+      "id": "baitulmaal",
+      "legalName": "Baitulmaal Inc.",
+      "displayName": "Baitulmaal",
+      "ein": "20-0942434",
+      "summary": "Relief charity. Its current appeals name Gaza, Yemen, Lebanon and Sudan.",
+      "regions": [
+        "gaza-palestine",
+        "sudan",
+        "rohingya",
+        "syria",
+        "lebanon",
+        "yemen"
+      ],
+      "donationURL": "https://baitulmaal.org/donate/",
+      "urlChecked": true,
+      "charityNavigatorScore": 95
+    },
+    {
+      "id": "medglobal",
+      "legalName": "Medglobal Inc.",
+      "displayName": "MedGlobal",
+      "ein": "82-2517347",
+      "summary": "Relief charity. Its current appeals name Gaza, Sudan, Syria, Lebanon and Yemen.",
+      "regions": [
+        "gaza-palestine",
+        "sudan",
+        "rohingya",
+        "syria",
+        "lebanon",
+        "yemen"
+      ],
+      "donationURL": "https://medglobal.org/donate/",
+      "urlChecked": true,
+      "charityNavigatorScore": 98
+    },
+    {
+      "id": "panzi-foundation",
+      "legalName": "Panzi Foundation",
+      "displayName": "Panzi Foundation",
+      "ein": "27-1706063",
+      "summary": "Relief in DR Congo, including an emergency response in the east of the country.",
+      "regions": [
+        "congo"
+      ],
+      "donationURL": "https://panzifoundation.org/donate/",
+      "urlChecked": true,
+      "charityNavigatorScore": 94
+    },
+    {
+      "id": "penny-appeal-usa",
+      "legalName": "Penny Appeal USA Inc.",
+      "displayName": "Penny Appeal USA",
+      "ein": "47-5165837",
+      "summary": "Relief charity. Its current appeals name Gaza and Palestine, and Yemen.",
+      "regions": [
+        "gaza-palestine",
+        "yemen"
+      ],
+      "donationURL": "https://www.pennyappealusa.org/donatenow/",
+      "urlChecked": true,
+      "charityNavigatorScore": 96
+    },
+    {
+      "id": "sapa",
+      "legalName": "Sudanese American Physicians Association",
+      "displayName": "Sudanese American Physicians Association (SAPA)",
+      "ein": "83-3464851",
+      "summary": "A physicians association bringing relief in Sudan, including hunger relief.",
+      "regions": [
+        "sudan"
+      ],
+      "donationURL": "https://sapa-usa.org/sapa-hope-for-sudan/",
+      "urlChecked": true,
+      "charityNavigatorScore": 91
+    },
+    {
+      "id": "usa-for-unhcr",
+      "legalName": "United States Association for UNHCR",
+      "displayName": "USA for UNHCR",
+      "ein": "52-1662800",
+      "summary": "The US partner of the UN refugee agency, which helps refugees and displaced people.",
+      "regions": [
+        "sudan",
+        "rohingya",
+        "syria",
+        "lebanon",
+        "yemen"
+      ],
+      "donationURL": "https://www.unrefugees.org/",
+      "urlChecked": false,
+      "charityNavigatorScore": 92
+    }
+  ]
+}

@@ -142,7 +142,7 @@ enum MoreGroup: String, CaseIterable, Identifiable {
     var tiles: [MoreTool] {
         switch self {
         case .prayer: return [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih]
-        case .tools: return [.zakat, .mosques, .halal, .themes]
+        case .tools: return [.zakat, .mosques, .halal, .themes, .give]
         case .app: return [.preferences, .glossary, .sources]
         }
     }
@@ -194,6 +194,7 @@ enum MoreTool: String, CaseIterable, Identifiable {
     case mosques
     case halal
     case themes
+    case give
     case preferences
     case glossary
     case sources
@@ -213,6 +214,7 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .mosques: return "Mosques nearby"
         case .halal: return "Halal food"
         case .themes: return "Themes"
+        case .give: return "Give"
         case .glossary: return "Words used in the app"
         case .sources: return "About and sources"
         }
@@ -231,6 +233,7 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .mosques: return "mappin.and.ellipse"
         case .halal: return "fork.knife"
         case .themes: return "paintpalette"
+        case .give: return "hands.sparkles"
         case .glossary: return "character.book.closed"
         case .sources: return "info.circle"
         }
@@ -250,6 +253,7 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .mosques: MosquesView()
         case .halal: HalalFoodView()
         case .themes: ThemesView()
+        case .give: GiveView()
         case .glossary: GlossaryView()
         case .sources: SourcesView()
         }

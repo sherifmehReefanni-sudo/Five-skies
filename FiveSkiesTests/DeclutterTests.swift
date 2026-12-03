@@ -23,7 +23,7 @@ final class DeclutterTests: XCTestCase {
     func testGroupOrderAndContents() {
         XCTAssertEqual(MoreGroup.allCases, [.prayer, .tools, .app])
         XCTAssertEqual(MoreGroup.prayer.tiles, [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih])
-        XCTAssertEqual(MoreGroup.tools.tiles, [.zakat, .mosques, .halal, .themes])
+        XCTAssertEqual(MoreGroup.tools.tiles, [.zakat, .mosques, .halal, .themes, .give])
         XCTAssertEqual(MoreGroup.app.tiles, [.preferences, .glossary, .sources])
     }
 
@@ -52,7 +52,7 @@ final class DeclutterTests: XCTestCase {
         for dead in ["hadith", "duas", "names", "stories"] {
             XCTAssertFalse(names.contains(dead), "\(dead) should have no tile")
         }
-        XCTAssertEqual(MoreTool.allCases.count, 13)
+        XCTAssertEqual(MoreTool.allCases.count, 14)
     }
 
     /// The UI tests open tools by these identifiers, so the raw values must not change.
@@ -60,7 +60,7 @@ final class DeclutterTests: XCTestCase {
         let names = Set(MoreTool.allCases.map(\.rawValue))
         let used = [
             "tracker", "goals", "tasbih", "zakat", "hijriCalendar", "timetable", "ramadan",
-            "mosques", "halal", "themes", "preferences", "glossary"
+            "mosques", "halal", "themes", "preferences", "glossary", "give"
         ]
         for name in used {
             XCTAssertTrue(names.contains(name), "\(name) tile is missing")

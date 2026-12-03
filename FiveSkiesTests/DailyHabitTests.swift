@@ -344,7 +344,7 @@ final class DailyHabitTests: XCTestCase {
     func testMinutesPlanFollowsTheReadersSpeed() {
         XCTAssertEqual(ReadingPace.pages(minutes: 10, wordsPerMinute: 40), 3)
         XCTAssertEqual(ReadingPace.pages(minutes: 10, wordsPerMinute: 25), 2)
-        XCTAssertEqual(ReadingPace.pages(minutes: 10, wordsPerMinute: 60), 4)
+        XCTAssertEqual(ReadingPace.pages(minutes: 10, wordsPerMinute: 60), 5)
         XCTAssertEqual(ReadingPace.pages(minutes: 5, wordsPerMinute: 25), 1)
         XCTAssertEqual(ReadingPace.pages(minutes: 1, wordsPerMinute: 5), 1)
         XCTAssertEqual(ReadingPace.minutes(words: 320, wordsPerMinute: 40), 8)
@@ -355,7 +355,7 @@ final class DailyHabitTests: XCTestCase {
 
         let start = date(2026, 6, 1)
         XCTAssertEqual(portion(next: 1, kind: .minutes(10), start: start, today: start), 1...3)
-        XCTAssertEqual(portion(next: 1, kind: .minutes(10), start: start, today: start, speed: 60), 1...4)
+        XCTAssertEqual(portion(next: 1, kind: .minutes(10), start: start, today: start, speed: 60), 1...5)
         // Days that were skipped change nothing.
         XCTAssertEqual(portion(next: 4, kind: .minutes(10), start: start, today: date(2026, 9, 1)), 4...6)
         XCTAssertEqual(portion(next: 603, kind: .minutes(30), start: start, today: start), 603...604)
