@@ -1,5 +1,16 @@
+import BackgroundTasks
 import Foundation
 import UserNotifications
+
+/// What one reschedule needs. The app hands the scheduler a way to build this fresh
+/// (`NotificationScheduler.refreshSource`), so a refresh that no view asked for (a clock or
+/// time zone change, a new day, a background refresh) still uses the current settings and place.
+struct NotificationRefreshInput {
+    let service: PrayerTimesService
+    let place: Place
+    let preferences: AlertPreferences
+    let isPrivate: Bool
+}
 
 /// Schedules the prayer notifications with UNUserNotificationCenter, and the night alarm
 /// with AlarmKit on iOS 26 and later (see NightAlarmKit.swift).
@@ -19,6 +30,9 @@ final class NotificationScheduler: ObservableObject {
     }
 
     private var lastContext: Context?
+    /// Builds the current settings and place, or nil while the place is not known yet.
+    /// Set once by the app at launch.
+    var refreshSource: (() -> NotificationRefreshInput?)?
     /// Counts reschedules so a slower, older refresh never overwrites a newer one.
     private var generation = 0
     /// The latest refresh, so refreshes run one after another.
@@ -71,8 +85,57 @@ final class NotificationScheduler: ObservableObject {
         }
     }
 
-    /// Replaces this app's pending notifications with a fresh plan for today and tomorrow,
-    /// and refreshes the night alarm. Days and day keys are worked out in the place's own time zone.
+    /// The prayer days to plan for: as many as the pending limit allows for these preferences
+    /// (`NotificationHorizon`), in the place's own time zone. A prayer day runs from Fajr to
+    /// the next Fajr, so while yesterday's Isha is still ahead (Isha after midnight) that day
+    /// comes first and its Isha stays in the plan. Pure, so tests can call it with any date.
+    /// `schedules` is empty unless the "ends soon" reminder is on.
+    static func horizon(
+        service base: PrayerTimesService,
+        place: Place,
+        preferences: AlertPreferences,
+        now: Date
+    ) -> (days: [PrayerDay], schedules: [DaySchedule]) {
+        let count = NotificationHorizon.dayCount(preferences)
+        let days = base.prayerDays(for: place, from: now, count: count)
+        var schedules: [DaySchedule] = []
+        if preferences.endReminderMinutes > 0 {
+            schedules = base.daySchedules(for: place, from: now, count: count)
+        }
+        return (days, schedules)
+    }
+
+    /// The pending limit for this plan: the horizon's limit less the slot the daily reading
+    /// reminder holds while it is on (`DailyReminderPlan`).
+    static func planLimit(defaults: UserDefaults = .standard) -> Int {
+        max(0, NotificationHorizon.planLimit() - DailyReminderPlan.slotsUsed(defaults: defaults))
+    }
+
+    /// The whole plan for prayer alerts and reminders (no night alarm), nearest first and
+    /// inside the pending limit. Pure. Used by tests to check what a phone would hold.
+    static func prayerPlan(
+        service base: PrayerTimesService,
+        place: Place,
+        preferences: AlertPreferences,
+        now: Date,
+        isPrivate: Bool = false
+    ) -> [PlannedNotification] {
+        let planned = horizon(service: base, place: place, preferences: preferences, now: now)
+        return NotificationPlan.full(
+            days: planned.days,
+            schedules: planned.schedules,
+            preferences: preferences,
+            nightAlarms: [],
+            now: now,
+            calendar: place.calendar,
+            limit: Self.planLimit(),
+            isPrivate: isPrivate
+        )
+    }
+
+    /// Replaces this app's pending notifications with a fresh plan for as many days ahead as
+    /// the pending limit allows, and refreshes the night alarm. Days and day keys are worked
+    /// out in the place's own time zone.
     /// `isPrivate` (plan N6, `AppSettings.privateReminders`) gives every alert the private wording.
     func reschedule(
         service base: PrayerTimesService,
@@ -84,34 +147,17 @@ final class NotificationScheduler: ObservableObject {
         guard isEnabled else { return }
         lastContext = Context(service: base, place: place, preferences: preferences, isPrivate: isPrivate)
 
-        let service = base.inTimeZone(place.timeZone)
-        let coordinate = place.coordinate
         let calendar = place.calendar
-        var days: [PrayerDay] = []
-        if let today = service.prayerDay(at: coordinate, on: now) {
-            days.append(today)
-        }
-        if let nextDate = calendar.date(byAdding: .day, value: 1, to: now),
-           let tomorrow = service.prayerDay(at: coordinate, on: nextDate) {
-            days.append(tomorrow)
-        }
-
-        var schedules: [DaySchedule] = []
-        if preferences.endReminderMinutes > 0 {
-            schedules = (0...1).compactMap { offset in
-                calendar.date(byAdding: .day, value: offset, to: now)
-                    .flatMap { base.daySchedule(for: place, on: $0) }
-            }
-        }
+        let planned = Self.horizon(service: base, place: place, preferences: preferences, now: now)
+        let days = planned.days
+        let schedules = planned.schedules
 
         var nights: [PlannedNightAlarm] = []
         let nightSettings = preferences.nightAlarm
         if nightSettings.isEnabled {
             // Yesterday's night can still be ahead in the small hours; a week covers any choice of days.
-            let nightSchedules: [DaySchedule] = (-1...7).compactMap { offset in
-                calendar.date(byAdding: .day, value: offset, to: now)
-                    .flatMap { base.daySchedule(for: place, on: $0) }
-            }
+            let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
+            let nightSchedules: [DaySchedule] = base.daySchedules(for: place, from: yesterday, count: 9)
             nights = NightAlarmPlan.upcoming(schedules: nightSchedules, settings: nightSettings, now: now, calendar: calendar)
         }
 
@@ -133,21 +179,65 @@ final class NotificationScheduler: ObservableObject {
                 isPrivate: isPrivate
             )
             guard current == self.generation else { return }
-            let plan = NotificationPlan.full(
+            let ordinary = NotificationPlan.full(
                 days: plannedDays,
                 schedules: plannedSchedules,
                 preferences: preferences,
                 nightAlarms: usesAlarmKit ? [] : plannedNights,
                 now: now,
                 calendar: calendar,
+                limit: Self.planLimit(),
                 isPrivate: isPrivate
             )
-            self.apply(plan)
+            // Prayers the adhan module announces itself leave this plan; it gets the same days
+            // and no more slots than the alerts it replaced.
+            let adhanSettings = AdhanAlarmStore.shared.settings(legacy: preferences)
+            let plan = AdhanAlarmPlan.removingOwnedPrayers(from: ordinary, settings: adhanSettings)
+            AdhanAlarmScheduler.shared.sync(
+                times: plannedDays,
+                settings: adhanSettings,
+                now: now,
+                calendar: calendar,
+                isPrivate: isPrivate,
+                slots: ordinary.count - plan.count
+            )
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                self.apply(plan) {
+                    continuation.resume()
+                }
+            }
         }
     }
 
+    /// Plans again with the current time: from `refreshSource` when the app has set one and it
+    /// knows the place, otherwise from the last place and preferences. Called on app open and
+    /// on the clock, time zone and day change notices.
+    func refreshNow(now: Date = Date()) {
+        guard isEnabled else { return }
+        if let input = refreshSource?() {
+            reschedule(
+                service: input.service,
+                place: input.place,
+                preferences: input.preferences,
+                now: now,
+                isPrivate: input.isPrivate
+            )
+        } else {
+            rescheduleLast()
+        }
+    }
+
+    /// `refreshNow()`, returning once the requests have been handed to the notification center.
+    /// For the background refresh, which must say when it is done.
+    @MainActor
+    func refreshAndWait(now: Date = Date()) async {
+        refreshNow(now: now)
+        await alarmTask?.value
+    }
+
     /// Adds `plan` to the notification center and removes our pending requests that are not in it.
-    private func apply(_ plan: [PlannedNotification]) {
+    /// `completion` runs once, after the requests have been handed over.
+    private func apply(_ plan: [PlannedNotification], completion: @escaping () -> Void = {}) {
         let requests = plan.map(Self.request(for:))
         let wanted = Set(plan.map { $0.id })
 
@@ -167,16 +257,27 @@ final class NotificationScheduler: ObservableObject {
                 if !stale.isEmpty {
                     center.removePendingNotificationRequests(withIdentifiers: stale)
                 }
-                guard allowed else { return }
+                guard allowed else {
+                    completion()
+                    return
+                }
                 for request in requests {
                     center.add(request, withCompletionHandler: nil)
                 }
+                completion()
             }
         }
     }
 
-    private func rescheduleLast() {
-        guard let context = lastContext else { return }
+    /// Whether a place and preferences are known, so `rescheduleLast()` can do its work.
+    var hasContext: Bool {
+        lastContext != nil
+    }
+
+    /// Plans again from the last place and preferences with the current time. For the clock,
+    /// time zone and day change notices and the background refresh, which have no view to ask.
+    func rescheduleLast() {
+        guard isEnabled, let context = lastContext else { return }
         reschedule(
             service: context.service,
             place: context.place,
@@ -206,5 +307,54 @@ final class NotificationScheduler: ObservableObject {
         )
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         return UNNotificationRequest(identifier: item.id, content: content, trigger: trigger)
+    }
+}
+
+/// Tops the alerts up in the background, so they keep coming when the app is not opened for a
+/// long time. iOS decides if and when this runs; the days already scheduled do not depend on it.
+///
+/// Inert until the app's Info.plist declares the `fetch` background mode and lists
+/// `taskIdentifier` under `BGTaskSchedulerPermittedIdentifiers` (both come from project.yml).
+/// Registering an identifier that is not listed stops the app, so everything here checks first.
+enum NotificationBackgroundRefresh {
+    static let taskIdentifier = "app.fiveskies.ios.refresh-alerts"
+    static let backgroundModesKey = "UIBackgroundModes"
+    static let fetchMode = "fetch"
+    static let permittedIdentifiersKey = "BGTaskSchedulerPermittedIdentifiers"
+    /// Ask for a refresh no sooner than this after the app goes to the background.
+    static let earliestInterval: TimeInterval = 12 * 60 * 60
+
+    private static var isRegistered = false
+
+    /// Whether `info` (the app's Info.plist) allows the background refresh. Pure.
+    static func isDeclared(info: [String: Any]?) -> Bool {
+        guard let info else { return false }
+        let modes = info[backgroundModesKey] as? [String] ?? []
+        let identifiers = info[permittedIdentifiersKey] as? [String] ?? []
+        return modes.contains(fetchMode) && identifiers.contains(taskIdentifier)
+    }
+
+    /// Registers the handler. Call once, while the app is launching. Does nothing when the
+    /// scheduler is off (tests) or the Info.plist does not declare the task.
+    static func register(scheduler: NotificationScheduler, info: [String: Any]? = Bundle.main.infoDictionary) {
+        guard scheduler.isEnabled, !isRegistered, isDeclared(info: info) else { return }
+        isRegistered = BGTaskScheduler.shared.register(forTaskWithIdentifier: taskIdentifier, using: nil) { task in
+            submitNext()
+            let work = Task { @MainActor in
+                await scheduler.refreshAndWait()
+                task.setTaskCompleted(success: !Task.isCancelled)
+            }
+            task.expirationHandler = {
+                work.cancel()
+            }
+        }
+    }
+
+    /// Asks iOS for the next refresh. Call when the app goes to the background.
+    static func submitNext(now: Date = Date()) {
+        guard isRegistered else { return }
+        let request = BGAppRefreshTaskRequest(identifier: taskIdentifier)
+        request.earliestBeginDate = now.addingTimeInterval(earliestInterval)
+        try? BGTaskScheduler.shared.submit(request)
     }
 }

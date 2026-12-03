@@ -22,13 +22,17 @@ struct TodayView: View {
     }
 
     var body: some View {
-        let configured = service.applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+        let configured = service
+            .applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+            .applying(highLatitude: settings.highLatitude, polarFallback: settings.polarFallback)
+            .applying(hijriAdjustment: settings.hijriAdjustment)
         return TimelineView(.periodic(from: clock.now(), by: 30)) { _ in
             TodayScreen(
                 now: clock.now(),
                 place: place,
                 service: configured,
                 pillText: pillText,
+                zoneNote: location.cityZoneNote,
                 pillOpensSettings: requestsLocation && location.isDenied,
                 requestLocation: requestLocation
             )
@@ -51,8 +55,8 @@ struct TodayView: View {
 
     /// Where the times are for, or nil while the first device fix is still expected.
     private var place: Place? {
-        if let coordinate = location.coordinate {
-            return Place.device(coordinate)
+        if let known = location.knownPlace {
+            return known
         }
         if requestsLocation && !locatingTimedOut && location.isAwaitingFix {
             return nil
@@ -77,6 +81,8 @@ private struct TodayScreen: View {
     let place: Place?
     let service: PrayerTimesService
     let pillText: String
+    /// Set while a chosen city's times are on the phone's clock; names the zone in use.
+    let zoneNote: String?
     let pillOpensSettings: Bool
     let requestLocation: () -> Void
 
@@ -85,6 +91,8 @@ private struct TodayScreen: View {
     @State private var showsDay = false
     /// Turns true on first appearance to play the entrance. With motion off everything is in place anyway.
     @State private var revealed = false
+    /// Where the clear band for the top of the Iznik day arc sits in the hero. 0 until measured.
+    @State private var arcBandY: CGFloat = 0
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var scheduler: NotificationScheduler
     @EnvironmentObject private var signatureStar: SignatureStarController
@@ -100,21 +108,59 @@ private struct TodayScreen: View {
 
     var body: some View {
         let shown = place ?? Place.makkahFallback
-        if let day = service.prayerDay(for: shown, on: now) {
-            content(for: day, timeZone: shown.timeZone)
+        let outcome = service.prayerDayOutcome(for: shown, on: now)
+        if let day = outcome.day {
+            content(for: day, timeZone: shown.timeZone, notices: Self.notices(for: outcome, zoneNote: zoneNote))
         } else {
-            ZStack {
-                skin.ground.ignoresSafeArea()
-                Text("Prayer times are not available for this location.")
-                    .font(.headline)
-                    .foregroundStyle(skin.text)
-                    .multilineTextAlignment(.center)
-                    .padding()
-            }
+            unavailable(outcome)
         }
     }
 
-    private func content(for day: PrayerDay, timeZone: TimeZone) -> some View {
+    /// The lines shown in a card above the prayer list, in the engine's own words: why the sun
+    /// gives no times here and that the times are from the substitute latitude, then the time
+    /// zone note for a chosen city. Empty on a normal day.
+    static func notices(for outcome: PrayerDayOutcome, zoneNote: String?) -> [String] {
+        var lines: [String] = []
+        if let substitute = outcome.substituteNote {
+            if let reason = outcome.reason {
+                lines.append(reason.message)
+            }
+            lines.append(substitute)
+        }
+        if let zoneNote {
+            lines.append(zoneNote)
+        }
+        return lines
+    }
+
+    /// Shown in place of blank times when they cannot be worked out: the engine's reason in a
+    /// calm card, with the way to the settings where the high latitude choices are.
+    private func unavailable(_ outcome: PrayerDayOutcome) -> some View {
+        let reason = outcome.reason ?? PrayerTimesUnavailable.notCalculable
+        return ZStack {
+            FSColor.ground.ignoresSafeArea()
+            VStack(spacing: 14) {
+                TodayNoticeCard(lines: [reason.message], identifier: "todayTimesUnavailable")
+                Button {
+                    showsSettings = true
+                } label: {
+                    Text("Settings")
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(FSAccentButtonStyle())
+                .accessibilityIdentifier("todayTimesUnavailableSettings")
+            }
+            .padding(.horizontal, 16)
+        }
+        .sheet(isPresented: $showsSettings) {
+            SettingsHomeView(place: place, isSheet: true)
+                .environmentObject(settings)
+                .environmentObject(scheduler)
+        }
+    }
+
+    private func content(for day: PrayerDay, timeZone: TimeZone, notices: [String]) -> some View {
         let next = day.nextPrayer(after: now)
         let format = TileTimeFormat(timeZone: timeZone)
         let phase = day.skyPhase(at: now)
@@ -124,6 +170,10 @@ private struct TodayScreen: View {
                 if skin == .mihrab {
                     FSStarPattern(color: skin.accent.opacity(0.07))
                         .ignoresSafeArea()
+                } else {
+                    // Very faint, and off with Reduce Transparency or Increase Contrast.
+                    FSTexture(kind: .paper)
+                        .ignoresSafeArea()
                 }
                 ScrollView {
                     VStack(spacing: 0) {
@@ -131,11 +181,20 @@ private struct TodayScreen: View {
                         // On the ground below the hero, so nothing sits on the skyline.
                         TodayDayCards(now: now, timeZone: timeZone)
                             .fsRise(revealed: revealed, delay: 0.16)
+                        if !isLocating, !notices.isEmpty {
+                            // Says plainly when the times below are not this place's own.
+                            TodayNoticeCard(lines: notices, identifier: "todayTimesNotice")
+                                .padding(.horizontal, 16)
+                                .padding(.top, 14)
+                                .fsRise(revealed: revealed, delay: 0.18)
+                        }
                         prayerList(for: day, next: next.prayer, format: format, timeZone: timeZone)
                             .padding(.horizontal, 16)
                             .padding(.top, 14)
                             .padding(.bottom, 12)
                             .fsRise(revealed: revealed, delay: 0.2)
+                        DailyPortionCard(now: now)
+                            .fsRise(revealed: revealed, delay: 0.24)
                         ContinueCard(now: now)
                             .fsRise(revealed: revealed, delay: 0.28)
                     }
@@ -255,6 +314,18 @@ private struct TodayScreen: View {
                             .stroke(skin.accent.opacity(0.4), lineWidth: 1)
                             .padding(.horizontal, 9)
                             .padding(.top, 12)
+                        if !isLocating {
+                            // How far the time to the next prayer has run, along the inside of the arch.
+                            TodayArchArc(
+                                progress: TodayArcMath.periodProgress(now: now, day: day),
+                                revealed: revealed
+                            )
+                            .padding(.horizontal, 21)
+                            .padding(.top, 25)
+                        }
+                        TodayArchCrescent()
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .padding(.top, 40)
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -267,10 +338,12 @@ private struct TodayScreen: View {
                         .accessibilityHidden(true)
                 }
                 .overlay(alignment: .topLeading) {
-                    cornerRosette
+                    TodayCornerRosette(clockwise: true)
+                        .padding(7)
                 }
                 .overlay(alignment: .topTrailing) {
-                    cornerRosette
+                    TodayCornerRosette(clockwise: false)
+                        .padding(7)
                 }
                 .padding(.horizontal, 28)
                 .padding(.top, 12)
@@ -282,8 +355,24 @@ private struct TodayScreen: View {
                     .padding(.top, topInset + 8)
                 GreetingLine(now: now, timeZone: timeZone)
                     .padding(.top, 6)
+                // A clear band where the day arc peaks, so the sun never sits behind the words.
+                Color.clear
+                    .frame(height: Self.arcBandHeight)
+                    .background(
+                        GeometryReader { band in
+                            let middle = band.frame(in: CoordinateSpace.named(Self.heroSpace)).midY
+                            Color.clear
+                                .onAppear {
+                                    arcBandY = middle
+                                }
+                                .onChange(of: middle) { _, value in
+                                    arcBandY = value
+                                }
+                        }
+                    )
+                    .accessibilityHidden(true)
                 nextPrayer
-                    .padding(.top, 12)
+                    .padding(.top, 4)
                     .padding(.horizontal, 16)
                 qiblaButton
                     .padding(.top, 8)
@@ -297,9 +386,25 @@ private struct TodayScreen: View {
             // Room for the tile strip and the arch row drawn over the foot of the sky.
             .padding(.bottom, Self.tileStripHeight + Self.archRowHeight + 6)
             .frame(maxWidth: .infinity)
+            .coordinateSpace(name: Self.heroSpace)
             .background {
-                heroSky(phase: phase, skylineFraction: 0.62)
-                    .clipped()
+                ZStack {
+                    // The sun and moon ride the day arc in this skin, so the sky leaves them out.
+                    heroSky(phase: phase, skylineFraction: Self.iznikSkyline, showsCelestial: false)
+                    TodayClouds(phase: phase)
+                    if !isLocating {
+                        TodayDayArc(
+                            day: day,
+                            now: now,
+                            next: next.prayer,
+                            phase: phase,
+                            topClear: arcBandY > 0 ? arcBandY : topInset + 70,
+                            skylineFraction: Self.iznikSkyline,
+                            revealed: revealed
+                        )
+                    }
+                }
+                .clipped()
             }
             .overlay(alignment: .bottom) {
                 VStack(spacing: 0) {
@@ -320,12 +425,20 @@ private struct TodayScreen: View {
 
     private static let tileStripHeight: CGFloat = 24
     private static let archRowHeight: CGFloat = 34
+    private static let arcBandHeight: CGFloat = 34
+    private static let iznikSkyline: CGFloat = 0.62
+    private static let heroSpace = "todayHero"
 
     /// The living sky for the hero, with the scrims that keep white text readable on the bright
     /// day skies, and the signature star. It keeps to the frame it is given.
-    private func heroSky(phase: Prayer, skylineFraction: CGFloat) -> some View {
+    private func heroSky(phase: Prayer, skylineFraction: CGFloat, showsCelestial: Bool = true) -> some View {
         ZStack {
-            SkyView(phase: phase, fillsScreen: false, skylineFraction: skylineFraction)
+            SkyView(
+                phase: phase,
+                showsCelestial: showsCelestial,
+                fillsScreen: false,
+                skylineFraction: skylineFraction
+            )
             SkyLegibilityScrim(phase: phase)
             // The hero is shorter than the full screen sky the scrim was tuned for, so the words
             // reach lower into it. A light even tint keeps them at full contrast.
@@ -336,6 +449,8 @@ private struct TodayScreen: View {
             )
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            // Keeps the name and time readable on the warm bands of the afternoon and sunset skies.
+            TodayHeroShade()
             // In the sky, behind the words.
             SignatureStarOverlay()
         }
@@ -366,15 +481,6 @@ private struct TodayScreen: View {
         .accessibilityLabel(Text("Qibla"))
         .accessibilityHint(Text("Shows the direction of prayer"))
         .accessibilityIdentifier("todayQiblaButton")
-    }
-
-    private var cornerRosette: some View {
-        FSRosette()
-            .stroke(skin.accent.opacity(0.7), lineWidth: 1)
-            .frame(width: 34, height: 34)
-            .padding(9)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 
     private func header(timeZone: TimeZone) -> some View {
@@ -479,6 +585,34 @@ private struct TodayScreen: View {
         style.calendar = Calendar(identifier: .gregorian)
         return style
     }()
+}
+
+/// A calm card for a plain notice about the times: no times today, substitute times, or the
+/// time zone in use. The words come from the prayer engine and the place store.
+private struct TodayNoticeCard: View {
+    let lines: [String]
+    let identifier: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "info.circle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(FSColor.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                    Text(verbatim: line)
+                        .font(index == 0 ? Font.subheadline.weight(.semibold) : Font.subheadline)
+                        .foregroundStyle(index == 0 ? FSColor.text : FSColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .fsCard(cornerRadius: FSRadius.medium)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
+    }
 }
 
 private struct NextPrayerView: View {
@@ -670,27 +804,37 @@ private struct PrayerRow: View {
     }
 }
 
-/// The small dot beside "Next". While ambient motion is on a soft ring grows out of it and
-/// fades, once every 2.2 seconds; at rest it is a plain dot.
+/// The small dot beside "Next". When the row appears a soft ring grows out of it and fades,
+/// once. With motion off it is a plain dot.
 private struct NextDot: View {
     let color: Color
 
-    @Environment(\.ambientMotionEnabled) private var animates
+    @Environment(\.motionEnabled) private var motionEnabled
+    /// 0 before the pulse, 1 after it. The ring is invisible at both.
+    @State private var pulse: Double = 0
+
+    // Written out because the private @State above would make the memberwise init private.
+    init(color: Color) {
+        self.color = color
+    }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !animates)) { context in
-            let share = animates
-                ? MotionWave.fraction(context.date.timeIntervalSinceReferenceDate / 2.2)
-                : 0
-            Circle()
-                .fill(color)
-                .frame(width: 7, height: 7)
-                .background(
-                    Circle()
-                        .stroke(color.opacity(animates ? 0.5 * (1 - share) : 0), lineWidth: 2)
-                        .frame(width: 7 + 12 * CGFloat(share), height: 7 + 12 * CGFloat(share))
-                )
-                .frame(width: 14, height: 14)
-        }
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
+            .background(
+                Circle()
+                    .stroke(color.opacity(0.6), lineWidth: 2)
+                    .frame(width: 7, height: 7)
+                    .modifier(PulseEffect(progress: pulse, growth: 1.7))
+            )
+            .frame(width: 14, height: 14)
+            .onAppear {
+                guard motionEnabled, pulse == 0 else { return }
+                // After the list has risen into place.
+                withAnimation(.easeOut(duration: 1.6).delay(0.9)) {
+                    pulse = 1
+                }
+            }
     }
 }

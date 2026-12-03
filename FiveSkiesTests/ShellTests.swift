@@ -129,7 +129,7 @@ final class ShellTests: XCTestCase {
 
     func testEveryLearnCardIsInExactlyOneGroup() {
         let all: [LearnTabView.Destination] = [
-            .review, .path, .memorize, .duas, .prophets, .stories, .hadith, .adhkar, .words, .plan
+            .review, .path, .memorize, .duas, .prophets, .stories, .hadith, .adhkar, .words, .plan, .pronounce
         ]
         let placed = LearnGroup.allCases.flatMap(\.destinations)
         XCTAssertEqual(placed.count, all.count)
@@ -138,7 +138,7 @@ final class ShellTests: XCTestCase {
 
     func testLearnGroupContents() {
         XCTAssertEqual(LearnGroup.start.destinations, [.path, .review])
-        XCTAssertEqual(LearnGroup.quranTools.destinations, [.memorize, .plan, .words, .duas, .prophets])
+        XCTAssertEqual(LearnGroup.quranTools.destinations, [.memorize, .pronounce, .plan, .words, .duas, .prophets])
         XCTAssertEqual(LearnGroup.library.destinations, [.hadith, .adhkar, .stories])
     }
 

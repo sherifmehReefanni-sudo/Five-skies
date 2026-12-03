@@ -9,6 +9,12 @@ final class ReadingPlanStore: ObservableObject {
     static let startDateKey = "readingPlan.startDate"
     static let nextPageKey = "readingPlan.nextPage"
     static let lastDoneDateKey = "readingPlan.lastDoneDate"
+    /// Only stored when it is not page 1.
+    static let startPageKey = "readingPlan.startPage"
+    /// Only stored while "Catch up" is on.
+    static let catchUpKey = "readingPlan.catchUp"
+    /// Only stored when the reader picked a speed other than steady.
+    static let wordsPerMinuteKey = "readingPlan.wordsPerMinute"
 
     /// With `-FSFixedPhase`, shows a 30 day plan started 3 days ago at page 61, for screenshots.
     static let sampleArgument = "-FSPlanSample"
@@ -69,9 +75,49 @@ final class ReadingPlanStore: ObservableObject {
 
     // MARK: - Changes
 
-    /// Starts a new plan at page 1.
+    /// Starts a new plan at page 1. The reading speed is kept.
     func start(_ kind: ReadingPlanKind, today: Date) {
-        save(ReadingPlan(kind: kind, startDate: today, nextPage: 1, lastDoneDate: nil))
+        var fresh = ReadingPlan(kind: kind, startDate: today, nextPage: 1, lastDoneDate: nil)
+        fresh.wordsPerMinute = wordsPerMinute
+        save(fresh)
+    }
+
+    /// The reader's speed in words a minute, with or without a plan.
+    var wordsPerMinute: Int {
+        Self.readWordsPerMinute(from: defaults)
+    }
+
+    /// Changes the reading speed. A minutes plan takes the new speed from the next portion.
+    func setWordsPerMinute(_ value: Int) {
+        let speed = max(5, min(300, value))
+        if speed == ReadingPace.steady {
+            defaults.removeObject(forKey: Self.wordsPerMinuteKey)
+        } else {
+            defaults.set(speed, forKey: Self.wordsPerMinuteKey)
+        }
+        if var current = plan {
+            current.wordsPerMinute = speed
+            save(current)
+        } else {
+            objectWillChange.send()
+        }
+    }
+
+    /// On: keeps the end day and spreads what is left over the days up to it.
+    /// Off: back to the plan's own daily pace.
+    func setCatchUp(_ isOn: Bool) {
+        guard var current = plan, current.kind.hasEndDay, current.catchUp != isOn else { return }
+        current.catchUp = isOn
+        save(current)
+    }
+
+    /// Keeps the plan's own daily pace and moves the end day to where that pace leads.
+    /// Returns false when the plan has no end day or is finished.
+    @discardableResult
+    func moveEndDate(today: Date, calendar: Calendar = .current) -> Bool {
+        guard let current = plan, let schedule = current.schedule(on: today, calendar: calendar) else { return false }
+        change(to: .endDate(schedule.projectedDay.value), today: today)
+        return true
     }
 
     /// Switches to another plan and keeps the pages read. The rest is spread from today.
@@ -82,6 +128,8 @@ final class ReadingPlanStore: ObservableObject {
         }
         current.kind = kind
         current.startDate = today
+        current.startPage = min(ReadingPlanMath.pageCount, max(1, current.nextPage))
+        current.catchUp = false
         save(current)
     }
 
@@ -106,7 +154,8 @@ final class ReadingPlanStore: ObservableObject {
 
     /// Removes the plan.
     func remove() {
-        for key in [Self.kindKey, Self.startDateKey, Self.nextPageKey, Self.lastDoneDateKey] {
+        for key in [Self.kindKey, Self.startDateKey, Self.nextPageKey, Self.lastDoneDateKey,
+                    Self.startPageKey, Self.catchUpKey] {
             defaults.removeObject(forKey: key)
         }
         plan = nil
@@ -123,6 +172,16 @@ final class ReadingPlanStore: ObservableObject {
         } else {
             defaults.removeObject(forKey: Self.lastDoneDateKey)
         }
+        if newPlan.startPage > 1 {
+            defaults.set(newPlan.startPage, forKey: Self.startPageKey)
+        } else {
+            defaults.removeObject(forKey: Self.startPageKey)
+        }
+        if newPlan.catchUp {
+            defaults.set(true, forKey: Self.catchUpKey)
+        } else {
+            defaults.removeObject(forKey: Self.catchUpKey)
+        }
         plan = newPlan
     }
 
@@ -137,6 +196,16 @@ final class ReadingPlanStore: ObservableObject {
         let lastDone = defaults.object(forKey: lastDoneDateKey) == nil
             ? nil
             : Date(timeIntervalSince1970: defaults.double(forKey: lastDoneDateKey))
-        return ReadingPlan(kind: kind, startDate: start, nextPage: nextPage, lastDoneDate: lastDone)
+        var stored = ReadingPlan(kind: kind, startDate: start, nextPage: nextPage, lastDoneDate: lastDone)
+        let startPage = defaults.object(forKey: startPageKey) == nil ? 1 : defaults.integer(forKey: startPageKey)
+        stored.startPage = min(ReadingPlanMath.pageCount, max(1, startPage))
+        stored.catchUp = defaults.bool(forKey: catchUpKey)
+        stored.wordsPerMinute = readWordsPerMinute(from: defaults)
+        return stored
+    }
+
+    private static func readWordsPerMinute(from defaults: UserDefaults) -> Int {
+        guard defaults.object(forKey: wordsPerMinuteKey) != nil else { return ReadingPace.steady }
+        return max(5, min(300, defaults.integer(forKey: wordsPerMinuteKey)))
     }
 }

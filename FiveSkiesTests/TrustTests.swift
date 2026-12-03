@@ -66,19 +66,19 @@ final class TrustTests: XCTestCase {
     func testGreetingHourBoundaries() throws {
         let utc = try zone("UTC")
         let cases: [(Int, Int, String)] = [
-            (0, 0, "Good evening, Sherif"),
-            (3, 59, "Good evening, Sherif"),
-            (4, 0, "Good morning, Sherif"),
-            (11, 59, "Good morning, Sherif"),
-            (12, 0, "Good afternoon, Sherif"),
-            (16, 59, "Good afternoon, Sherif"),
-            (17, 0, "Good evening, Sherif"),
-            (23, 59, "Good evening, Sherif")
+            (0, 0, "Good evening, Yusuf"),
+            (3, 59, "Good evening, Yusuf"),
+            (4, 0, "Good morning, Yusuf"),
+            (11, 59, "Good morning, Yusuf"),
+            (12, 0, "Good afternoon, Yusuf"),
+            (16, 59, "Good afternoon, Yusuf"),
+            (17, 0, "Good evening, Yusuf"),
+            (23, 59, "Good evening, Yusuf")
         ]
         for (hour, minute, expected) in cases {
             let now = try utcDate(hour: hour, minute: minute)
             XCTAssertEqual(
-                GreetingText.make(firstName: "Sherif", now: now, timeZone: utc),
+                GreetingText.make(firstName: "Yusuf", now: now, timeZone: utc),
                 expected,
                 "at \(hour):\(minute)"
             )
@@ -87,15 +87,15 @@ final class TrustTests: XCTestCase {
 
     func testGreetingUsesTheGivenTimeZone() throws {
         let now = try utcDate(hour: 10)
-        XCTAssertEqual(GreetingText.make(firstName: "Sherif", now: now, timeZone: try zone("UTC")), "Good morning, Sherif")
+        XCTAssertEqual(GreetingText.make(firstName: "Yusuf", now: now, timeZone: try zone("UTC")), "Good morning, Yusuf")
         // 05:00 in New York.
-        XCTAssertEqual(GreetingText.make(firstName: "Sherif", now: now, timeZone: try zone("America/New_York")), "Good morning, Sherif")
+        XCTAssertEqual(GreetingText.make(firstName: "Yusuf", now: now, timeZone: try zone("America/New_York")), "Good morning, Yusuf")
         // 02:00 in Los Angeles.
-        XCTAssertEqual(GreetingText.make(firstName: "Sherif", now: now, timeZone: try zone("America/Los_Angeles")), "Good evening, Sherif")
+        XCTAssertEqual(GreetingText.make(firstName: "Yusuf", now: now, timeZone: try zone("America/Los_Angeles")), "Good evening, Yusuf")
         // 13:00 in Riyadh.
-        XCTAssertEqual(GreetingText.make(firstName: "Sherif", now: now, timeZone: try zone("Asia/Riyadh")), "Good afternoon, Sherif")
+        XCTAssertEqual(GreetingText.make(firstName: "Yusuf", now: now, timeZone: try zone("Asia/Riyadh")), "Good afternoon, Yusuf")
         // 19:00 in Tokyo.
-        XCTAssertEqual(GreetingText.make(firstName: "Sherif", now: now, timeZone: try zone("Asia/Tokyo")), "Good evening, Sherif")
+        XCTAssertEqual(GreetingText.make(firstName: "Yusuf", now: now, timeZone: try zone("Asia/Tokyo")), "Good evening, Yusuf")
     }
 
     func testGreetingIsNilWithoutAName() throws {
@@ -108,7 +108,7 @@ final class TrustTests: XCTestCase {
 
     func testGreetingTrimsTheName() throws {
         let now = try utcDate(hour: 9)
-        XCTAssertEqual(GreetingText.make(firstName: "  Sherif \n", now: now, timeZone: try zone("UTC")), "Good morning, Sherif")
+        XCTAssertEqual(GreetingText.make(firstName: "  Yusuf \n", now: now, timeZone: try zone("UTC")), "Good morning, Yusuf")
     }
 
     func testNameNormalizeTrimsAndLimits() {
@@ -126,9 +126,9 @@ final class TrustTests: XCTestCase {
 
     func testNameSaveAndLoad() throws {
         let defaults = try makeDefaults()
-        FirstNameStore.save("  Sherif ", to: defaults)
-        XCTAssertEqual(defaults.string(forKey: FirstNameStore.storageKey), "Sherif")
-        XCTAssertEqual(FirstNameStore.load(from: defaults), "Sherif")
+        FirstNameStore.save("  Yusuf ", to: defaults)
+        XCTAssertEqual(defaults.string(forKey: FirstNameStore.storageKey), "Yusuf")
+        XCTAssertEqual(FirstNameStore.load(from: defaults), "Yusuf")
 
         FirstNameStore.save("   ", to: defaults)
         XCTAssertNil(defaults.object(forKey: FirstNameStore.storageKey))
@@ -159,7 +159,7 @@ final class TrustTests: XCTestCase {
         defaults.set(Data([10]), forKey: "goals.list")
 
         // Not backed up.
-        defaults.set("Sherif", forKey: "trust.firstName")
+        defaults.set("Yusuf", forKey: "trust.firstName")
         defaults.set(85, forKey: "translationSelectedID")
         defaults.set(["0,0": "Makkah"], forKey: "placeName.cache")
         defaults.set(Data([11]), forKey: "widgets.sharedPrayerConfig")
@@ -201,7 +201,7 @@ final class TrustTests: XCTestCase {
         XCTAssertEqual(target.data(forKey: "goals.list"), Data([10]))
 
         XCTAssertNil(target.object(forKey: "trust.firstName"))
-        XCTAssertNil(target.object(forKey: "translationSelectedID"))
+        XCTAssertEqual(target.object(forKey: "translationSelectedID") as? Int, 85)
         XCTAssertNil(target.object(forKey: "placeName.cache"))
         XCTAssertNil(target.object(forKey: "widgets.sharedPrayerConfig"))
     }
@@ -213,7 +213,7 @@ final class TrustTests: XCTestCase {
         XCTAssertTrue(snapshot.keys.contains("prayedByDay"))
         XCTAssertTrue(snapshot.keys.contains("settings.nightAlarm.weekdays"))
         XCTAssertFalse(snapshot.keys.contains("trust.firstName"))
-        XCTAssertFalse(snapshot.keys.contains("translationSelectedID"))
+        XCTAssertTrue(snapshot.keys.contains("translationSelectedID"))
         XCTAssertFalse(snapshot.keys.contains("placeName.cache"))
         XCTAssertFalse(snapshot.keys.contains("widgets.sharedPrayerConfig"))
         XCTAssertEqual(snapshot.keys, snapshot.keys.sorted())
@@ -310,7 +310,7 @@ final class TrustTests: XCTestCase {
         XCTAssertTrue(BackupService.isIncluded("goals.anything"))
         XCTAssertFalse(BackupService.isIncluded("trust.firstName"))
         XCTAssertFalse(BackupService.isIncluded(WhatsNew.lastSeenKey))
-        XCTAssertFalse(BackupService.isIncluded("translationSelectedID"))
+        XCTAssertTrue(BackupService.isIncluded("translationSelectedID"))
         XCTAssertFalse(BackupService.isIncluded("placeName.cache"))
         XCTAssertFalse(BackupService.isIncluded("widgets.sharedPrayerConfig"))
     }

@@ -4,7 +4,8 @@ import UserNotifications
 
 /// The first-run flow: welcome, location, alerts, done. Each page has its own sky and the
 /// pages cross-fade (only while motion is on). Skip on every page ends the flow.
-/// The welcome page carries the one optional "New to Islam" switch (plan N1).
+/// The welcome page asks one optional question, "What brings you here?", with three choices
+/// (see `WelcomeIntent`). The first choice turns on the "New to Islam" setting (plan N1).
 /// Permissions are asked only when the user taps the gold button on that page, and never
 /// when `gate.requestsPermissions` is false (screenshot mode).
 struct FirstRunFlowView: View {
@@ -17,16 +18,16 @@ struct FirstRunFlowView: View {
     @State private var awaitsLocationAnswer = false
     /// True between tapping "Allow alerts" and the user answering the system prompt.
     @State private var awaitsAlertsAnswer = false
-    /// Holds the switch in screenshot mode, where nothing is written to settings.
-    @State private var screenshotNewToIslam = false
+    /// The choice on the welcome page, or nil. In screenshot mode it lives only here.
+    @State private var choice: WelcomeIntent?
 
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.motionEnabled) private var motionEnabled
 
     // The whole flow is drawn on a sky, so these stay fixed and light in both skins.
-    private static let ink = Color(hex: 0x120B1F)
-    private static let gold = Color(hex: 0xFBC56A)
-    private static let goldLight = Color(hex: 0xFFF1C9)
+    private static let ink = OnboardingTone.ink
+    private static let gold = OnboardingTone.gold
+    private static let goldLight = OnboardingTone.goldLight
 
     // Written out because the private @State above would make the memberwise init private.
     init(location: LocationProvider, gate: OnboardingGate, finish: @escaping () -> Void) {
@@ -50,21 +51,32 @@ struct FirstRunFlowView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 ZStack {
-                    OnboardingPageText(page: page)
-                        .id(page)
-                        .transition(.opacity)
+                    // Scrolls only when large text makes the page taller than the screen.
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            OnboardingPageText(page: page)
+                                .padding(.horizontal, 28)
+                                .padding(.top, 8)
+                            if page == .welcome {
+                                welcomeQuestion
+                                    .padding(.horizontal, 24)
+                                    .padding(.top, 16)
+                            }
+                        }
+                        .padding(.bottom, 16)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .id(page)
+                    .transition(.opacity)
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 20)
-                if page == .welcome {
-                    newToIslamCard
-                        .padding(.horizontal, 24)
-                        .padding(.top, 22)
-                        .transition(.opacity)
-                }
-                Spacer(minLength: 24)
+                FSGirihBand()
+                    .stroke(Self.gold.opacity(0.5), lineWidth: 1)
+                    .frame(height: 16)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .padding(.bottom, 14)
                 OnboardingPageDots(current: page)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, 16)
                 primaryButton
                     .padding(.horizontal, 24)
                 secondaryButton
@@ -73,8 +85,9 @@ struct FirstRunFlowView: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(swipe)
+        .simultaneousGesture(swipe)
         .sensoryFeedback(.selection, trigger: page)
+        .sensoryFeedback(.selection, trigger: choice)
         .onChange(of: location.authorizationStatus) { _, status in
             guard awaitsLocationAnswer, status != .notDetermined else { return }
             awaitsLocationAnswer = false
@@ -86,45 +99,85 @@ struct FirstRunFlowView: View {
 
     // MARK: - Controls
 
-    /// Plan N1: one optional switch, off by default. No other questions.
-    private var newToIslamCard: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Text("I am new to Islam or new to prayer")
-                    .font(.headline.weight(.heavy))
-                    .foregroundStyle(FSColor.onSky)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Toggle("I am new to Islam or new to prayer", isOn: newToIslamBinding)
-                    .labelsHidden()
-                    .tint(Self.gold)
-                    .accessibilityIdentifier("firstRunNewToIslam")
-            }
-            Text("We will explain terms and keep things simple. You can change this in Settings.")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(FSColor.onSky.opacity(0.9))
+    /// One kind question with three choices. Answering is optional; the gold button moves on either way.
+    private var welcomeQuestion: some View {
+        VStack(spacing: 10) {
+            Text(WelcomeIntent.question)
+                .fsDisplayFont(size: 28, relativeTo: .title2)
+                .foregroundStyle(FSColor.onSky)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 8, y: 2)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("welcomeQuestion")
+            ForEach(WelcomeIntent.allCases) { intent in
+                choiceButton(intent)
+            }
+            Text(WelcomeIntent.note)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(FSColor.onSky.opacity(0.92))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: Color(hex: 0x071433, opacity: 0.6), radius: 6, y: 1)
+                .padding(.top, 2)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(Self.ink.opacity(0.45)))
-        .overlay(shape.strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
     }
 
-    /// Writes to settings, except in screenshot mode, which leaves no trace.
-    private var newToIslamBinding: Binding<Bool> {
-        Binding(
-            get: { gate.recordsCompletion ? settings.newToIslam : screenshotNewToIslam },
-            set: { isOn in
-                if gate.recordsCompletion {
-                    settings.newToIslam = isOn
-                } else {
-                    screenshotNewToIslam = isOn
+    private func choiceButton(_ intent: WelcomeIntent) -> some View {
+        let selected = choice == intent
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return Button {
+            choose(intent)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: intent.symbol)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(Self.gold)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                Text(intent.title)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(FSColor.onSky)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                ZStack {
+                    Circle()
+                        .strokeBorder(selected ? Self.gold : FSColor.onSky.opacity(0.6), lineWidth: 1.5)
+                    if selected {
+                        Circle()
+                            .fill(Self.gold)
+                            .padding(5)
+                    }
                 }
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
             }
-        )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(shape.fill(Self.ink.opacity(selected ? 0.72 : 0.56)))
+            .overlay(
+                shape.strokeBorder(selected ? Self.gold : FSColor.onSky.opacity(0.3), lineWidth: selected ? 1.5 : 1)
+            )
+            .contentShape(shape)
+        }
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.98))
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .accessibilityIdentifier(intent.identifier)
+    }
+
+    /// Tapping a choice picks it; tapping it again clears it. Written to settings at once,
+    /// except in screenshot mode, which leaves no trace.
+    private func choose(_ intent: WelcomeIntent) {
+        let picked: WelcomeIntent? = choice == intent ? nil : intent
+        choice = picked
+        guard gate.recordsCompletion else { return }
+        WelcomeIntentStore().setIntent(picked)
+        let newToIslam = picked?.turnsOnNewToIslam ?? false
+        if settings.newToIslam != newToIslam {
+            settings.newToIslam = newToIslam
+        }
     }
 
     private var skipButton: some View {
@@ -211,7 +264,7 @@ struct FirstRunFlowView: View {
         DragGesture(minimumDistance: 30)
             .onEnded { value in
                 let dx = value.translation.width
-                guard abs(dx) > 60, abs(dx) > abs(value.translation.height) else { return }
+                guard abs(dx) > 60, abs(dx) > abs(value.translation.height) * 1.5 else { return }
                 if dx < 0, let next = page.next {
                     go(to: next)
                 } else if dx > 0, let previous = page.previous {
@@ -281,6 +334,14 @@ struct FirstRunFlowView: View {
     }
 }
 
+/// The fixed colours of the flow. It is always drawn on a sky, so they do not follow the skin.
+private enum OnboardingTone {
+    static let ink = Color(hex: 0x120B1F)
+    static let gold = Color(hex: 0xFBC56A)
+    static let goldLight = Color(hex: 0xFFF1C9)
+    static let shadow = Color(hex: 0x071433)
+}
+
 /// The sky behind one page, with soft darkening at the top for the words and at the
 /// bottom for the buttons.
 private struct OnboardingSky: View {
@@ -292,10 +353,10 @@ private struct OnboardingSky: View {
             SkyLegibilityScrim(phase: phase)
             LinearGradient(
                 stops: [
-                    Gradient.Stop(color: Color(hex: 0x061230, opacity: 0.28), location: 0),
-                    Gradient.Stop(color: Color(hex: 0x061230, opacity: 0), location: 0.45),
-                    Gradient.Stop(color: Color(hex: 0x120B1F, opacity: 0), location: 0.6),
-                    Gradient.Stop(color: Color(hex: 0x120B1F, opacity: 0.55), location: 1)
+                    Gradient.Stop(color: Color(hex: 0x061230, opacity: 0.34), location: 0),
+                    Gradient.Stop(color: Color(hex: 0x061230, opacity: 0.12), location: 0.45),
+                    Gradient.Stop(color: Color(hex: 0x120B1F, opacity: 0.14), location: 0.6),
+                    Gradient.Stop(color: Color(hex: 0x120B1F, opacity: 0.6), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -307,35 +368,142 @@ private struct OnboardingSky: View {
     }
 }
 
-/// The symbol, large heavy title and short message of one page.
+/// The round mark at the top of a page: a 16 fold rosette in thin gold with a small sign inside.
+/// The rosette turns once every two minutes while ambient motion is on.
+private struct OnboardingEmblem: View {
+    let page: OnboardingPage
+
+    @Environment(\.ambientMotionEnabled) private var animates
+
+    private var size: CGFloat {
+        page == .welcome ? 64 : 112
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        gradient: Gradient(stops: [
+                            Gradient.Stop(color: OnboardingTone.gold.opacity(0.3), location: 0),
+                            Gradient.Stop(color: OnboardingTone.gold.opacity(0), location: 1)
+                        ]),
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: size * 0.7
+                    )
+                )
+                .frame(width: size * 1.4, height: size * 1.4)
+            TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !animates)) { context in
+                let turn = animates
+                    ? 360 * MotionWave.fraction(context.date.timeIntervalSinceReferenceDate / 120)
+                    : 0
+                FSRosette16(ring: 0)
+                    .stroke(OnboardingTone.gold.opacity(0.85), lineWidth: 1)
+                    .rotationEffect(.degrees(turn))
+            }
+            .frame(width: size, height: size)
+            Circle()
+                .fill(OnboardingTone.ink.opacity(0.55))
+                .frame(width: size * 0.44, height: size * 0.44)
+            sign
+        }
+        .frame(height: size * 1.1)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var sign: some View {
+        switch page {
+        case .welcome:
+            FSCrescent()
+                .fill(OnboardingTone.goldLight)
+                .frame(width: size * 0.24, height: size * 0.24)
+        case .done:
+            ZStack {
+                FSLanternGlass().fill(OnboardingTone.gold.opacity(0.35))
+                FSLantern().stroke(OnboardingTone.goldLight, lineWidth: 1)
+            }
+            .frame(width: size * 0.16, height: size * 0.34)
+        case .location, .alerts:
+            Image(systemName: page.symbol)
+                .font(.system(size: size * 0.18, weight: .bold))
+                .foregroundStyle(OnboardingTone.goldLight)
+        }
+    }
+}
+
+/// The emblem, title in the display font and short message of one page. The last page sits
+/// on a framed card.
 private struct OnboardingPageText: View {
     let page: OnboardingPage
 
-    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 46
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: page.symbol)
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(Color(hex: 0xFFD27A))
-                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 8, y: 2)
-                .accessibilityHidden(true)
+        if page == .done {
+            words
+                .padding(.horizontal, 20)
+                .padding(.top, 26)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(OnboardingTone.ink.opacity(0.5))
+                )
+                .overlay(
+                    FSDoubleFrame(gap: 5, cornerRadius: 28)
+                        .stroke(OnboardingTone.gold.opacity(0.7), lineWidth: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                )
+                .overlay(alignment: .top) {
+                    FSScallopEdge(lobeWidth: 20, tiers: 2)
+                        .stroke(OnboardingTone.gold.opacity(0.5), lineWidth: 1)
+                        .frame(height: 14)
+                        .padding(.horizontal, 30)
+                        .padding(.top, 6)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .padding(.top, 12)
+        } else {
+            words
+        }
+    }
+
+    private var words: some View {
+        VStack(spacing: 12) {
+            OnboardingEmblem(page: page)
             Text(page.title)
-                .font(.system(size: titleSize, weight: .black))
-                .kerning(-1)
+                .fsDisplayFont(size: page == .welcome ? 34 : 40, relativeTo: .largeTitle)
                 .foregroundStyle(FSColor.onSky)
+                .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.5)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 20, y: 10)
+                .shadow(color: OnboardingTone.shadow.opacity(0.5), radius: 16, y: 6)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(page.titleIdentifier)
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            OnboardingTone.gold.opacity(0),
+                            OnboardingTone.gold.opacity(0.9),
+                            OnboardingTone.gold.opacity(0)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .frame(width: 120, height: 1)
+                .accessibilityHidden(true)
             Text(page.message)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(FSColor.onSky.opacity(0.94))
-                .minimumScaleFactor(0.7)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.6), radius: 7, y: 2)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(FSColor.onSky.opacity(0.95))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: OnboardingTone.shadow.opacity(0.6), radius: 7, y: 2)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -349,7 +517,7 @@ private struct OnboardingPageDots: View {
         HStack(spacing: 8) {
             ForEach(OnboardingPage.allCases) { page in
                 Capsule()
-                    .fill(page == current ? Color(hex: 0xFBC56A) : FSColor.onSky.opacity(0.45))
+                    .fill(page == current ? OnboardingTone.gold : FSColor.onSky.opacity(0.45))
                     .frame(width: page == current ? 24 : 8, height: 8)
             }
         }

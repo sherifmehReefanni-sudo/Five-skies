@@ -110,6 +110,7 @@ struct HadithBookView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithBookScreen")
+        .narrationQueueBar(for: listenQueueID)
         .task(id: request) {
             await loadFirst()
         }
@@ -120,6 +121,10 @@ struct HadithBookView: View {
         let sections = HadithSections.make(hadiths: hadiths, chapters: chapters)
         if sections.isEmpty {
             HadithMessageCard(text: HadithError.notAvailable.userMessage, symbol: "book.closed", identifier: "hadithBookEmpty")
+        } else {
+            NarrationQueueButton(title: "Listen to this book", queueID: listenQueueID) {
+                listenToBook()
+            }
         }
         ForEach(sections) { section in
             sectionView(section)
@@ -191,6 +196,33 @@ struct HadithBookView: View {
         guard let body = hadith.english?.body, !body.isEmpty else { return nil }
         let text = HadithMarkup.paragraphs(body).map(\.plainText).joined(separator: " ")
         return text.isEmpty ? nil : text
+    }
+
+    // MARK: - Listening
+
+    private var listenQueueID: String {
+        NarrationQueueBuilder.bookQueueID(collection: collection, book: bookNumber)
+    }
+
+    /// Reads the English translation of each hadith in order, hands-free. It starts with the hadith
+    /// already on this screen; a later page is asked for only when playback reaches the last hadith
+    /// loaded, through the same provider and device copy as "Load more". Nothing else is kept.
+    @MainActor
+    private func listenToBook() {
+        let pager = NarrationQueueBookPager(
+            provider: provider,
+            collection: collection,
+            collectionTitle: collectionTitle,
+            book: bookNumber,
+            nextPage: nextHadithPage,
+            loadedCount: hadiths.count
+        )
+        let items = NarrationQueueBuilder.hadithItems(hadiths, collectionTitle: collectionTitle, isHisn: false)
+        var more: (@MainActor () async -> NarrationQueueMore)?
+        if pager.hasMore {
+            more = { await pager.more() }
+        }
+        NarrationQueue.shared.start(id: listenQueueID, items: items, more: more)
     }
 
     // MARK: - Loading

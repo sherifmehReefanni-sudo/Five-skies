@@ -3,7 +3,7 @@ import SwiftUI
 /// The words of the Review screens, kept apart so tests can check them.
 enum LearnReviewText {
     static let title = "Review"
-    static let empty = "Nothing to review today. Ayahs you mark known come back here after 1, 3, 7, 14 and 30 days."
+    static let empty = "Nothing to review today. Ayahs you mark known come back here after 1, 3, 7, 14, 30 and 60 days."
 
     /// "Al-Baqara 2:255", or "Surah 2:255" while the Quran is still loading.
     static func reference(_ ref: AyahRef, suraName: String?) -> String {
@@ -45,6 +45,17 @@ struct LearnReviewView: View {
                     }
                 }
                 .padding(.bottom, 4)
+
+                if let first = due.first {
+                    HifzPrimaryButton(
+                        title: due.count == 1 ? "Review 1 ayah" : "Review \(due.count) ayahs",
+                        symbol: "play.fill",
+                        identifier: "reviewStartAll"
+                    ) {
+                        selected = first
+                    }
+                    .padding(.bottom, 4)
+                }
 
                 if due.isEmpty {
                     Text(LearnReviewText.empty)

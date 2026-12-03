@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// A 300 point compass: a dial that turns with the device, a frosted disc, and a needle toward the Kaaba.
+/// A 300 point compass: a dial with degree ticks that turns with the device, a frosted disc,
+/// a needle toward the Kaaba, and a fixed mark at the top for the way the iPhone points.
+/// It is drawn on a sky, so its colours stay light in both skins.
 struct QiblaCompass: View {
     /// Degrees from true north, or nil when the location is unknown.
     let bearing: Double?
@@ -58,6 +60,7 @@ struct QiblaCompass: View {
             needle
                 .rotationEffect(.degrees(needleRotation))
                 .opacity(bearing == nil ? 0.4 : 1)
+            headingMark
         }
         .frame(width: Self.size, height: Self.size)
         .onChange(of: dialGoal) { _, target in
@@ -82,9 +85,15 @@ struct QiblaCompass: View {
             }
         }
         .sensoryFeedback(.success, trigger: alignedCount)
+        .sensoryFeedback(trigger: QiblaGuidance.tickStep(heading: heading, bearing: bearing)) { old, new in
+            // A light tick for each step while closing in on the Qibla. Nothing when it comes
+            // into or leaves range, and nothing once aligned: the success haptic covers that.
+            guard old != nil, new != nil, !isAligned else { return nil }
+            return .selection
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityText))
-        .accessibilityValue(Text(guidance.text))
+        .accessibilityValue(Text(accessibilityValueText))
         .accessibilityIdentifier("qiblaCompass")
     }
 
@@ -92,9 +101,14 @@ struct QiblaCompass: View {
         guard let bearing = bearing else {
             return "Qibla compass. Qibla direction needs your location"
         }
-        let degrees = QiblaGuidance.wholeDegrees(bearing)
-        let unit = degrees == 1 ? "degree" : "degrees"
-        return "Qibla is \(degrees) \(unit) from north, \(QiblaGuidance.compassName(bearing))"
+        return "Qibla is \(QiblaGuidance.spokenBearing(bearing))"
+    }
+
+    private var accessibilityValueText: String {
+        if let detail = QiblaGuidance.spokenTurnDetail(heading: heading, bearing: bearing) {
+            return "\(guidance.text), \(detail)"
+        }
+        return guidance.text
     }
 
     private var glow: some View {
@@ -129,42 +143,88 @@ struct QiblaCompass: View {
     }
 
     private var dial: some View {
-        let ringColor = isAligned ? QiblaPalette.mint : Color.white.opacity(0.55)
+        let ringColor = isAligned ? QiblaPalette.mint : FSColor.onSky.opacity(0.55)
         return ZStack {
+            // Two thin rings at the rim.
             Circle()
-                .inset(by: 10)
-                .stroke(ringColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 6]))
+                .inset(by: 3)
+                .stroke(ringColor, lineWidth: 1.5)
                 .shadow(color: isAligned ? QiblaPalette.mint.opacity(0.8) : .clear, radius: 8)
-            CompassTicks(every: 90, outerInset: 22, length: 12)
-                .stroke(Color.white.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            CompassTicks(every: 30, outerInset: 22, length: 6, skippingMultiplesOf: 90)
-                .stroke(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            Circle()
+                .inset(by: 8)
+                .stroke(FSColor.onSky.opacity(0.22), lineWidth: 1)
+            // Degree ticks: every 5, 10 and 30 degrees, and the four cardinal points.
+            CompassTicks(every: 5, outerInset: 13, length: 5, skippingMultiplesOf: 10)
+                .stroke(FSColor.onSky.opacity(0.32), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+            CompassTicks(every: 10, outerInset: 13, length: 9, skippingMultiplesOf: 30)
+                .stroke(FSColor.onSky.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+            CompassTicks(every: 30, outerInset: 13, length: 13, skippingMultiplesOf: 90)
+                .stroke(FSColor.onSky.opacity(0.75), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            CompassTicks(every: 90, outerInset: 13, length: 15)
+                .stroke(FSColor.onSky.opacity(0.95), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+            ForEach(Self.degreeMarks, id: \.self) { mark in
+                degreeLabel(mark)
+            }
             cardinal("N", at: 0, color: QiblaPalette.gold)
-            cardinal("E", at: 90, color: .white)
-            cardinal("S", at: 180, color: .white)
-            cardinal("W", at: 270, color: .white)
+            cardinal("E", at: 90, color: FSColor.onSky)
+            cardinal("S", at: 180, color: FSColor.onSky)
+            cardinal("W", at: 270, color: FSColor.onSky)
         }
         .frame(width: Self.size, height: Self.size)
     }
 
+    /// The numbered marks between the cardinal letters.
+    private static let degreeMarks = [30, 60, 120, 150, 210, 240, 300, 330]
+    /// How far from the centre the letters and numbers sit.
+    private static let labelRadius: CGFloat = 107
+
     /// A letter on the dial that stays upright as the dial turns.
     private func cardinal(_ letter: String, at degrees: Double, color: Color) -> some View {
-        let radius: CGFloat = 102
         let radians = degrees * Double.pi / 180
         return Text(letter)
-            .font(.system(size: 15, weight: .heavy))
+            .font(.footnote.weight(.heavy))
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .foregroundStyle(color)
             .rotationEffect(.degrees(-dialRotation))
-            .offset(x: radius * CGFloat(sin(radians)), y: -radius * CGFloat(cos(radians)))
+            .offset(x: Self.labelRadius * CGFloat(sin(radians)), y: -Self.labelRadius * CGFloat(cos(radians)))
+    }
+
+    /// A small degree number on the dial that stays upright as the dial turns.
+    private func degreeLabel(_ degrees: Int) -> some View {
+        let radians = Double(degrees) * Double.pi / 180
+        return Text(verbatim: String(degrees))
+            .font(.caption2.weight(.semibold))
+            .monospacedDigit()
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .foregroundStyle(FSColor.onSky.opacity(0.7))
+            .rotationEffect(.degrees(-dialRotation))
+            .offset(x: Self.labelRadius * CGFloat(sin(radians)), y: -Self.labelRadius * CGFloat(cos(radians)))
     }
 
     private var disc: some View {
         Circle()
             .fill(.ultraThinMaterial)
-            .overlay(Circle().fill(Color.white.opacity(0.1)))
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-            .frame(width: 212, height: 212)
+            .overlay(Circle().fill(FSColor.onSky.opacity(0.1)))
+            .overlay(
+                // A faint eight point star at the centre, under the needle.
+                FSRosette(ring: 0)
+                    .stroke(FSColor.onSky.opacity(0.16), lineWidth: 1)
+                    .padding(26)
+            )
+            .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.22), lineWidth: 1))
+            .frame(width: 178, height: 178)
             .shadow(color: Color(hex: 0x071433, opacity: 0.45), radius: 22, y: 18)
+    }
+
+    /// A fixed mark above the dial: the way the top of the iPhone points.
+    /// The Kaaba marker sits under it when the user faces the Qibla.
+    private var headingMark: some View {
+        HeadingMark()
+            .fill(isAligned ? QiblaPalette.mint : FSColor.onSky)
+            .frame(width: 16, height: 11)
+            .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 4, y: 2)
+            .offset(y: -(Self.size / 2 + 9))
+            .allowsHitTesting(false)
     }
 
     private var needle: some View {
@@ -176,7 +236,9 @@ struct QiblaCompass: View {
             NeedleHeadHighlight()
                 .fill(highlight)
             NeedleTail()
-                .fill(Color.white.opacity(0.35))
+                .fill(FSColor.onSky.opacity(0.35))
+            NeedleStem()
+                .stroke(main.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
             Circle()
                 .fill(QiblaPalette.ink)
                 .overlay(Circle().strokeBorder(main, lineWidth: 3))
@@ -198,7 +260,7 @@ private struct KaabaGlyph: View {
             .fill(QiblaPalette.ink)
             .overlay(
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1)
+                    .strokeBorder(FSColor.onSky.opacity(0.6), lineWidth: 1)
             )
             .overlay(alignment: .top) {
                 Rectangle()
@@ -276,6 +338,28 @@ private struct NeedleTail: Shape {
         path.move(to: designPoint(138, 150, in: rect))
         path.addLine(to: designPoint(150, 222, in: rect))
         path.addLine(to: designPoint(162, 150, in: rect))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// A thin line from the needle tip out to the Kaaba marker at the rim.
+private struct NeedleStem: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: designPoint(150, 66, in: rect))
+        path.addLine(to: designPoint(150, 30, in: rect))
+        return path
+    }
+}
+
+/// A small triangle pointing down at the dial.
+private struct HeadingMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
         path.closeSubpath()
         return path
     }

@@ -6,6 +6,7 @@ struct ThemesView: View {
     @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
     @State private var shareImage: SkySharedImage?
     @State private var renderingWallpaper: ThemeWallpaper?
+    @Environment(\.ambientMotionEnabled) private var ambientMotionEnabled
 
     init() {}
 
@@ -74,6 +75,11 @@ struct ThemesView: View {
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             MoreCaption(text: "Appearance")
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(FSSkin.allCases) { skin in
+                    skinCard(skin)
+                }
+            }
             Picker("Appearance", selection: $appearance) {
                 ForEach(FSAppearance.allCases) { choice in
                     Text(choice.title).tag(choice)
@@ -81,23 +87,65 @@ struct ThemesView: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("appearancePicker")
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(FSAppearance.allCases) { choice in
-                    Text(choice.label)
-                        .font(.footnote.weight(choice == appearance ? .heavy : .medium))
-                        .foregroundStyle(choice == appearance ? MorePalette.primaryText : MorePalette.secondaryText)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            Text("Light is Iznik. Dark is Mihrab.")
-                .font(.caption.weight(.medium))
+            // The two cards above show what Light and Dark look like; this line names the choice.
+            Text(appearance.label)
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(MorePalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("appearanceLabel")
         }
         .padding(FSCardPadding.regular)
         .frame(maxWidth: .infinity, alignment: .leading)
         .moreGlass(.dark, cornerRadius: FSRadius.large)
         .sensoryFeedback(.selection, trigger: appearance)
+    }
+
+    /// A live picture of Today in one skin. Tapping it picks that skin for good; Auto stays on the picker.
+    private func skinCard(_ skin: FSSkin) -> some View {
+        let selected = SkinPreviewChoice.isChosen(skin, appearance: appearance)
+        let shape = RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+        return Button {
+            appearance = SkinPreviewChoice.appearance(for: skin)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                SkinPreview(skin: skin)
+                    .overlay(alignment: .topTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .heavy))
+                                .foregroundStyle(MorePalette.ink)
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(MorePalette.gold))
+                                .padding(6)
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SkinPreviewChoice.title(for: skin))
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(MorePalette.primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(SkinPreviewChoice.caption(for: skin))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(MorePalette.secondaryText)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 4)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(shape.fill(FSColor.panel))
+            .overlay(
+                shape.strokeBorder(selected ? MorePalette.gold : FSColor.hairline, lineWidth: selected ? 2 : 1)
+            )
+            .contentShape(shape)
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel(Text("\(SkinPreviewChoice.title(for: skin)) appearance"))
+        .accessibilityHint(Text(SkinPreviewChoice.caption(for: skin)))
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .accessibilityIdentifier("skinCard-\(skin.rawValue)")
     }
 
     // MARK: - Theme cards
@@ -110,7 +158,8 @@ struct ThemesView: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 SkyView(phase: .maghrib, showsCelestial: true, themeOverride: theme, fillsScreen: false)
-                    .environment(\.ambientMotionEnabled, false)
+                    // Only the chosen sky is live, so one card moves at most.
+                    .environment(\.ambientMotionEnabled, selected && ambientMotionEnabled)
                     .frame(height: 120)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

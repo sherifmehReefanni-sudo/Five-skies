@@ -805,3 +805,7 @@ Stories text (outside the repo, on Reef's PC as `stories.json`, not yet redeploy
 Licence notes (agent research through page extracts, treat as UNVERIFIED until read in full): on-device text to speech is not restricted by QF or sunnah.com terms; stored AI audio of a translation needs the publisher's permission; no Apple API can download or select an uninstalled voice; iOS 26 menu name "Read & Speak" is unconfirmed.
 
 Open: adhan sound test result from Reef; TestFlight build with D3 needs his yes; light reader screenshot shows no Play or hadith row under the header while the dark one does (check why); verse-level hadith links wait for a scholar; adhan commissioning (no one contacted).
+
+## Adhan sound test result (Reef's iPhone, iOS 26, Dec 3, 2026, 03:40 ET). CONFIRMED on one device.
+
+AlarmKit alarm set one minute ahead with the 180 second test sound: Reef heard all six beep groups and the sound stopped on its own after the sixth (no loop). Notification with the 29 second sound: both groups heard. So a full length adhan can play from an AlarmKit alarm on his phone and ends by itself. He confirmed the phone was locked and on silent. One device only: keep the fallback to the short opening.

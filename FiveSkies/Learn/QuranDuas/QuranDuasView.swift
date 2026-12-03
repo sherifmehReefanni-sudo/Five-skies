@@ -77,6 +77,7 @@ struct QuranDuasView: View {
     let onOpen: (QuranReaderTarget) -> Void
 
     @EnvironmentObject private var translations: TranslationStore
+    @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 26
 
     var body: some View {
@@ -159,12 +160,31 @@ struct QuranDuasView: View {
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("quranDuaOpen-\(index)")
+
+            // The voice reads only the translation, never the Arabic or the transliteration.
+            ListenMoreButton(
+                title: "Listen to the meaning",
+                identifier: "listen-quranDuas-\(index)",
+                source: ListenMoreText.meaningSourceID(screen: "quranDuas", range: entry.range),
+                segments: meaningSegments(for: entry.range)
+            )
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .moreGlass(.dark, cornerRadius: 22)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("quranDua-\(index)")
+    }
+
+    /// The chosen English translation's text for the ayahs of a dua, in order.
+    /// Empty, so the button hides, when the meaning is off or not on the device.
+    private func meaningSegments(for range: AyahRange) -> [NarrationSegment] {
+        ListenMoreText.meaningSegments(
+            range: range,
+            showsTranslation: showsTranslation,
+            isEnglish: TranslationText.isEnglish(translations.loaded?.summary.languageName),
+            text: { translations.text(for: $0.sura, aya: $0.aya) }
+        )
     }
 
     /// One whole ayah as stored, then its transliteration and meaning (shared view).

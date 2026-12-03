@@ -95,9 +95,14 @@ struct HadithTafsirSurahView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithTafsirScreen")
+        .narrationQueueBar(for: listenQueueID)
         .task(id: request) {
             await load()
         }
+    }
+
+    private var listenQueueID: String {
+        NarrationQueueBuilder.tafsirQueueID(surah: surah)
     }
 
     @ViewBuilder
@@ -105,6 +110,14 @@ struct HadithTafsirSurahView: View {
         let sections = HadithSections.make(hadiths: hadiths, chapters: [])
         if sections.isEmpty {
             HadithMessageCard(text: HadithTafsirCopy.empty, symbol: "book.closed", identifier: "hadithTafsirEmpty")
+        } else {
+            // Hands-free: the English translation of each hadith listed here, in order.
+            NarrationQueueButton(title: "Listen", queueID: listenQueueID) {
+                NarrationQueue.shared.start(
+                    id: listenQueueID,
+                    items: NarrationQueueBuilder.hadithItems(hadiths, collectionTitle: collectionTitle, isHisn: false)
+                )
+            }
         }
         ForEach(sections) { section in
             sectionView(section)

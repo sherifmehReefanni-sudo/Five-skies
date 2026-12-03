@@ -65,7 +65,8 @@ struct TrackerTrendCard: View {
                 }
                 if status.isPaused, status.count == 0 {
                     Image(systemName: "pause.fill")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption2.weight(.bold))
+                        .imageScale(.small)
                         .foregroundStyle(TrackerPalette.pause)
                         .padding(.bottom, 7)
                 }

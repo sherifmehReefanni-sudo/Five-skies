@@ -137,7 +137,10 @@ enum PrayerWidgetTimeline {
     ) -> [Date] {
         let place = config.place
         let calendar = place.calendar
-        let service = base.applying(method: config.calculationMethod, asrRule: config.asrRule)
+        let service = base
+            .applying(method: config.calculationMethod, asrRule: config.asrRule)
+            .applying(highLatitude: config.highLatitude, polarFallback: config.polarFallback)
+            .applying(hijriAdjustment: config.hijriAdjustment)
         guard
             let tomorrowDate = calendar.date(byAdding: .day, value: 1, to: now),
             let today = service.prayerDay(for: place, on: now),
@@ -181,7 +184,10 @@ enum PrayerWidgetTimeline {
     ) -> PrayerWidgetEntry? {
         let place = config.place
         let calendar = place.calendar
-        let service = base.applying(method: config.calculationMethod, asrRule: config.asrRule)
+        let service = base
+            .applying(method: config.calculationMethod, asrRule: config.asrRule)
+            .applying(highLatitude: config.highLatitude, polarFallback: config.polarFallback)
+            .applying(hijriAdjustment: config.hijriAdjustment)
         guard let today = service.prayerDay(for: place, on: date) else { return nil }
 
         // Before Fajr the night still belongs to the previous day's Isha.

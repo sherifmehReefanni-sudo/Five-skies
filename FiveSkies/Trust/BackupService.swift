@@ -96,7 +96,10 @@ enum BackupError: LocalizedError, Equatable {
 /// Quran Foundation content sync.
 final class BackupService {
     static let cloudKey = "fiveSkies.backup"
-    static let currentVersion = 1
+    /// Version 2 (Dec 2026) adds `version2Keys`. The payload format is the same, so a
+    /// version 1 backup restores as before: it simply holds fewer keys.
+    /// Version 3 (Dec 2026) adds `version3Keys` and `version3Prefixes`, the same way.
+    static let currentVersion = 3
     /// iCloud key-value storage allows 1 MB in total; keep well under it.
     static let maxBytes = 900_000
 
@@ -114,6 +117,38 @@ final class BackupService {
         SkyTheme.storageKey                  // "appearance.skyTheme"
     ]
 
+    /// Keys added in version 2: choices and progress that were left out before. Choices and
+    /// positions only. No downloaded text is in any of them: the saved hadith key is the list of
+    /// references (collection and number), and the translation key is the chosen id.
+    /// Written as text because some of the owning types belong to the main actor; the
+    /// constant each one mirrors is named beside it.
+    static let version2Keys: Set<String> = [
+        "hadith.bookmarks",            // HadithStore.bookmarksKey
+        "translationSelectedID",       // TranslationStore.selectedIDKey
+        "transliterationOn",           // TranslationStore.transliterationOnKey
+        "listen.playModes",            // ListenPlayer.modesKey
+        "hifz.repeatCount",            // HifzRepeat.storageKey
+        "hifz.sessionLength",          // HifzSessionLength.storageKey
+        "stories.progress",            // StoriesStore.furthestKey
+        "stories.read",                // StoriesStore.readKey
+        "narration.voiceIdentifier"    // NarrationVoice.savedKey
+    ]
+
+    /// Keys added in version 3: where the prayer guide was left, the opening screen switch and
+    /// the reading speed of the narration. The welcome choice ("settings.welcomeIntent") and the
+    /// narration voice, Apple or studio ("narration.voiceIdentifier"), were already included.
+    static let version3Keys: Set<String> = [
+        "guide.lastStep",              // GuideMemory.key
+        "intro.enabled",               // IntroStore.enabledKey
+        "narration.speed"              // NarrationSpeed.key
+    ]
+
+    /// Key prefixes added in version 3: memorizing progress and the daily reading.
+    static let version3Prefixes: [String] = [
+        "hifz.",
+        "dailyReading."
+    ]
+
     /// Key prefixes included in the backup: settings, tasbih, Ramadan, tracker, and the
     /// goals, dhikr and alerts keys other features add.
     static let includedPrefixes: [String] = [
@@ -127,8 +162,17 @@ final class BackupService {
         "readingPlan."
     ]
 
-    static func isIncluded(_ key: String) -> Bool {
-        includedKeys.contains(key) || includedPrefixes.contains { key.hasPrefix($0) }
+    /// Whether a backup of `version` holds `key`. The reading plan ("readingPlan.") has been
+    /// in the prefix list since version 1.
+    static func isIncluded(_ key: String, version: Int = BackupService.currentVersion) -> Bool {
+        if includedKeys.contains(key) || includedPrefixes.contains(where: { key.hasPrefix($0) }) {
+            return true
+        }
+        if version >= 2 && version2Keys.contains(key) {
+            return true
+        }
+        guard version >= 3 else { return false }
+        return version3Keys.contains(key) || version3Prefixes.contains(where: { key.hasPrefix($0) })
     }
 
     private let defaults: UserDefaults
@@ -229,7 +273,8 @@ final class BackupService {
         }
         guard let values = object as? [String: Any] else { throw BackupError.unreadable }
         var count = 0
-        for (key, value) in values where Self.isIncluded(key) {
+        // The list of the backup's own version decides, so nothing outside it is ever written.
+        for (key, value) in values where Self.isIncluded(key, version: snapshot.version) {
             defaults.set(value, forKey: key)
             count += 1
         }

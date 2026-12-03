@@ -42,12 +42,34 @@ struct MissionView: View {
         )
     ]
 
+    static let title = "Our promise"
+
+    /// Reads the page aloud in English with the iPhone voice (FiveSkies/Narration).
+    @ObservedObject private var narration = NarrationPlayer.shared
+
     init() {}
 
+    /// The title, then each promise's title and detail, as shown.
+    static var narrationSegments: [NarrationSegment] {
+        ListenMoreText.missionSegments(
+            title: title,
+            promises: promises.map { (id: $0.id, title: $0.title, detail: $0.detail) }
+        )
+    }
+
     var body: some View {
-        ScrollView {
+        let spokenID = narration.currentSegmentID(for: ListenMoreText.missionSource)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                MoreScreenTitle(text: "Our promise", identifier: "missionTitle")
+                MoreScreenTitle(text: Self.title, identifier: "missionTitle")
+                    .narrationHighlight(spokenID == ListenMoreText.missionTitleID)
+
+                ListenMoreButton(
+                    title: "Listen",
+                    identifier: "listen-mission",
+                    source: ListenMoreText.missionSource,
+                    segments: Self.narrationSegments
+                )
 
                 ForEach(Self.promises) { promise in
                     HStack(alignment: .top, spacing: 14) {
@@ -61,10 +83,12 @@ struct MissionView: View {
                             Text(promise.title)
                                 .font(.headline.weight(.heavy))
                                 .foregroundStyle(MorePalette.primaryText)
+                                .narrationHighlight(spokenID == ListenMoreText.missionPromiseTitleID(promise.id))
                             Text(promise.detail)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(MorePalette.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .narrationHighlight(spokenID == ListenMoreText.missionPromiseDetailID(promise.id))
                         }
                         Spacer(minLength: 0)
                     }

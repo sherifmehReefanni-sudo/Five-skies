@@ -1,7 +1,9 @@
 import SwiftUI
+import UIKit
 
 /// Ramadan: today's Suhoor and Iftar times with a countdown, the Hijri day, a fasting log
-/// and a Taraweeh mark for tonight.
+/// and a Taraweeh mark for tonight. The Hijri date follows the user's Hijri adjustment,
+/// like the day cards on Today.
 struct RamadanView: View {
     // The Today tab's LocationProvider is not shared, so this screen owns its own instance,
     // started the same way as the Qibla tab's.
@@ -26,13 +28,18 @@ struct RamadanView: View {
     }
 
     var body: some View {
-        let configured = service.applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+        let configured = service
+            .applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+            .applying(highLatitude: settings.highLatitude, polarFallback: settings.polarFallback)
+            .applying(hijriAdjustment: settings.hijriAdjustment)
         return TimelineView(.periodic(from: clock.now(), by: 30)) { _ in
             RamadanScreen(
                 now: clock.now(),
                 place: place,
                 service: configured,
                 store: store,
+                hijriAdjustment: settings.hijriAdjustment,
+                methodLine: "\(settings.calculationMethod.displayName). Asr: \(settings.asrRule.displayName).",
                 pillOpensSettings: launch.requestsLocation && location.isDenied,
                 requestLocation: requestLocation
             )
@@ -51,8 +58,8 @@ struct RamadanView: View {
         if launch.fixedPhase != nil {
             return Place.makkahFallback
         }
-        if let coordinate = location.coordinate {
-            return Place.device(coordinate)
+        if let known = location.knownPlace {
+            return known
         }
         return Place.makkahFallback
     }
@@ -82,9 +89,15 @@ private struct RamadanScreen: View {
     let place: Place
     let service: PrayerTimesService
     let store: FastingLogStore
+    /// The user's Hijri adjustment in days, already inside its allowed range.
+    let hijriAdjustment: Int
+    /// The calculation method and Asr rule, named under the times.
+    let methodLine: String
     let pillOpensSettings: Bool
     let requestLocation: () -> Void
 
+    @Environment(\.openURL) private var openURL
+    @Environment(\.motionEnabled) private var motionEnabled
     @State private var fastedDays: Set<Int> = []
     @State private var voluntaryCount = 0
     @State private var loggedToday = false
@@ -97,14 +110,23 @@ private struct RamadanScreen: View {
         RamadanCalendar(timeZone: place.timeZone)
     }
 
+    /// `now` moved by the user's Hijri adjustment. Used only to read the Hijri date,
+    /// never for prayer times.
+    private var hijriNow: Date {
+        guard hijriAdjustment != 0 else { return now }
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = place.timeZone
+        return gregorian.date(byAdding: .day, value: hijriAdjustment, to: now) ?? now
+    }
+
     private var today: HijriDay? {
-        ramadan.hijriDay(for: now)
+        ramadan.hijriDay(for: hijriNow)
     }
 
     var body: some View {
         let calendar = ramadan
-        let dayOfRamadan = calendar.dayOfRamadan(on: now)
-        let logYear = calendar.logYear(for: now)
+        let dayOfRamadan = calendar.dayOfRamadan(on: hijriNow)
+        let logYear = calendar.logYear(for: hijriNow)
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
@@ -141,33 +163,60 @@ private struct RamadanScreen: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             MoreScreenTitle(text: "Ramadan", identifier: "ramadanTitle")
-            LocationPill(
-                text: place.isFallback ? LocationPillText.fallback : LocationPillText.current,
-                opensSettings: pillOpensSettings,
-                identifier: "ramadanLocationPill",
-                request: requestLocation
-            )
+            locationPill
         }
+    }
+
+    /// The shared location pill is drawn for a sky and would vanish on the light ground,
+    /// so this screen draws its own in the skin colours. Same words, action and identifier.
+    private var locationPill: some View {
+        Button {
+            if pillOpensSettings {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            } else {
+                requestLocation()
+            }
+        } label: {
+            Text(place.isFallback ? LocationPillText.fallback : LocationPillText.current)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(MorePalette.primaryText)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(FSColor.panel))
+                .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text(pillOpensSettings ? "Opens iPhone Settings to allow location" : "Uses your location"))
+        .accessibilityIdentifier("ramadanLocationPill")
     }
 
     // MARK: - Status
 
     private func statusCard(calendar: RamadanCalendar, dayOfRamadan: Int?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            MoreCaption(text: calendar.hijriDateText(for: now))
+            MoreCaption(text: calendar.hijriDateText(for: hijriNow))
                 .accessibilityIdentifier("ramadanHijriDate")
             Group {
                 if let dayOfRamadan {
                     Text("Day \(dayOfRamadan) of Ramadan")
-                } else if let upcoming = calendar.nextRamadan(after: now) {
+                } else if let upcoming = calendar.nextRamadan(after: hijriNow) {
                     Text(verbatim: Self.beginsText(daysAway: upcoming.daysAway))
                 } else {
                     Text("Ramadan")
                 }
             }
-            .font(.title2.weight(.heavy))
+            .fsDisplayFont(size: 30, relativeTo: .title)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("ramadanDayStatus")
+            if let dayOfRamadan {
+                monthProgress(day: dayOfRamadan)
+                    .padding(.vertical, 4)
+            }
             Text("Based on the Umm al-Qura calendar. The start can differ by a day with local moon sighting.")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(MorePalette.secondaryText)
@@ -175,8 +224,25 @@ private struct RamadanScreen: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.light, cornerRadius: 24)
+        .moreGlass(.light, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityElement(children: .combine)
+    }
+
+    /// A thin bar for how far through the month today is. The count is in the title above it.
+    private func monthProgress(day: Int) -> some View {
+        let fraction = RamadanProgress.fraction(day: day)
+        return GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(FSColor.emphasisFill)
+                Capsule()
+                    .fill(MorePalette.goldGradient)
+                    .frame(width: max(proxy.size.width * CGFloat(fraction), 8))
+                    .animation(motionEnabled ? .easeOut(duration: 0.4) : nil, value: fraction)
+            }
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
     }
 
     static func beginsText(daysAway: Int) -> String {
@@ -187,7 +253,8 @@ private struct RamadanScreen: View {
 
     @ViewBuilder
     private var timesSection: some View {
-        if let day = service.prayerDay(for: place, on: now) {
+        let outcome = service.prayerDayOutcome(for: place, on: now)
+        if let day = outcome.day {
             let target = RamadanTimes.next(after: now, in: day)
             let style = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: place.timeZone)
             VStack(spacing: 10) {
@@ -195,12 +262,14 @@ private struct RamadanScreen: View {
                     timeTile(
                         title: RamadanMoment.suhoorEnds.title,
                         time: day.fajr.formatted(style),
+                        source: Prayer.fajr.displayName,
                         highlighted: target.moment == .suhoorEnds,
                         identifier: "suhoorTime"
                     )
                     timeTile(
                         title: RamadanMoment.iftar.title,
                         time: day.maghrib.formatted(style),
+                        source: Prayer.maghrib.displayName,
                         highlighted: target.moment == .iftar,
                         identifier: "iftarTime"
                     )
@@ -213,24 +282,40 @@ private struct RamadanScreen: View {
                     .background(Capsule().fill(FSColor.panel))
                     .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                     .accessibilityIdentifier("ramadanCountdown")
+                VStack(spacing: 2) {
+                    Text(verbatim: "Fajr to Maghrib today: \(RamadanProgress.lengthText(from: day.fajr, to: day.maghrib))")
+                        .monospacedDigit()
+                        .accessibilityIdentifier("ramadanFastLength")
+                    Text(verbatim: methodLine)
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(MorePalette.secondaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             }
         } else {
-            Text("Prayer times are not available for this location.")
+            Text(verbatim: (outcome.reason ?? PrayerTimesUnavailable.notCalculable).message)
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.headline)
                 .padding(16)
                 .frame(maxWidth: .infinity)
-                .moreGlass(.dark, cornerRadius: 24)
+                .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         }
     }
 
-    private func timeTile(title: String, time: String, highlighted: Bool, identifier: String) -> some View {
-        VStack(spacing: 6) {
+    private func timeTile(title: String, time: String, source: String, highlighted: Bool, identifier: String) -> some View {
+        VStack(spacing: 4) {
             Text(title)
                 .font(.footnote.weight(.heavy))
             Text(time)
                 .font(.title2.weight(.black))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+            Text(source)
+                .font(.caption.weight(.semibold))
+                .opacity(0.75)
         }
         .foregroundStyle(highlighted ? MorePalette.ink : MorePalette.primaryText)
         .padding(.vertical, 14)
@@ -242,7 +327,7 @@ private struct RamadanScreen: View {
 
     @ViewBuilder
     private func tileBackground(highlighted: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if highlighted {
             shape.fill(MorePalette.goldGradient)
                 .overlay(shape.strokeBorder(MorePalette.goldLight, lineWidth: 1))
@@ -260,6 +345,7 @@ private struct RamadanScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Fasting log")
                         .font(.headline.weight(.heavy))
+                        .accessibilityAddTraits(.isHeader)
                     Text("Ramadan \(String(year)) AH")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -277,7 +363,7 @@ private struct RamadanScreen: View {
             }
         }
         .padding(16)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private func dayCircle(day: Int, year: Int, isToday: Bool) -> some View {
@@ -341,12 +427,12 @@ private struct RamadanScreen: View {
             .accessibilityIdentifier("logVoluntaryFast")
         }
         .padding(16)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     @ViewBuilder
     private var voluntaryButtonBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if loggedToday {
             shape.fill(FSColor.emphasisFill)
                 .overlay(shape.strokeBorder(MorePalette.mint, lineWidth: 1))
@@ -377,7 +463,7 @@ private struct RamadanScreen: View {
         .tint(MorePalette.mint)
         .padding(.horizontal, 16)
         .frame(minHeight: 64)
-        .moreGlass(.light, cornerRadius: 24)
+        .moreGlass(.light, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityIdentifier("taraweehToggle")
     }
 
@@ -385,18 +471,36 @@ private struct RamadanScreen: View {
 
     private func reload() {
         let calendar = ramadan
-        if let year = calendar.logYear(for: now) {
+        if let year = calendar.logYear(for: hijriNow) {
             fastedDays = store.fastedDays(inRamadanOf: year)
         } else {
             fastedDays = []
         }
         voluntaryCount = store.voluntaryFastCount
-        if let today = calendar.hijriDay(for: now) {
+        if let today = calendar.hijriDay(for: hijriNow) {
             loggedToday = store.isVoluntaryFastLogged(on: today)
             taraweeh = store.prayedTaraweeh(on: today)
         } else {
             loggedToday = false
             taraweeh = false
         }
+    }
+}
+
+/// Small pure helpers for the Ramadan dashboard.
+enum RamadanProgress {
+    /// How far through the month `day` is, from 0 to 1, over the 30 days the log shows.
+    static func fraction(day: Int) -> Double {
+        let total = RamadanCalendar.logDayCount
+        guard total > 0 else { return 0 }
+        return min(max(Double(day) / Double(total), 0), 1)
+    }
+
+    /// The time between two moments as "13h 5m", rounded to the nearest minute. Never negative.
+    static func lengthText(from start: Date, to end: Date) -> String {
+        let minutes = max(0, Int((end.timeIntervalSince(start) / 60).rounded()))
+        let hours = minutes / 60
+        let remainder = minutes % 60
+        return hours > 0 ? "\(hours)h \(remainder)m" : "\(remainder)m"
     }
 }

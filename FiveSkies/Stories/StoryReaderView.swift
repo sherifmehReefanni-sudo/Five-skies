@@ -3,6 +3,9 @@ import SwiftUI
 /// One story, set for long reading: title, then each section with its heading, its paragraphs, and
 /// under each paragraph the references it rests on. The reader remembers the furthest section
 /// reached and offers "Mark as read" at the end.
+///
+/// Items of the "howto" collection open as a step by step guide instead (`GuideStepsView`),
+/// with a button in the bar to switch between the steps and this long reading view.
 struct StoryReaderView: View {
     let collectionID: String
     let story: Story
@@ -15,6 +18,8 @@ struct StoryReaderView: View {
     @ObservedObject private var narration = NarrationPlayer.shared
     @Environment(\.motionEnabled) private var motionEnabled
     @State private var didResume = false
+    /// Guides only: true when the reader prefers the long reading view over the steps.
+    @AppStorage(GuidePresentation.longFormKey) private var guideLongForm = false
 
     init(
         collectionID: String,
@@ -47,7 +52,45 @@ struct StoryReaderView: View {
         narration.currentSegmentID(for: narrationSource)
     }
 
+    /// True for how-to items, which can be shown a step at a time.
+    private var isGuide: Bool {
+        GuidePresentation.isGuide(collectionID: collectionID, story: story)
+    }
+
     var body: some View {
+        Group {
+            if isGuide && !guideLongForm {
+                GuideStepsView(
+                    collectionID: collectionID,
+                    story: story,
+                    data: data,
+                    hadithProvider: hadithProvider,
+                    onOpen: onOpen
+                )
+            } else {
+                longForm
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if isGuide {
+                    Button {
+                        guideLongForm.toggle()
+                    } label: {
+                        Text(verbatim: guideLongForm ? "Step view" : "Reading view")
+                            .font(.subheadline.weight(.heavy))
+                            .foregroundStyle(FSColor.accentSmallText)
+                    }
+                    .accessibilityHint(Text(verbatim: guideLongForm ? "Shows one step at a time" : "Shows the whole guide as one page"))
+                    .accessibilityIdentifier("guideModeToggle")
+                }
+            }
+        }
+    }
+
+    /// The long reading view: every section on one page.
+    private var longForm: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {

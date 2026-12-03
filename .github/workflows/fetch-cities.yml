@@ -28,6 +28,6 @@ jobs:
           fi
           git config user.name "five-skies-ci"
           git config user.email "ci@users.noreply.github.com"
-          git commit -m "Fetch GeoNames city list (cities15000, four columns)"
+          git commit -m "Fetch GeoNames city list (cities15000, five columns)"
           git pull --rebase origin main
           git push origin HEAD:main

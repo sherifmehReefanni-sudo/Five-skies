@@ -27,6 +27,38 @@ actor PlaceNameProvider {
         String(format: "%.2f,%.2f", coordinate.latitude, coordinate.longitude)
     }
 
+    /// Cities from the bundled list whose name matches `query`, for the city picker.
+    /// Runs on this actor, off the main thread. Empty when the list is not bundled.
+    func search(_ query: String) async -> [CityRecord] {
+        if !didLoad {
+            didLoad = true
+            index = loadIndex()
+        }
+        return index?.search(query) ?? []
+    }
+
+    /// The time zone identifier of the nearest listed city within 50 km of `coordinate`, or nil
+    /// when the list is missing, has no time zones, or no city is that near. No network call.
+    func timeZoneIdentifier(near coordinate: Coordinate) async -> String? {
+        if !didLoad {
+            didLoad = true
+            index = loadIndex()
+        }
+        guard let city = index?.nearest(to: coordinate), city.timeZone != nil else {
+            return nil
+        }
+        return city.timeZoneIdentifier
+    }
+
+    /// Whether the bundled list could be read, so the picker can say when it is missing.
+    func hasCityList() async -> Bool {
+        if !didLoad {
+            didLoad = true
+            index = loadIndex()
+        }
+        return index != nil
+    }
+
     /// "City, CC" for `place`, or nil for the fallback, when nothing is within 50 km, or when the list is missing.
     func cityName(for place: Place) async -> String? {
         guard !place.isFallback else { return nil }

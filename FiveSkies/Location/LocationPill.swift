@@ -5,7 +5,20 @@ import UIKit
 enum LocationPillText {
     static let locating = "Locating\u{2026}"
     static let fallback = "Makkah \u{00B7} Set location"
-    static let current = "Current location"
+    static let currentLocation = "Current location"
+
+    /// What the pill says when a real place is in use: the chosen city's name ("Edison, US")
+    /// when the person picked one, otherwise "Current location". Screenshots and tests never
+    /// read the saved city.
+    static var current: String {
+        guard LaunchOptions().requestsLocation,
+              let name = SavedPlaceStore.standard.chosenCity()?.cityName,
+              !name.isEmpty
+        else {
+            return currentLocation
+        }
+        return name
+    }
 }
 
 /// The capsule in the top row that says where the times are for.

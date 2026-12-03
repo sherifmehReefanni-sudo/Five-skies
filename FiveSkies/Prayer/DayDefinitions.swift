@@ -1,4 +1,3 @@
-import Adhan
 import Foundation
 
 /// Every school-dependent definition behind the extra times, in one file.
@@ -51,8 +50,8 @@ struct DiscouragedPeriod: Equatable, Identifiable {
 }
 
 /// One day's five prayers plus the extra times worked out from them.
-/// The night times are for the night that follows this day (its Maghrib to the next Fajr),
-/// from adhan-swift's SunnahTimes. No astronomy is done here.
+/// The night times are for the night that follows this day: its Maghrib to the next Fajr.
+/// No astronomy is done here.
 struct DaySchedule: Equatable {
     let day: PrayerDay
     let duha: DateInterval
@@ -100,26 +99,39 @@ struct DaySchedule: Equatable {
         )
     }
 
+    /// Builds the schedule with the night times worked out from the day itself: the middle
+    /// and the start of the last third of the time from Maghrib to the next Fajr, each rounded
+    /// to the nearest minute.
+    static func make(day: PrayerDay) -> DaySchedule {
+        let night = day.tomorrowFajr.timeIntervalSince(day.maghrib)
+        return make(
+            day: day,
+            middleOfNight: nearestMinute(day.maghrib.addingTimeInterval(night / 2)),
+            lastThirdOfNight: nearestMinute(day.maghrib.addingTimeInterval(night * 2 / 3))
+        )
+    }
+
+    private static func nearestMinute(_ date: Date) -> Date {
+        let seconds = date.timeIntervalSince1970.rounded(.down)
+        return Date(timeIntervalSince1970: (seconds / 60).rounded() * 60)
+    }
+
     private static func interval(_ start: Date, _ end: Date) -> DateInterval {
         DateInterval(start: start, end: max(start, end))
     }
 }
 
 extension PrayerTimesService {
-    /// The full schedule for the day containing `date` in the place's own time zone,
-    /// or nil where the library cannot compute the times (for example near the poles).
+    /// The full schedule for the prayer day in effect at `date` in the place's own time zone
+    /// (see `prayerDay(for:on:)`), or nil where there are no times (polar day or polar night
+    /// without the fallback).
     func daySchedule(for place: Place, on date: Date) -> DaySchedule? {
-        let local = inTimeZone(place.timeZone)
-        guard let day = local.prayerDay(at: place.coordinate, on: date),
-              let times = local.prayerTimes(at: place.coordinate, on: date, calendar: local.localCalendar),
-              let sunnah = SunnahTimes(from: times)
-        else {
-            return nil
-        }
-        return DaySchedule.make(
-            day: day,
-            middleOfNight: sunnah.middleOfTheNight,
-            lastThirdOfNight: sunnah.lastThirdOfTheNight
-        )
+        guard let day = prayerDay(for: place, on: date) else { return nil }
+        return DaySchedule.make(day: day)
+    }
+
+    /// The schedules matching `prayerDays(for:from:count:)`, for planning alerts.
+    func daySchedules(for place: Place, from date: Date, count: Int) -> [DaySchedule] {
+        prayerDays(for: place, from: date, count: count).map { DaySchedule.make(day: $0) }
     }
 }

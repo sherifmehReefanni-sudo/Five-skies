@@ -38,7 +38,9 @@ struct UpcomingPrayer: Equatable {
     let time: Date
 }
 
-/// One day of prayer times, plus the following day's Fajr for rollover after Isha.
+/// One prayer day: it runs from its Fajr to the next Fajr (`tomorrowFajr`).
+/// Maghrib and Isha belong to the day whose sunset they follow, also when the clock has
+/// already passed midnight (far northern summers).
 struct PrayerDay: Equatable {
     let fajr: Date
     let sunrise: Date
@@ -59,6 +61,22 @@ struct PrayerDay: Equatable {
         case .maghrib: return maghrib
         case .isha: return isha
         }
+    }
+
+    /// True while a prayer of the previous prayer day is still ahead at `date`: the clock is
+    /// past midnight and before the new day's Fajr, but the previous day's Isha has not begun.
+    static func previousDayIsOpen(at date: Date, calendarDay: PrayerDay, previousDay: PrayerDay) -> Bool {
+        date < calendarDay.fajr && date < previousDay.isha
+    }
+
+    /// The prayer day to show at `date`: the previous day while its Isha is still ahead,
+    /// otherwise the day of the calendar date.
+    static func inEffect(at date: Date, calendarDay: PrayerDay, previousDay: PrayerDay?) -> PrayerDay {
+        if let previousDay = previousDay,
+           previousDayIsOpen(at: date, calendarDay: calendarDay, previousDay: previousDay) {
+            return previousDay
+        }
+        return calendarDay
     }
 
     /// The first prayer that starts strictly after `date`, rolling over to tomorrow's Fajr after Isha.
@@ -119,5 +137,123 @@ struct PrayerDay: Equatable {
 
     private func interval(_ start: Date, _ end: Date) -> DateInterval {
         DateInterval(start: start, end: max(start, end))
+    }
+}
+
+/// How Fajr and Isha are worked out where the sky may not get dark enough for the method's
+/// angle (high latitudes in summer). This is a method choice, so it is a setting.
+/// Stored by raw value under `storageKey`, like the other prayer settings.
+enum HighLatitudeSetting: String, Codable, CaseIterable, Identifiable {
+    case automatic
+    case middleOfNight
+    case seventhOfNight
+    case twilightAngle
+    /// Shown as "None": the method's angle and nothing else.
+    case angleOnly
+
+    static let storageKey = "settings.highLatitudeRule"
+    static let defaultSetting = HighLatitudeSetting.automatic
+    /// Above this latitude Automatic falls back to a seventh of the night; at or below it,
+    /// to the middle of the night.
+    static let automaticSeventhLatitude: Double = 48
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .middleOfNight: return "Middle of the night"
+        case .seventhOfNight: return "One seventh of the night"
+        case .twilightAngle: return "Angle based twilight portion"
+        case .angleOnly: return "None"
+        }
+    }
+
+    /// One plain line for the settings row.
+    var summary: String {
+        switch self {
+        case .automatic:
+            return "Uses your method's angle on every night the sun reaches it. On other nights, uses one seventh of the night above 48 degrees of latitude."
+        case .middleOfNight:
+            return "Fajr is never before the middle of the night and Isha is never after it."
+        case .seventhOfNight:
+            return "Fajr is never more than a seventh of the night before sunrise. Isha is never more than a seventh of the night after sunset. This applies all year."
+        case .twilightAngle:
+            return "Limits Fajr and Isha to a share of the night worked out from your method's angles."
+        case .angleOnly:
+            return "Uses your method's angle only. On nights the sun does not reach it, no times are shown."
+        }
+    }
+
+    /// The stored choice, or Automatic.
+    static func stored(in defaults: UserDefaults) -> HighLatitudeSetting {
+        defaults.string(forKey: storageKey).flatMap(HighLatitudeSetting.init(rawValue:)) ?? defaultSetting
+    }
+}
+
+/// What to do on days when the sun does not rise or does not set. Off unless the user picks it.
+enum PolarFallback: String, Codable, CaseIterable, Identifiable {
+    case off
+    case nearestLatitude
+
+    static let storageKey = "settings.polarFallback"
+    static let defaultSetting = PolarFallback.off
+    /// The latitude used for the fallback: the nearest one where times exist all year.
+    static let latitude: Double = 48.5
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .off: return "Show no times"
+        case .nearestLatitude: return "Use times for latitude 48.5 on my longitude"
+        }
+    }
+
+    /// The stored choice, or off.
+    static func stored(in defaults: UserDefaults) -> PolarFallback {
+        defaults.string(forKey: storageKey).flatMap(PolarFallback.init(rawValue:)) ?? defaultSetting
+    }
+}
+
+/// Why prayer times cannot be worked out from the sun at a place on a day.
+enum PrayerTimesUnavailable: String, Equatable {
+    case sunDoesNotSet
+    case sunDoesNotRise
+    /// Only with the high latitude setting "None": the sky does not reach the method's angle.
+    case twilightDoesNotEnd
+    case notCalculable
+
+    /// The line a screen shows in place of blank times.
+    var message: String {
+        switch self {
+        case .sunDoesNotSet:
+            return "The sun does not set here today. Prayer times cannot be calculated from the sun; follow your local mosque or the nearest city with normal days."
+        case .sunDoesNotRise:
+            return "The sun does not rise here today. Prayer times cannot be calculated from the sun; follow your local mosque or the nearest city with normal days."
+        case .twilightDoesNotEnd:
+            return "The sky does not get dark enough here tonight for your method's Fajr and Isha angle. Choose a high latitude rule in settings, or follow your local mosque."
+        case .notCalculable:
+            return "Prayer times cannot be calculated from the sun here today. Follow your local mosque or the nearest city with normal days."
+        }
+    }
+}
+
+/// A prayer day, or the reason there is none.
+struct PrayerDayOutcome: Equatable {
+    /// The times, or nil when they cannot be worked out and no fallback was chosen.
+    let day: PrayerDay?
+    /// Why the sun gives no times at the place itself; nil on a normal day.
+    let reason: PrayerTimesUnavailable?
+    /// Set when `day` was worked out at this latitude (same longitude) instead of the place
+    /// itself, because the user chose `PolarFallback.nearestLatitude`. The screen must say so.
+    let substituteLatitude: Double?
+
+    /// The line a screen shows with substitute times, or nil when the times are the place's own.
+    var substituteNote: String? {
+        guard let latitude = substituteLatitude else { return nil }
+        let degrees = String(format: "%.1f", abs(latitude))
+        let side = latitude < 0 ? "south" : "north"
+        return "These times are for latitude \(degrees) \(side) on your longitude, not for this place."
     }
 }

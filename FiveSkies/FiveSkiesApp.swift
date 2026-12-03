@@ -1,7 +1,11 @@
+import Combine
 import SwiftUI
+import UIKit
 
 @main
 struct FiveSkiesApp: App {
+    /// Only notes what the launch came with (a notification, a link), for the opening moment.
+    @UIApplicationDelegateAdaptor(IntroAppDelegate.self) private var introDelegate
     @StateObject private var location: LocationProvider
     /// Tells the player when a prayer time arrives, for "Pause for prayer".
     @StateObject private var arrivals: PrayerArrivalMonitor
@@ -39,12 +43,39 @@ struct FiveSkiesApp: App {
         self.launch = launch
         self.service = service
         _settings = StateObject(wrappedValue: settings)
-        _scheduler = StateObject(wrappedValue: NotificationScheduler(launch: launch))
+        // Locals only here too: the closure runs later, on clock changes and background refreshes.
+        let scheduler = NotificationScheduler(launch: launch)
+        scheduler.refreshSource = {
+            guard let place = NotificationPlaceRule.place(
+                known: location.knownPlace,
+                isAwaitingFix: location.isAwaitingFix
+            ) else {
+                return nil
+            }
+            return NotificationRefreshInput(
+                service: service
+                    .applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+                    .applying(highLatitude: settings.highLatitude, polarFallback: settings.polarFallback)
+                    .applying(hijriAdjustment: settings.hijriAdjustment),
+                place: place,
+                preferences: settings.alertPreferences,
+                isPrivate: settings.privateReminders
+            )
+        }
+        _scheduler = StateObject(wrappedValue: scheduler)
+        // Inert until project.yml declares the background mode and the task identifier.
+        NotificationBackgroundRefresh.register(scheduler: scheduler)
+        // Before the first scene connects, so a tap on an adhan alert that starts the app is seen.
+        // The only notification delegate in the app: the intro's app delegate sets none.
+        AdhanAlarmRouter.shared.install(launch: launch)
         if let phase = launch.fixedPhase,
            let fixed = AppClock.fixed(
                in: phase,
                at: Place.makkahFallback,
-               service: service.applying(method: settings.calculationMethod, asrRule: settings.asrRule),
+               service: service
+                   .applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+                   .applying(highLatitude: settings.highLatitude, polarFallback: settings.polarFallback)
+                   .applying(hijriAdjustment: settings.hijriAdjustment),
                today: AppClock.system.now()
            ) {
             clock = fixed
@@ -56,7 +87,7 @@ struct FiveSkiesApp: App {
         let monitor = PrayerArrivalMonitor(
             service: service,
             settings: settings,
-            place: { location.coordinate.map { Place.device($0) } ?? Place.makkahFallback },
+            place: { location.knownPlace ?? Place.makkahFallback },
             clock: monitorClock,
             launch: launch
         )
@@ -104,6 +135,8 @@ struct FiveSkiesApp: App {
             .modifier(SkinTabSelectionTint())
             .firstRunFlow(location: location) { firstRunPending = false }
             .whatsNewSheet()
+            // The opening moment on a cold launch. Reads the skin from the window, not from here.
+            .modifier(IntroOverlay(isFirstRunPending: firstRunPending))
             .modifier(WidgetGalleryOverride(
                 isActive: launch.fixedPhase != nil && WidgetGalleryLaunch.isRequested()
             ))
@@ -127,6 +160,8 @@ struct FiveSkiesApp: App {
             // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
             .modifier(FSSkinEnvironment())
             .environment(\.appClock, clock)
+            // Shows the adhan player over the app after a tap on an adhan alert or alarm.
+            .modifier(AdhanPlaybackHost())
             .environmentObject(settings)
             .environmentObject(scheduler)
             .environmentObject(quran)
@@ -138,7 +173,24 @@ struct FiveSkiesApp: App {
     }
 }
 
-/// Reschedules prayer notifications when settings change and when the app becomes active.
+/// Which place the app-level reschedule uses. Pure.
+enum NotificationPlaceRule {
+    /// The known place (chosen city, fresh location or the last one saved). With none:
+    /// nil while the first location may still arrive, so nothing is scheduled for Makkah's
+    /// times by mistake (Today waits the same way); the labelled Makkah default only when
+    /// no location is coming.
+    static func place(known: Place?, isAwaitingFix: Bool) -> Place? {
+        if let known {
+            return known
+        }
+        return isAwaitingFix ? nil : Place.makkahFallback
+    }
+}
+
+/// Reschedules prayer notifications as far ahead as iOS allows: when settings or the place
+/// change, on every app open, and when the clock, the time zone or the day changes.
+/// Asks for a background refresh when the app leaves the screen (inert until declared,
+/// see `NotificationBackgroundRefresh`).
 private struct NotificationRefresh: ViewModifier {
     @ObservedObject var settings: AppSettings
     @ObservedObject var scheduler: NotificationScheduler
@@ -150,24 +202,57 @@ private struct NotificationRefresh: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onAppear {
+                reschedule()
+            }
             .onChange(of: settings.snapshot) { _, _ in
+                reschedule()
+            }
+            .onChange(of: settings.privateReminders) { _, isPrivate in
+                // The daily reading reminder is its own request, so it takes the new wording here.
+                DailyReminderStore.shared.sync(isPrivate: isPrivate)
+            }
+            .onChange(of: location.coordinate) { _, _ in
+                reschedule()
+            }
+            .onChange(of: location.placeTimeZoneIdentifier) { _, _ in
+                // A chosen city's own time zone became known: the days are read in that zone.
+                reschedule()
+            }
+            .onChange(of: location.authorizationStatus) { _, _ in
                 reschedule()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     reschedule()
+                } else if phase == .background {
+                    NotificationBackgroundRefresh.submitNext()
                 }
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+                    .receive(on: DispatchQueue.main)
+            ) { _ in
+                reschedule()
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
+                    .receive(on: DispatchQueue.main)
+            ) { _ in
+                reschedule()
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+                    .receive(on: DispatchQueue.main)
+            ) { _ in
+                reschedule()
             }
     }
 
+    /// Uses the settings and place of this moment (`NotificationScheduler.refreshSource`).
+    /// While the first location is still on its way nothing new is planned.
     private func reschedule() {
-        scheduler.reschedule(
-            service: service.applying(method: settings.calculationMethod, asrRule: settings.asrRule),
-            place: location.coordinate.map { Place.device($0) } ?? Place.makkahFallback,
-            preferences: settings.alertPreferences,
-            now: clock.now(),
-            isPrivate: settings.privateReminders
-        )
+        scheduler.refreshNow(now: clock.now())
     }
 }
 

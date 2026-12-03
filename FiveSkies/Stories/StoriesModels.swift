@@ -161,20 +161,27 @@ struct Story: Codable, Equatable, Identifiable, Sendable {
 struct StorySection: Codable, Equatable, Sendable {
     let heading: String?
     let paragraphs: [StoryParagraph]
+    /// Optional id of the small drawing a how-to step shows, as sent ("bow", "wash-face", ...).
+    /// The content chooses it; the app never works it out from the words. Missing in most content.
+    /// Read it through `guideFigure`, which treats an unknown id as no drawing.
+    let figure: String?
 
-    init(heading: String?, paragraphs: [StoryParagraph]) {
+    init(heading: String?, paragraphs: [StoryParagraph], figure: String? = nil) {
         self.heading = heading
         self.paragraphs = paragraphs
+        self.figure = figure
     }
 
     private enum CodingKeys: String, CodingKey {
-        case heading, paragraphs
+        case heading, paragraphs, figure
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         heading = try container.decodeIfPresent(String.self, forKey: .heading)
         paragraphs = try container.decodeIfPresent([StoryParagraph].self, forKey: .paragraphs) ?? []
+        // Tolerant: a figure that is not a string (or is missing) is simply no figure.
+        figure = try? container.decodeIfPresent(String.self, forKey: .figure)
     }
 }
 

@@ -119,7 +119,20 @@ private struct ProphetPassageCard: View {
     let passageIndex: Int
     let onRead: () -> Void
 
+    @EnvironmentObject private var translations: TranslationStore
+    @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 24
+
+    /// The chosen English translation's text for the ayahs of this passage, in order.
+    /// Empty, so the button hides, when the meaning is off or not on the device.
+    private var meaningSegments: [NarrationSegment] {
+        ListenMoreText.meaningSegments(
+            range: range,
+            showsTranslation: showsTranslation,
+            isEnglish: TranslationText.isEnglish(translations.loaded?.summary.languageName),
+            text: { translations.text(for: $0.sura, aya: $0.aya) }
+        )
+    }
 
     var body: some View {
         let label = "\(sura.transliteratedName) \(range.reference)"
@@ -149,6 +162,14 @@ private struct ProphetPassageCard: View {
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityLabel(Text(verbatim: "Read \(label)"))
             .accessibilityIdentifier("prophetPassage-\(passageIndex)")
+
+            // The voice reads only the translation, never the Arabic or the transliteration.
+            ListenMoreButton(
+                title: "Listen to the meaning",
+                identifier: "listen-prophets-\(passageIndex)",
+                source: ListenMoreText.meaningSourceID(screen: "prophets", range: range),
+                segments: meaningSegments
+            )
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

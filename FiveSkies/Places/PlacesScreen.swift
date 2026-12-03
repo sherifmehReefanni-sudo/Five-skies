@@ -232,7 +232,7 @@ struct PlacesScreen: View {
     // MARK: - Map
 
     private var panelShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 28, style: .continuous)
+        RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
     }
 
     private var mapPanel: some View {
@@ -280,7 +280,7 @@ struct PlacesScreen: View {
                 .accessibilityHidden(true)
         case .halal:
             Image(systemName: kind.symbol)
-                .font(.system(size: 40, weight: .semibold))
+                .font(.largeTitle.weight(.semibold))
                 .foregroundStyle(FSColor.onSky.opacity(0.85))
         }
     }
@@ -304,7 +304,7 @@ struct PlacesScreen: View {
         case .results(let places):
             resultsList(places)
         case .empty:
-            statusCard(text: kind.emptyText, showsProgress: false, identifier: "placesEmpty")
+            emptyCard
         case .needsPermission:
             permissionCard
         case .locationFailed:
@@ -333,9 +333,37 @@ struct PlacesScreen: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
+    }
+
+    /// Nothing came back: say so plainly and offer another try.
+    private var emptyCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: kind.symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(MorePalette.gold)
+                    .accessibilityHidden(true)
+                Text(kind.emptyText)
+                    .font(.headline.weight(.heavy))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("placesEmpty")
+            Text(verbatim: "Apple Maps found nothing within about \(PlaceFormatting.distanceText(model.radius)). You can search again, or look in Apple Maps for a wider area.")
+                .font(.subheadline)
+                .foregroundStyle(MorePalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            actionButton(title: "Search again") {
+                model.retry()
+            }
+            .accessibilityIdentifier("placesEmptyRetry")
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private var permissionCard: some View {
@@ -361,7 +389,7 @@ struct PlacesScreen: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private func failureCard(text: String, retry: @escaping () -> Void) -> some View {
@@ -374,7 +402,7 @@ struct PlacesScreen: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private func actionButton(title: String, action: @escaping () -> Void) -> some View {
@@ -393,17 +421,29 @@ struct PlacesScreen: View {
     // MARK: - Results
 
     private func resultsList(_ places: [PlaceResult]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
-                if index > 0 {
-                    Divider()
-                        .overlay(FSColor.hairline)
-                        .padding(.leading, 16)
-                }
-                row(place, index: index)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                MoreCaption(text: places.count == 1 ? "1 place" : "\(places.count) places")
+                Spacer(minLength: 8)
+                Text("Nearest first")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
             }
+            .padding(.horizontal, 4)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("placesCount")
+            VStack(spacing: 0) {
+                ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
+                    if index > 0 {
+                        Divider()
+                            .overlay(FSColor.hairline)
+                            .padding(.leading, 16)
+                    }
+                    row(place, index: index)
+                }
+            }
+            .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         }
-        .moreGlass(.dark, cornerRadius: 24)
     }
 
     private func row(_ place: PlaceResult, index: Int) -> some View {
@@ -413,9 +453,14 @@ struct PlacesScreen: View {
                 Text(verbatim: place.name)
                     .font(.headline.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: distance)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.gold)
+                Label {
+                    Text(verbatim: distance)
+                } icon: {
+                    Image(systemName: "location.fill")
+                        .accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(FSColor.accentSmallText)
                 if let address = place.address {
                     Text(verbatim: address)
                         .font(.caption.weight(.semibold))
@@ -440,7 +485,7 @@ struct PlacesScreen: View {
                     .contentShape(Circle())
             }
             .buttonStyle(PressScaleButtonStyle())
-            .accessibilityLabel(Text("Directions to \(place.name)"))
+            .accessibilityLabel(Text("Open \(place.name) in Maps"))
             .accessibilityHint(Text("Opens Apple Maps"))
             .accessibilityIdentifier("placeDirections-\(index)")
         }

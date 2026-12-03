@@ -15,6 +15,10 @@ struct DayView: View {
     @State private var dayOffset = 0
     @State private var cityName: String?
     @State private var revealed = false
+    /// Reads the notes on this sheet aloud in English with the iPhone voice (FiveSkies/Narration).
+    @ObservedObject private var narration = NarrationPlayer.shared
+
+    static let hijriNote = "Moves the Hijri date by up to two days to match the moon sighting where you live."
 
     init(service: PrayerTimesService, place: Place) {
         self.service = service
@@ -22,7 +26,10 @@ struct DayView: View {
     }
 
     var body: some View {
-        let configured = service.applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+        let configured = service
+            .applying(method: settings.calculationMethod, asrRule: settings.asrRule)
+            .applying(highLatitude: settings.highLatitude, polarFallback: settings.polarFallback)
+            .applying(hijriAdjustment: settings.hijriAdjustment)
         return TimelineView(.periodic(from: clock.now(), by: 60)) { _ in
             screen(now: clock.now(), configured: configured)
         }
@@ -50,7 +57,8 @@ struct DayView: View {
     private func screen(now: Date, configured: PrayerTimesService) -> some View {
         let shownDate = place.calendar.date(byAdding: .day, value: dayOffset, to: now) ?? now
         let isToday = dayOffset == 0
-        let schedule = configured.daySchedule(for: place, on: shownDate)
+        let outcome = configured.prayerDayOutcome(for: place, on: shownDate)
+        let schedule = outcome.day.map { DaySchedule.make(day: $0) }
         let skyPhase = configured.prayerDay(for: place, on: now)?.skyPhase(at: now)
         let format = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: place.timeZone)
         return ZStack {
@@ -63,13 +71,23 @@ struct DayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if let schedule = schedule {
+                            if let substitute = outcome.substituteNote {
+                                substituteCard(reason: outcome.reason, note: substitute)
+                            }
                             prayersCard(schedule, now: now, isToday: isToday, format: format)
                                 .riseIn(revealed: revealed, delay: 0.05)
                             extrasCard(schedule, format: format)
                                 .riseIn(revealed: revealed, delay: 0.12)
                         } else {
-                            unavailableCard
+                            unavailableCard(outcome.reason)
                         }
+                        // Reads only the notes shown on this sheet, never the prayer names or times.
+                        ListenMoreButton(
+                            title: "Listen to the notes",
+                            identifier: "listen-day",
+                            source: ListenMoreText.daySource,
+                            segments: ListenMoreText.daySegments(hasSchedule: schedule != nil, hijriNote: Self.hijriNote)
+                        )
                         settingsCard
                             .riseIn(revealed: revealed, delay: 0.18)
                     }
@@ -206,6 +224,11 @@ struct DayView: View {
         }
     }
 
+    /// True while the voice is reading the note with this narration id.
+    private func isSpoken(_ id: String) -> Bool {
+        narration.currentSegmentID(for: ListenMoreText.daySource) == id
+    }
+
     // MARK: Cards
 
     private func prayersCard(_ schedule: DaySchedule, now: Date, isToday: Bool, format: Date.FormatStyle) -> some View {
@@ -239,6 +262,7 @@ struct DayView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(MorePalette.goldLight)
                 .fixedSize(horizontal: false, vertical: true)
+                .narrationHighlight(isSpoken(ListenMoreText.dayCommonPracticeID))
                 .padding(.horizontal, 6)
                 .padding(.bottom, 2)
                 .accessibilityIdentifier("dayCommonPracticeNote")
@@ -248,6 +272,7 @@ struct DayView: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(MorePalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+                .narrationHighlight(isSpoken(ListenMoreText.dayDiscouragedID))
                 .padding(.horizontal, 6)
                 .accessibilityIdentifier("dayDiscouragedNote")
             rowGroup("Night", rows: DayViewContent.nightRows(for: schedule), format: format)
@@ -273,8 +298,29 @@ struct DayView: View {
         }
     }
 
-    private var unavailableCard: some View {
-        Text("Prayer times are not available for this day here.")
+    /// Says that the times on this sheet are from the substitute latitude, in the engine's words.
+    private func substituteCard(reason: PrayerTimesUnavailable?, note: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let reason {
+                Text(verbatim: reason.message)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(verbatim: note)
+                .font(.subheadline)
+                .foregroundStyle(FSColor.onSkySecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: 26)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("daySubstituteNote")
+    }
+
+    /// The engine's reason in place of blank times.
+    private func unavailableCard(_ reason: PrayerTimesUnavailable?) -> some View {
+        Text(verbatim: (reason ?? PrayerTimesUnavailable.notCalculable).message)
             .font(.headline)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -308,6 +354,7 @@ struct DayView: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(MorePalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+                .narrationHighlight(isSpoken(ListenMoreText.dayIshaEndID))
                 .accessibilityIdentifier("dayIshaEndNote")
             Rectangle()
                 .fill(FSColor.onSky.opacity(0.14))
@@ -325,10 +372,11 @@ struct DayView: View {
             .frame(minHeight: 44)
             .accessibilityValue(Text(adjustment))
             .accessibilityIdentifier("dayHijriStepper")
-            Text("Moves the Hijri date by up to two days to match the moon sighting where you live.")
+            Text(Self.hijriNote)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(MorePalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+                .narrationHighlight(isSpoken(ListenMoreText.dayHijriID))
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)

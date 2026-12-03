@@ -21,7 +21,7 @@ struct CommonWordDetailSheet: View {
     @State private var state: MeaningState = .loading
     @State private var attempt = 0
     /// Plays the word as Quran Foundation recorded it (Reef, Nov 28: tapping a word should say it).
-    @StateObject private var audio = AyahWordAudio()
+    @StateObject private var audio: AyahWordAudio
 
     @ScaledMetric(relativeTo: .largeTitle) private var arabicSize: CGFloat = 52
 
@@ -30,8 +30,10 @@ struct CommonWordDetailSheet: View {
         data: QuranData,
         distinctFormCount: Int?,
         provider: (any AyahWordsProviding)?,
-        onOpen: @escaping (QuranReaderTarget) -> Void
+        onOpen: @escaping (QuranReaderTarget) -> Void,
+        pauseRecitation: (() -> Void)? = nil
     ) {
+        _audio = StateObject(wrappedValue: AyahWordAudio(pauseRecitation: pauseRecitation))
         self.entry = entry
         self.data = data
         self.distinctFormCount = distinctFormCount

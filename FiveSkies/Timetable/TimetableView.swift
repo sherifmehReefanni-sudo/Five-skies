@@ -37,7 +37,7 @@ struct TimetableView: View {
             VStack(alignment: .leading, spacing: 14) {
                 MoreScreenTitle(text: "Timetable", identifier: "timetableTitle")
                 placeCard(shownPlace)
-                controls(current: current, place: shownPlace)
+                controls(current: current, place: shownPlace, showsToday: selection != nil && selection != todaySelection(for: shownPlace, now: now))
                 exportButton(enabled: shownPlace != nil)
                 tableSection(place: shownPlace, now: now)
                 Text(TimetablePDF.footer)
@@ -93,8 +93,8 @@ struct TimetableView: View {
         if launch.fixedPhase != nil {
             return Place.makkahFallback
         }
-        if let coordinate = location.coordinate {
-            return Place.device(coordinate)
+        if let known = location.knownPlace {
+            return known
         }
         if requestsLocation && !locatingTimedOut && location.isAwaitingFix {
             return nil
@@ -106,6 +106,11 @@ struct TimetableView: View {
         if let selection {
             return selection
         }
+        return todaySelection(for: place, now: now)
+    }
+
+    /// The month and year containing today at the place.
+    private func todaySelection(for place: Place?, now: Date) -> TimetableSelection {
         let parts = (place ?? Place.makkahFallback).calendar.dateComponents([.year, .month], from: now)
         return TimetableSelection(year: parts.year ?? 2026, month: parts.month ?? 1)
     }
@@ -118,6 +123,8 @@ struct TimetableView: View {
             place: place,
             method: settings.calculationMethod,
             asrRule: settings.asrRule,
+            highLatitude: settings.highLatitude,
+            polarFallback: settings.polarFallback,
             hijriAdjustment: settings.hijriAdjustment
         )
     }
@@ -125,7 +132,10 @@ struct TimetableView: View {
     private func builder(for key: TimetableKey) -> TimetableBuilder {
         TimetableBuilder(
             place: key.place,
-            service: PrayerTimesService().applying(method: key.method, asrRule: key.asrRule),
+            service: PrayerTimesService()
+                .applying(method: key.method, asrRule: key.asrRule)
+                .applying(highLatitude: key.highLatitude, polarFallback: key.polarFallback)
+                .applying(hijriAdjustment: key.hijriAdjustment),
             hijriAdjustment: key.hijriAdjustment
         )
     }
@@ -155,10 +165,10 @@ struct TimetableView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .moreGlass(.light, cornerRadius: 22)
+        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
     }
 
-    private func controls(current: TimetableSelection, place: Place?) -> some View {
+    private func controls(current: TimetableSelection, place: Place?, showsToday: Bool) -> some View {
         let calendar = (place ?? Place.makkahFallback).calendar
         let title = scope == .month
             ? TimetableBuilder.monthTitle(for: current, calendar: calendar, locale: .current)
@@ -178,7 +188,7 @@ struct TimetableView: View {
                     selection = current.stepped(by: -1, scope: scope)
                 }
                 Text(title)
-                    .font(.title3.weight(.heavy))
+                    .fsDisplayFont(size: 24, relativeTo: .title3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
@@ -188,9 +198,23 @@ struct TimetableView: View {
                     selection = current.stepped(by: 1, scope: scope)
                 }
             }
+            if showsToday {
+                Button {
+                    selection = nil
+                } label: {
+                    Label(scope == .month ? "Back to this month" : "Back to this year", systemImage: "arrow.uturn.backward")
+                        .font(.footnote.weight(.heavy))
+                        .foregroundStyle(FSColor.accentSmallText)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("timetableToday")
+            }
         }
         .padding(14)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private func stepButton(
@@ -205,8 +229,9 @@ struct TimetableView: View {
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(FSColor.emphasisFill))
                 .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier(identifier)
     }
@@ -223,7 +248,7 @@ struct TimetableView: View {
                     Image(systemName: "square.and.arrow.up")
                         .font(.body.weight(.bold))
                 }
-                Text("Export PDF")
+                Text("Share as PDF")
                     .font(.headline.weight(.heavy))
             }
             .foregroundStyle(MorePalette.ink)
@@ -233,6 +258,7 @@ struct TimetableView: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(!enabled || isExporting)
+        .accessibilityHint(Text("Makes a PDF with the place, the method and the Asr rule on it"))
         .accessibilityIdentifier("timetableExport")
     }
 
@@ -284,7 +310,7 @@ struct TimetableView: View {
                 }
             }
             .padding(10)
-            .moreGlass(.dark, cornerRadius: 24)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("timetableTable")
         } else {
@@ -295,7 +321,7 @@ struct TimetableView: View {
                     .font(.headline.weight(.heavy))
             }
             .frame(maxWidth: .infinity, minHeight: 120)
-            .moreGlass(.dark, cornerRadius: 24)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("timetableLoading")
         }
@@ -327,6 +353,8 @@ private struct TimetableKey: Equatable {
     let place: Place
     let method: PrayerCalculationMethod
     let asrRule: AsrRule
+    let highLatitude: HighLatitudeSetting
+    let polarFallback: PolarFallback
     let hijriAdjustment: Int
 }
 
@@ -394,16 +422,16 @@ private struct TimetableRowView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .foregroundStyle(isToday ? MorePalette.gold : MorePalette.primaryText)
+        .foregroundStyle(MorePalette.primaryText)
         .padding(.horizontal, 6)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(FSColor.emphasisFill.opacity(isStriped ? 0.6 : 0))
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                .fill(FSColor.emphasisFill.opacity(isToday ? 1 : (isStriped ? 0.5 : 0)))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(MorePalette.gold.opacity(isToday ? 0.6 : 0), lineWidth: 1)
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                .strokeBorder(MorePalette.gold.opacity(isToday ? 0.9 : 0), lineWidth: 1.5)
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityText))

@@ -139,6 +139,11 @@ enum NarrationVoice {
         }
     }
 
+    /// True when `identifier` is the app's own studio voice and not an Apple voice.
+    static func isStudio(_ identifier: String?) -> Bool {
+        identifier == StudioVoice.voiceIdentifier
+    }
+
     /// The voice narration uses right now, or nil when no English voice is installed.
     static func current(defaults: UserDefaults = .standard) -> NarrationVoiceDescriptor? {
         NarrationVoiceRanking.best(installed(), saved: savedIdentifier(in: defaults), preferred: Locale.preferredLanguages)

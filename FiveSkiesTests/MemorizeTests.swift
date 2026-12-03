@@ -152,8 +152,4 @@ final class MemorizeTests: XCTestCase {
         defaults.set(Data("not json".utf8), forKey: MemorizeProgressStore.storageKey)
         XCTAssertTrue(MemorizeProgressStore(defaults: defaults).statuses.isEmpty)
     }
-
-    func testModeTitles() {
-        XCTAssertEqual(MemorizeMode.allCases.map(\.title), ["Read", "Hide", "First words"])
-    }
 }

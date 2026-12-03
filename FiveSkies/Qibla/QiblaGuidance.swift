@@ -106,3 +106,89 @@ struct QiblaGuidance {
         return signedDifference(from: heading, to: bearing) > 0 ? .turnRight : .turnLeft
     }
 }
+
+// MARK: - Extras for the compass screen
+
+extension QiblaGuidance {
+    /// How far a heading reading can be trusted.
+    enum HeadingQuality: Equatable {
+        case good
+        case low
+    }
+
+    /// A reported heading accuracy worse than this many degrees counts as low.
+    static let lowAccuracyThreshold: Double = 20
+
+    /// The quality for a reported heading accuracy in degrees. A negative value means the
+    /// compass could not work out a heading. nil (no reading, or a fixed test heading) is good.
+    static func headingQuality(accuracy: Double?) -> HeadingQuality {
+        guard let accuracy = accuracy else { return .good }
+        guard accuracy.isFinite, accuracy >= 0 else { return .low }
+        return accuracy > lowAccuracyThreshold ? .low : .good
+    }
+
+    /// Whole degrees left to turn, 0...180, or nil without both a heading and a bearing.
+    static func degreesToTurn(heading: Double?, bearing: Double?) -> Int? {
+        guard let heading = heading, let bearing = bearing else { return nil }
+        return Int(abs(signedDifference(from: heading, to: bearing)).rounded())
+    }
+
+    /// The short line under the guidance, such as "38° to go". nil when aligned or unknown.
+    static func turnDetail(heading: Double?, bearing: Double?) -> String? {
+        guard let heading = heading, let bearing = bearing, !isAligned(heading: heading, bearing: bearing),
+              let degrees = degreesToTurn(heading: heading, bearing: bearing)
+        else {
+            return nil
+        }
+        return "\(degrees)° to go"
+    }
+
+    /// The same for VoiceOver, such as "38 degrees to go".
+    static func spokenTurnDetail(heading: Double?, bearing: Double?) -> String? {
+        guard let heading = heading, let bearing = bearing, !isAligned(heading: heading, bearing: bearing),
+              let degrees = degreesToTurn(heading: heading, bearing: bearing)
+        else {
+            return nil
+        }
+        return degrees == 1 ? "1 degree to go" : "\(degrees) degrees to go"
+    }
+
+    /// The width in degrees of one haptic step, and how close the Qibla must be before steps are felt.
+    static let tickStepDegrees: Double = 5
+    static let tickRange: Double = 30
+
+    /// A number that changes each time the turn left crosses a step while the Qibla is within
+    /// `tickRange` degrees. nil further away or without a reading. Used as a haptic trigger.
+    static func tickStep(heading: Double?, bearing: Double?) -> Int? {
+        guard let heading = heading, let bearing = bearing else { return nil }
+        let difference = signedDifference(from: heading, to: bearing)
+        guard abs(difference) <= tickRange else { return nil }
+        return Int((difference / tickStepDegrees).rounded(.towardZero))
+    }
+
+    /// The bearing in words, such as "58 degrees from north, north east".
+    static func spokenBearing(_ bearing: Double) -> String {
+        let degrees = wholeDegrees(bearing)
+        let unit = degrees == 1 ? "degree" : "degrees"
+        return "\(degrees) \(unit) from north, \(compassName(bearing))"
+    }
+
+    /// Great circle distance in metres between two points given in degrees.
+    static func distanceMetres(fromLatitude lat1: Double, longitude lon1: Double, toLatitude lat2: Double, longitude lon2: Double) -> Double {
+        let earthRadius: Double = 6_371_000
+        let p1 = lat1 * Double.pi / 180
+        let p2 = lat2 * Double.pi / 180
+        let dLat = (lat2 - lat1) * Double.pi / 180
+        let dLon = (lon2 - lon1) * Double.pi / 180
+        let h = sin(dLat / 2) * sin(dLat / 2) + cos(p1) * cos(p2) * sin(dLon / 2) * sin(dLon / 2)
+        let c = 2 * atan2(sqrt(h), sqrt(max(0, 1 - h)))
+        return earthRadius * c
+    }
+
+    /// A rounded distance for display: nearest 10 km above 100 km, nearest km below.
+    static func roundedKilometres(_ metres: Double) -> Int {
+        guard metres.isFinite, metres > 0 else { return 0 }
+        let km = metres / 1000
+        return km >= 100 ? Int((km / 10).rounded()) * 10 : Int(km.rounded())
+    }
+}

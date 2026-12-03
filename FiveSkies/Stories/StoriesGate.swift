@@ -16,12 +16,15 @@ enum StoriesGate {
         arguments.contains(launchArgument)
     }
 
-    /// The switch, or the launch argument.
+    /// The switch, which counts only in owner mode (`OwnerMode`), or the launch argument.
+    /// So a switch value that reached a phone some other way, such as a restored backup or an
+    /// old build, never shows drafts to anyone else.
     static func showDrafts(
         defaults: UserDefaults = .standard,
-        arguments: [String] = ProcessInfo.processInfo.arguments
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        ownerMode: Bool = OwnerMode.isOn
     ) -> Bool {
-        defaults.bool(forKey: showDraftsKey) || launchedWithDrafts(arguments: arguments)
+        (ownerMode && defaults.bool(forKey: showDraftsKey)) || launchedWithDrafts(arguments: arguments)
     }
 
     /// The whole rule: drafts switched on, or content we hold that is reviewed.

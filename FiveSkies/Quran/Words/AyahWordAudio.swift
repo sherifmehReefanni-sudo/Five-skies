@@ -31,6 +31,10 @@ final class AyahWordAudio: ObservableObject {
     func play(position: Int, url: URL) {
         stop()
         pauseRecitation?()
+        // The reading voice gives way too, so a word is never heard over it.
+        if NarrationPlayer.shared.state != .idle {
+            NarrationPlayer.shared.stop()
+        }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio)
         try? session.setActive(true)

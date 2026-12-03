@@ -3,7 +3,7 @@ import SwiftUI
 /// The one settings screen. The gear on Today opens it as a sheet (`isSheet: true`) and the
 /// Settings tile in You pushes it. It links to the two existing screens, prayer and alerts
 /// (`SettingsView`) and app, privacy and backup (`AppPreferencesView`), and under the second one
-/// to the owner's "Draft content" switch.
+/// to the owner's "Draft content" switch (shown only when `OwnerMode.isOn`).
 /// `place` is passed on to `SettingsView`, which also finds the device place itself
 /// (`SettingsPlace`), so "Match your mosque" is the same from Today and from You.
 struct SettingsHomeView: View {
@@ -56,18 +56,21 @@ struct SettingsHomeView: View {
                     .accessibilityIdentifier(section.identifier)
                 }
 
-                // The owner's switch for unreviewed stories, on the app side, one tap from here.
-                NavigationLink {
-                    StoriesDraftSettingsView(showsDone: false)
-                } label: {
-                    linkRow(
-                        symbol: SettingsHomeDraftRow.symbol,
-                        title: SettingsHomeDraftRow.title,
-                        caption: SettingsHomeDraftRow.caption
-                    )
+                // The owner's switch for unreviewed stories. Only in the owner's builds
+                // (Xcode and TestFlight); App Store builds never show it.
+                if OwnerMode.isOn {
+                    NavigationLink {
+                        StoriesDraftSettingsView(showsDone: false)
+                    } label: {
+                        linkRow(
+                            symbol: SettingsHomeDraftRow.symbol,
+                            title: SettingsHomeDraftRow.title,
+                            caption: SettingsHomeDraftRow.caption
+                        )
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityIdentifier(SettingsHomeDraftRow.identifier)
                 }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityIdentifier(SettingsHomeDraftRow.identifier)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)

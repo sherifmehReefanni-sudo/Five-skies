@@ -24,6 +24,8 @@ final class PrayerArrivalMonitor: ObservableObject {
 
     private let service: PrayerTimesService
     private let rules: () -> (method: PrayerCalculationMethod, asrRule: AsrRule)
+    private let highLatitude: () -> (rule: HighLatitudeSetting, polarFallback: PolarFallback)
+    private let hijriAdjustment: () -> Int
     private let place: () -> Place
     private let now: () -> Date
     private let sleep: (TimeInterval) async throws -> Void
@@ -35,6 +37,8 @@ final class PrayerArrivalMonitor: ObservableObject {
     ///   - place: the device place, or `Place.makkahFallback`.
     ///   - now: the app clock.
     ///   - isEnabled: false makes every method do nothing.
+    ///   - highLatitude: the user's high latitude choices; by default the stored ones.
+    ///   - hijriAdjustment: the user's Hijri date adjustment in days; by default the stored one.
     ///   - sleep: waits the given number of seconds; tests pass a fake.
     init(
         service: PrayerTimesService,
@@ -42,6 +46,12 @@ final class PrayerArrivalMonitor: ObservableObject {
         place: @escaping () -> Place,
         now: @escaping () -> Date,
         isEnabled: Bool,
+        highLatitude: @escaping () -> (rule: HighLatitudeSetting, polarFallback: PolarFallback) = {
+            (rule: HighLatitudeSetting.stored(in: .standard), polarFallback: PolarFallback.stored(in: .standard))
+        },
+        hijriAdjustment: @escaping () -> Int = {
+            UserDefaults.standard.object(forKey: AppSettings.Keys.hijriAdjustment) as? Int ?? 0
+        },
         sleep: @escaping (TimeInterval) async throws -> Void = { seconds in
             try await Task.sleep(for: .seconds(seconds))
         }
@@ -51,6 +61,8 @@ final class PrayerArrivalMonitor: ObservableObject {
         self.place = place
         self.now = now
         self.isEnabled = isEnabled
+        self.highLatitude = highLatitude
+        self.hijriAdjustment = hijriAdjustment
         self.sleep = sleep
     }
 
@@ -67,7 +79,9 @@ final class PrayerArrivalMonitor: ObservableObject {
             rules: { (method: settings.calculationMethod, asrRule: settings.asrRule) },
             place: place,
             now: clock.now,
-            isEnabled: launch.fixedPhase == nil && !launch.isUnitTestHost
+            isEnabled: launch.fixedPhase == nil && !launch.isUnitTestHost,
+            highLatitude: { (rule: settings.highLatitude, polarFallback: settings.polarFallback) },
+            hijriAdjustment: { settings.hijriAdjustment }
         )
     }
 
@@ -78,6 +92,7 @@ final class PrayerArrivalMonitor: ObservableObject {
     // MARK: - Pure logic
 
     /// The next prayer start strictly after `now`. After Isha this is tomorrow's Fajr.
+    /// `day` is the prayer day in effect, so an Isha after midnight is still found.
     /// `tomorrow` is used only if `now` is already past the day's own next-day Fajr.
     static func nextArrival(after now: Date, day: PrayerDay, tomorrow: PrayerDay?) -> PrayerArrival {
         let upcoming = day.nextPrayer(after: now)
@@ -157,7 +172,11 @@ final class PrayerArrivalMonitor: ObservableObject {
         let current = now()
         let spot = place()
         let chosen = rules()
-        let configured = service.applying(method: chosen.method, asrRule: chosen.asrRule)
+        let latitudeChoice = highLatitude()
+        let configured = service
+            .applying(method: chosen.method, asrRule: chosen.asrRule)
+            .applying(highLatitude: latitudeChoice.rule, polarFallback: latitudeChoice.polarFallback)
+            .applying(hijriAdjustment: hijriAdjustment())
         guard let day = configured.prayerDay(for: spot, on: current) else { return nil }
         var tomorrow: PrayerDay? = nil
         if current >= day.tomorrowFajr,

@@ -11,8 +11,13 @@ struct TrackerMonthCard: View {
     let canGoForward: Bool
     let goBack: () -> Void
     let goForward: () -> Void
+    /// Called with a day the user tapped. nil leaves the grid read only.
+    /// Only days from the first tracked day up to today can be edited.
+    var onSelect: ((Date) -> Void)? = nil
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    /// Tall enough to tap comfortably.
+    private static let cellHeight: CGFloat = 42
 
     var body: some View {
         let todayKey = history.calculator.dayKey(for: today)
@@ -27,7 +32,7 @@ struct TrackerMonthCard: View {
                 ForEach(0..<(leading + statuses.count), id: \.self) { slot in
                     if slot < leading {
                         Color.clear
-                            .frame(height: 36)
+                            .frame(height: Self.cellHeight)
                             .accessibilityHidden(true)
                     } else {
                         cell(
@@ -44,6 +49,12 @@ struct TrackerMonthCard: View {
                 .foregroundStyle(MorePalette.secondaryText)
                 .accessibilityIdentifier("historySummary")
             legend
+            if onSelect != nil {
+                Text("Tap a day to change what is marked.")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,21 +112,44 @@ struct TrackerMonthCard: View {
 
     // MARK: - Cells
 
+    @ViewBuilder
     private func cell(date: Date, status: TrackerDayStatus, isToday: Bool, formatter: DateFormatter) -> some View {
-        let dayNumber = history.displayCalendar.component(.day, from: date)
         let fasted = fastedKeys.contains(status.key)
+        let label = accessibilityText(name: formatter.string(from: date), status: status, fasted: fasted)
+        if let onSelect, status.phase == .active {
+            Button {
+                onSelect(date)
+            } label: {
+                cellBody(date: date, status: status, isToday: isToday, fasted: fasted)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressScaleButtonStyle(pressedScale: 0.92))
+            .accessibilityLabel(Text(label))
+            .accessibilityHint(Text("Opens the day to change what is marked"))
+            .accessibilityIdentifier("historyDay-\(status.key)")
+        } else {
+            cellBody(date: date, status: status, isToday: isToday, fasted: fasted)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(label))
+                .accessibilityIdentifier("historyDay-\(status.key)")
+        }
+    }
+
+    private func cellBody(date: Date, status: TrackerDayStatus, isToday: Bool, fasted: Bool) -> some View {
+        let dayNumber = history.displayCalendar.component(.day, from: date)
         return ZStack {
             cellBackground(status)
             Text(verbatim: String(dayNumber))
-                .font(.caption.weight(.bold))
+                .font(.caption.weight(isToday ? .heavy : .bold))
                 .monospacedDigit()
                 .foregroundStyle(textColor(status))
         }
-        .frame(height: 36)
+        .frame(height: Self.cellHeight)
+        .frame(maxWidth: .infinity)
         .overlay {
             if isToday {
                 RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
-                    .strokeBorder(MorePalette.gold, lineWidth: 1.5)
+                    .strokeBorder(MorePalette.gold, lineWidth: 2)
             }
         }
         .overlay(alignment: .bottom) {
@@ -123,12 +157,9 @@ struct TrackerMonthCard: View {
                 Circle()
                     .fill(MorePalette.gold)
                     .frame(width: 5, height: 5)
-                    .padding(.bottom, 3)
+                    .padding(.bottom, 4)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(accessibilityText(name: formatter.string(from: date), status: status, fasted: fasted)))
-        .accessibilityIdentifier("historyDay-\(status.key)")
     }
 
     @ViewBuilder
@@ -203,12 +234,16 @@ struct TrackerMonthCard: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             legendItem("All five") {
                 RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint)
             }
             legendItem("Some") {
                 RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint.opacity(0.45))
+            }
+            legendItem("None") {
+                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous)
+                    .strokeBorder(FSColor.secondary.opacity(0.6), lineWidth: 1)
             }
             legendItem("Paused") {
                 RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(TrackerPalette.pause.opacity(0.5))
@@ -220,7 +255,7 @@ struct TrackerMonthCard: View {
         .font(.caption2.weight(.semibold))
         .foregroundStyle(MorePalette.secondaryText)
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .minimumScaleFactor(0.7)
         .accessibilityHidden(true)
     }
 

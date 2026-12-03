@@ -17,6 +17,8 @@ struct SettingsView: View {
     // Today's LocationProvider is not shared, so this screen owns one, like Ramadan and Qibla.
     // It is started only when location is already allowed, so settings never shows the prompt.
     @StateObject private var location: LocationProvider
+    /// Whether the "Advanced" group in Calculation is open (the high latitude choices).
+    @State private var showsAdvancedCalculation = false
 
     private let passedPlace: Place?
     private let isPushed: Bool
@@ -29,9 +31,21 @@ struct SettingsView: View {
         _location = StateObject(wrappedValue: LocationProvider())
     }
 
-    /// Where "Match your mosque" shows times for.
+    /// Where "Match your mosque" shows times for. A city chosen on this screen wins over
+    /// the place Today passed in when it opened settings.
     private var place: Place {
-        SettingsPlace.resolve(passed: passedPlace, coordinate: location.coordinate)
+        SettingsPlace.resolve(
+            passed: passedPlace,
+            coordinate: location.coordinate,
+            prefersCoordinate: location.usesChosenCity,
+            zone: location.knownPlace?.timeZone ?? TimeZone.current
+        )
+    }
+
+    /// True when Today handed this screen a real place (not the Makkah default).
+    private var hasPassedPlace: Bool {
+        guard let passedPlace else { return false }
+        return !passedPlace.isFallback
     }
 
     var body: some View {
@@ -75,6 +89,8 @@ struct SettingsView: View {
 
                     Group {
                         footnote("Silent shows a banner with no sound. Sound adds a short alert tone.")
+                        adhanSettingsLink
+                            .padding(.top, 12)
 
                         sectionTitle("Reminders")
                         SettingsCard {
@@ -140,8 +156,12 @@ struct SettingsView: View {
                             }
                         }
                         footnote("On iOS 26 this uses a real alarm. On earlier versions it is a notification and follows your Focus settings.")
-                        adhanLabLink
-                            .padding(.top, 12)
+                        // The adhan sound test is the owner's test screen (Xcode and TestFlight builds).
+                        if OwnerMode.isOn {
+                            adhanLabLink
+                                .padding(.top, 12)
+                        }
+                        placeSection
                     }
 
                     sectionTitle("Calculation")
@@ -179,15 +199,27 @@ struct SettingsView: View {
                             .frame(minHeight: 44)
                             cardNote(Self.notSureNote)
                         }
+                        SettingsDivider()
+                        if SettingsPlace.showsHighLatitudeChoices(for: place) {
+                            highLatitudeRows
+                        } else {
+                            // Rarely needed below about 45 degrees of latitude, so it is tucked away.
+                            DisclosureGroup(isExpanded: $showsAdvancedCalculation) {
+                                highLatitudeRows
+                            } label: {
+                                Text("Advanced")
+                                    .font(.subheadline.weight(.bold))
+                                    .frame(minHeight: 50)
+                            }
+                            .tint(FSColor.accent)
+                            .accessibilityIdentifier("advancedCalculationDisclosure")
+                        }
                     }
 
-                    Text("On iPhone the lock screen plays a short alert. Full adhan audio is coming later.")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(FSColor.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 8)
-                        .padding(.top, 16)
-                        .padding(.bottom, 32)
+                    // Keeps the room the old closing note gave under the last card.
+                    Color.clear
+                        .frame(height: 32)
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 16)
             }
@@ -265,6 +297,36 @@ struct SettingsView: View {
             .padding(.bottom, 8)
     }
 
+    /// The high latitude rule and the polar day choice, with the engine's own names and notes.
+    @ViewBuilder
+    private var highLatitudeRows: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("High latitudes")
+                .font(.subheadline.weight(.bold))
+                .padding(.top, 10)
+            Picker("High latitudes", selection: $settings.highLatitude) {
+                ForEach(HighLatitudeSetting.allCases) { choice in
+                    Text(choice.displayName).tag(choice)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(FSColor.accent)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("highLatitudePicker")
+            cardNote(settings.highLatitude.summary)
+        }
+        SettingsDivider()
+        switchRow(
+            PolarFallback.nearestLatitude.displayName,
+            isOn: Binding(
+                get: { settings.polarFallback == .nearestLatitude },
+                set: { settings.polarFallback = $0 ? PolarFallback.nearestLatitude : PolarFallback.off }
+            ),
+            identifier: "polarFallbackToggle"
+        )
+    }
+
     /// Opens the list of methods with today's Fajr and Isha (plan N5).
     private var matchMosqueLink: some View {
         NavigationLink {
@@ -289,6 +351,84 @@ struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("matchMosqueLink")
+    }
+
+    // MARK: - Place
+
+    /// Which place the times are for, with the way to choose a city or go back to the
+    /// phone's location. Says plainly when the times are the Makkah default.
+    private var placeSection: some View {
+        let awaiting = launch.requestsLocation && location.isAwaitingFix
+        let note = PlaceStatusText.note(
+            source: location.source,
+            hasPassedPlace: hasPassedPlace,
+            isAwaitingFix: awaiting,
+            permissionRefused: location.permissionRefused
+        )
+        return VStack(alignment: .leading, spacing: 0) {
+            sectionTitle("Place")
+            SettingsCard {
+                NavigationLink {
+                    CityPickerView(location: location)
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(PlaceStatusText.rowTitle)
+                                .font(.subheadline.weight(.bold))
+                            Text(PlaceStatusText.value(
+                                source: location.source,
+                                cityName: location.chosenCityName,
+                                hasPassedPlace: hasPassedPlace,
+                                isAwaitingFix: awaiting
+                            ))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(FSColor.secondary)
+                            .accessibilityIdentifier("settingsPlaceValue")
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(FSColor.accent)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 54)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settingsPlaceLink")
+            }
+            if let note {
+                footnote(note)
+                    .accessibilityIdentifier("settingsPlaceNote")
+            }
+            if let zoneNote = location.cityZoneNote {
+                footnote(zoneNote)
+                    .accessibilityIdentifier("settingsPlaceZoneNote")
+            }
+        }
+    }
+
+    /// Opens the adhan sound choices (AdhanSettingsView): which prayers play the adhan and how.
+    private var adhanSettingsLink: some View {
+        SettingsCard {
+            NavigationLink {
+                AdhanSettingsView()
+            } label: {
+                HStack(spacing: 12) {
+                    Text("Adhan sound")
+                        .font(.subheadline.weight(.bold))
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(FSColor.accent)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 50)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("adhanSettingsLink")
+        }
     }
 
     /// Opens the adhan sound test (AdhanLabView), a test screen for the owner.
@@ -509,14 +649,35 @@ struct SettingsView: View {
 
 /// The one rule for which place the prayer settings use, whichever screen opened them.
 enum SettingsPlace {
+    /// Above this latitude (north or south) the high latitude choices are shown in the open.
+    static let highLatitudeChoicesAbove: Double = 45
+
+    /// Whether the high latitude choices matter for `place`. Below the line they sit under
+    /// "Advanced". The Makkah default never shows them in the open.
+    static func showsHighLatitudeChoices(for place: Place) -> Bool {
+        !place.isFallback && abs(place.coordinate.latitude) > highLatitudeChoicesAbove
+    }
+
     /// A real place passed in by Today wins. Without one, the device coordinate is used.
     /// With neither, it is the labelled Makkah fallback.
-    static func resolve(passed: Place?, coordinate: Coordinate?) -> Place {
+    /// `prefersCoordinate` is true when the coordinate is a city the person chose, which
+    /// then wins over the place Today passed in before the choice was made.
+    /// `zone` is the time zone that goes with the coordinate (a chosen city's own zone);
+    /// it is the phone's unless the caller knows better.
+    static func resolve(
+        passed: Place?,
+        coordinate: Coordinate?,
+        prefersCoordinate: Bool = false,
+        zone: TimeZone = .current
+    ) -> Place {
+        if prefersCoordinate, let coordinate {
+            return Place(coordinate: coordinate, timeZone: zone, isFallback: false)
+        }
         if let passed, !passed.isFallback {
             return passed
         }
         if let coordinate {
-            return Place.device(coordinate)
+            return Place(coordinate: coordinate, timeZone: zone, isFallback: false)
         }
         return Place.makkahFallback
     }

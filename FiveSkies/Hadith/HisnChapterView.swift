@@ -36,6 +36,14 @@ struct HisnChapterView: View {
                 case .loaded(let entries):
                     if entries.isEmpty {
                         HadithMessageCard(text: HisnCopy.noEntries, symbol: "book.closed", identifier: "hisnChapterEmpty")
+                    } else {
+                        // Hands-free: the English translation of each entry in order, start to end.
+                        NarrationQueueButton(title: "Listen to this chapter", queueID: listenQueueID) {
+                            NarrationQueue.shared.start(
+                                id: listenQueueID,
+                                items: NarrationQueueBuilder.hadithItems(entries, collectionTitle: collectionTitle, isHisn: true)
+                            )
+                        }
                     }
                     ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
                         entryCard(entry, index: index)
@@ -50,10 +58,15 @@ struct HisnChapterView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hisnChapterScreen")
+        .narrationQueueBar(for: listenQueueID)
         .sensoryFeedback(.selection, trigger: saved)
         .task(id: request) {
             await load()
         }
+    }
+
+    private var listenQueueID: String {
+        NarrationQueueBuilder.hisnChapterQueueID(chapter: chapter.chapterId ?? "")
     }
 
     private func entryCard(_ entry: Hadith, index: Int) -> some View {

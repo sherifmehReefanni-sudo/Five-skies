@@ -253,13 +253,44 @@ final class NarrationPlayer: ObservableObject {
     static let noVoiceMessage = "No English voice is installed on this iPhone."
 
     /// The one narrator the app uses: silent under `-FSFakeListen`, the device voice otherwise.
-    static let shared = NarrationPlayer.live()
+    static let shared: NarrationPlayer = {
+        let player = NarrationPlayer.live()
+        if !ListenLaunch.usesFakes(processInfo: .processInfo) {
+            NarrationBackgroundBridge.install(on: player)
+        }
+        return player
+    }()
 
     static func live(processInfo: ProcessInfo = .processInfo) -> NarrationPlayer {
         if ListenLaunch.usesFakes(processInfo: processInfo) {
             return NarrationPlayer(engine: SilentNarrationEngine(finishesAfter: 3))
         }
-        return NarrationPlayer(engine: LiveNarrationEngine(), observesSystem: true)
+        guard StudioVoiceSupport.isBuiltIn else {
+            return NarrationPlayer(engine: LiveNarrationEngine(), observesSystem: true)
+        }
+        // With the studio voice built in, one engine chooses per segment between it and the
+        // Apple voice, and falls back to the Apple voice on any error.
+        let store = StudioVoiceStore.shared
+        let studio = StudioVoiceEngine(
+            synthesizer: StudioVoiceSupport.makeSynthesizer(
+                directory: store.root,
+                voiceStyleURL: store.voiceStyleURL
+            ),
+            isInstalled: { StudioVoiceStore.shared.isReady }
+        )
+        let player = NarrationPlayer(
+            engine: StudioVoiceSwitchEngine(apple: LiveNarrationEngine(), studio: studio),
+            studioIsReady: { StudioVoiceStore.shared.isReady },
+            observesSystem: true
+        )
+        store.onInstalled = { [weak player] in
+            player?.studioVoiceInstalled()
+        }
+        store.onDeleted = { [weak player, weak studio] in
+            studio?.unload()
+            player?.studioVoiceRemoved()
+        }
+        return player
     }
 
     @Published private(set) var state: State = .idle
@@ -282,6 +313,9 @@ final class NarrationPlayer: ObservableObject {
     private let defaults: UserDefaults
     private let voiceSource: () -> [NarrationVoiceDescriptor]
     private let preferredLanguages: () -> [String]
+    /// True when the optional studio voice is downloaded and can read. Always false in tests
+    /// that do not pass it.
+    private let studioIsReady: () -> Bool
 
     /// Set when the current segment must be read again from its start on resume
     /// (after an interruption, a sample, or a speed or voice change while paused).
@@ -297,12 +331,14 @@ final class NarrationPlayer: ObservableObject {
         defaults: UserDefaults = .standard,
         voiceSource: @escaping () -> [NarrationVoiceDescriptor] = { NarrationVoice.installed() },
         preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
+        studioIsReady: @escaping () -> Bool = { false },
         observesSystem: Bool = false
     ) {
         self.engine = engine
         self.defaults = defaults
         self.voiceSource = voiceSource
         self.preferredLanguages = preferredLanguages
+        self.studioIsReady = studioIsReady
         self.speed = NarrationSpeed.saved(in: defaults)
         self.savedVoiceID = NarrationVoice.savedIdentifier(in: defaults)
         self.voices = NarrationVoiceRanking.ordered(voiceSource(), preferred: preferredLanguages())
@@ -340,8 +376,20 @@ final class NarrationPlayer: ObservableObject {
     }
 
     /// True when the best English voice on the phone is only the basic one.
+    /// False while the studio voice is the one reading: the tip about Apple's voices would not fit.
     var bestVoiceIsBasicOnly: Bool {
-        NarrationVoiceRanking.bestIsBasicOnly(voices)
+        !usesStudioVoice && NarrationVoiceRanking.bestIsBasicOnly(voices)
+    }
+
+    /// True when the listener chose the studio voice and it is downloaded.
+    var usesStudioVoice: Bool {
+        NarrationVoice.isStudio(savedVoiceID) && studioIsReady()
+    }
+
+    /// What `engine.speak` is asked to read with: the studio voice when chosen and ready,
+    /// otherwise the Apple voice as before.
+    private var speakingVoiceID: String? {
+        usesStudioVoice ? StudioVoice.voiceIdentifier : currentVoice?.identifier
     }
 
     // MARK: - Transport
@@ -481,12 +529,30 @@ final class NarrationPlayer: ObservableObject {
         }
     }
 
+    // MARK: - Studio voice
+
+    /// The studio voice finished downloading: the listener asked for it, so it becomes the voice.
+    func studioVoiceInstalled() {
+        selectVoice(StudioVoice.voiceIdentifier)
+    }
+
+    /// The studio voice files were deleted: go back to the best Apple voice.
+    func studioVoiceRemoved() {
+        if NarrationVoice.isStudio(samplingVoiceID) {
+            stopSample()
+        }
+        if NarrationVoice.isStudio(savedVoiceID) {
+            selectVoice(nil)
+        }
+    }
+
     // MARK: - Quran recitation
 
     /// Links the recitation player so the two never play together. Safe to call again.
     func attach(recitation player: ListenPlayer) {
         guard recitation !== player else { return }
         recitation = player
+        NarrationBackgroundBridge.installed?.attach(recitation: player)
         recitationWatch = player.objectWillChange.sink { [weak self] _ in
             // The change has not happened yet: look after it has.
             Task { @MainActor [weak self] in
@@ -520,7 +586,7 @@ final class NarrationPlayer: ObservableObject {
 
     private func speakCurrent() {
         while index < segments.count {
-            let voice = currentVoice?.identifier
+            let voice = speakingVoiceID
             if engine.speak(segments[index], voiceIdentifier: voice, speed: speed) {
                 return
             }
@@ -530,12 +596,17 @@ final class NarrationPlayer: ObservableObject {
         stop(releasesSession: true)
     }
 
+    /// Called with the source id when a source has been read to its end (not when stopped by hand).
+    var onSourceFinished: (@MainActor (String) -> Void)?
+
     private func advance() {
         if index + 1 < segments.count {
             index += 1
             speakCurrent()
         } else {
+            let finished = sourceID
             stop(releasesSession: true)
+            if let finished { onSourceFinished?(finished) }
         }
     }
 
@@ -620,15 +691,6 @@ final class NarrationPlayer: ObservableObject {
                       let type = AVAudioSession.InterruptionType(rawValue: typeValue),
                       type == .began
                 else { return }
-                self?.interrupted()
-            }
-        })
-        observers.append(center.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
                 self?.interrupted()
             }
         })

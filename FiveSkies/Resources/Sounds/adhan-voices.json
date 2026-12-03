@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "voices": [
+    {
+      "id": "chime",
+      "name": "Chime",
+      "kind": "chime",
+      "credit": "Soft bell tones made for Five Skies with a tone generator. No voice.",
+      "licence": "Made for this app. No outside recording is used.",
+      "files": {
+        "full": "adhan-chime-29.caf",
+        "fajr": null,
+        "opening": "adhan-chime-20.caf"
+      }
+    }
+  ]
+}

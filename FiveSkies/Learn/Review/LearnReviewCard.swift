@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// One review: recite the ayah from memory, peek at the stored text if needed, then answer.
-/// After an answer it moves to the next ayah due today, or back to the list when none is left.
-/// The Arabic is only ever the stored `ayah.displayText`, drawn as the reader draws it.
+/// One review: recite the ayah from memory, peek at the stored text if needed, then mark
+/// yourself: knew it, almost, or not yet (`HifzSchedule`). After an answer it moves to the next
+/// ayah due today, or back when none is left. With a session length (from "Today: review") it
+/// offers a stopping point once the length is reached; nothing is cut off and nothing ticks.
+/// The Arabic is only ever the stored `ayah.displayText`; flagged words get a soft underline.
 struct LearnReviewCard: View {
     @EnvironmentObject private var quran: QuranStore
     @Environment(\.appClock) private var clock
@@ -15,9 +17,17 @@ struct LearnReviewCard: View {
     @State private var current: AyahRef
     @State private var isPeeking = false
     @State private var answers = 0
+    @State private var startedAt: Date?
+    @State private var isAtStoppingPoint = false
+    @State private var didOfferStop = false
+    @State private var flagTarget: Ayah?
 
-    init(start: AyahRef) {
+    /// The session length when the review was started from "Today: review". Nil reviews until done.
+    private let length: HifzSessionLength?
+
+    init(start: AyahRef, length: HifzSessionLength? = nil) {
         _current = State(initialValue: start)
+        self.length = length
     }
 
     private var size: CGFloat {
@@ -44,9 +54,18 @@ struct LearnReviewCard: View {
                         .foregroundStyle(FSColor.secondary)
                 }
 
-                ayahPanel
+                if isAtStoppingPoint {
+                    stoppingPoint
+                } else {
+                    ayahPanel
 
-                answerButtons
+                    answerButtons
+
+                    Text(verbatim: HifzSchedule.explanation)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(FSColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
@@ -59,6 +78,39 @@ struct LearnReviewCard: View {
         .onChange(of: current) { _, _ in
             isPeeking = false
         }
+        .onAppear {
+            if startedAt == nil {
+                startedAt = clock.now()
+            }
+        }
+        .sheet(item: $flagTarget) { ayah in
+            HifzFlagSheet(ref: ayah.ref, words: HifzWords(text: ayah.displayText), size: size, progress: progress)
+        }
+    }
+
+    /// Shown once, when the chosen session length is reached and ayahs are still due.
+    private var stoppingPoint: some View {
+        let left = progress.dueForReview(now: clock.now()).count
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("A good place to stop")
+                .font(.title3.weight(.heavy))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("reviewStoppingPoint")
+            Text(verbatim: left == 1 ? "1 ayah is still due. It will wait for you." : "\(left) ayahs are still due. They will wait for you.")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(FSColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HifzPrimaryButton(title: "Done for now", identifier: "reviewStop") {
+                dismiss()
+            }
+            HifzQuietButton(title: "Keep going", symbol: "arrow.right", identifier: "reviewKeepGoing") {
+                isAtStoppingPoint = false
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: 24)
     }
 
     // MARK: - Ayah
@@ -66,18 +118,13 @@ struct LearnReviewCard: View {
     private var ayahPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             if isPeeking, let ayah {
-                Text(verbatim: ayah.displayText)
-                    .font(QuranPalette.arabicFont(size: size))
-                    .lineSpacing(size * 0.6)
-                    .foregroundStyle(FSColor.arabic)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, size * 0.2)
-                    .environment(\.layoutDirection, .rightToLeft)
-                    .quranSpeechLanguage("ar")
-                    .accessibilityIdentifier("reviewAyahText")
-                    .transition(.opacity)
+                HifzAyahText(
+                    words: HifzWords(text: ayah.displayText),
+                    size: size,
+                    flagged: progress.flagged(for: ayah.ref)
+                )
+                .accessibilityIdentifier("reviewAyahText")
+                .transition(.opacity)
                 AyahAidsView(sura: ayah.sura, ayah: ayah.number, showsNotice: true)
                     .transition(.opacity)
                 AyahAidsCredits()
@@ -118,6 +165,11 @@ struct LearnReviewCard: View {
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityHint(Text("Shows or hides the ayah text"))
                 .accessibilityIdentifier("reviewPeek")
+                if isPeeking, let ayah {
+                    HifzQuietButton(title: "Flag a word", symbol: "flag", identifier: "reviewFlag") {
+                        flagTarget = ayah
+                    }
+                }
                 Spacer(minLength: 4)
                 AyahNumberMarker(number: current.aya)
             }
@@ -131,43 +183,25 @@ struct LearnReviewCard: View {
     // MARK: - Answers
 
     private var answerButtons: some View {
-        VStack(spacing: 10) {
-            answerButton(title: "I remembered it", filled: true, identifier: "reviewRemembered") {
-                answer(remembered: true)
-            }
-            answerButton(title: "Needs practice", filled: false, identifier: "reviewPractice") {
-                answer(remembered: false)
-            }
+        HifzGradeButtons(identifiers: ["reviewPractice", "reviewAlmost", "reviewRemembered"]) { grade in
+            answer(grade)
         }
     }
 
-    private func answer(remembered: Bool) {
+    private func answer(_ grade: HifzGrade) {
         let now = clock.now()
         let answered = current
-        progress.recordReview(answered, remembered: remembered, at: now)
+        progress.recordGrade(answered, grade: grade, at: now)
         answers += 1
-        if let next = progress.dueForReview(now: now).first(where: { $0 != answered }) {
-            current = next
-        } else {
+        guard let next = progress.dueForReview(now: now).first(where: { $0 != answered }) else {
             dismiss()
+            return
         }
-    }
-
-    private func answerButton(title: String, filled: Bool, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.headline.weight(.heavy))
-                .foregroundStyle(filled ? MorePalette.ink : FSColor.text)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(
-                    Capsule().fill(filled ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.panel))
-                )
-                .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
-                .contentShape(Capsule())
+        current = next
+        if let length, !didOfferStop,
+           !length.allowsAnother(done: answers, startedAt: startedAt ?? now, now: now) {
+            didOfferStop = true
+            isAtStoppingPoint = true
         }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityIdentifier(identifier)
     }
 }

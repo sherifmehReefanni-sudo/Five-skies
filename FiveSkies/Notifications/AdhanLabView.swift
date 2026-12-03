@@ -55,6 +55,7 @@ struct AdhanLabView: View {
     @AppStorage(AdhanLabPlan.notificationResultKey) private var notificationResult = ""
 
     @StateObject private var player = AdhanLabPlayer()
+    @EnvironmentObject private var recitation: ListenPlayer
     @State private var delayMinutes = AdhanLabPlan.defaultDelay
     @State private var alarmStatus = ""
     @State private var notificationStatus = ""
@@ -226,6 +227,13 @@ struct AdhanLabView: View {
     private func playButton(for sound: AdhanLabSound, title: String) -> some View {
         let isPlaying = player.playingFileName == sound.fileName
         return Button {
+            if !isPlaying {
+                // Nothing else of ours plays over the test sound.
+                recitation.pause()
+                if NarrationPlayer.shared.state != .idle {
+                    NarrationPlayer.shared.stop()
+                }
+            }
             player.toggle(sound)
         } label: {
             HStack(spacing: 8) {

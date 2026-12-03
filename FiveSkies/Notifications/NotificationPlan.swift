@@ -178,3 +178,79 @@ enum NotificationPlan {
         return String(format: "%04ld-%02ld-%02ld", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 }
+
+/// How far ahead prayer alerts can be planned. Pure: no system calls, no clock.
+///
+/// iOS keeps at most `NotificationPlan.pendingLimit` pending notifications for the app, so the
+/// number of days depends on how many alerts one day needs. Nothing here is a fixed day count:
+/// with five prayers and no reminders it is about twelve days, with both reminders about four.
+enum NotificationHorizon {
+    /// Pending slots other parts of the app may hold: the adhan sound test keeps one request
+    /// of its own (`AdhanLabPlan.notificationID`).
+    static let otherPendingSlots = 1
+
+    /// The most alerts one day can need: for each prayer with alerts on, the prayer alert,
+    /// plus the "before prayer" reminder and the "ends soon" reminder when those are on.
+    static func alertsPerDay(_ preferences: AlertPreferences) -> Int {
+        let active = Prayer.allCases.filter { preferences.mode(for: $0) != .off }.count
+        var perPrayer = 1
+        if preferences.reminderMinutesBefore > 0 {
+            perPrayer += 1
+        }
+        if preferences.endReminderMinutes > 0 {
+            perPrayer += 1
+        }
+        return active * perPrayer
+    }
+
+    /// Slots kept for the night alarm. Counted whenever the alarm is on, because before iOS 26
+    /// (or without alarm permission) it is delivered as notifications.
+    static func nightAlarmSlots(_ preferences: AlertPreferences) -> Int {
+        preferences.nightAlarm.isEnabled ? NightAlarmPlan.maxScheduled : 0
+    }
+
+    /// The most notifications this app's plan may hold: the limit less the other users.
+    static func planLimit(limit: Int = NotificationPlan.pendingLimit) -> Int {
+        max(0, limit - otherPendingSlots)
+    }
+
+    /// Slots left for prayer alerts and reminders after the night alarm is budgeted.
+    static func prayerSlots(_ preferences: AlertPreferences, limit: Int = NotificationPlan.pendingLimit) -> Int {
+        max(0, planLimit(limit: limit) - nightAlarmSlots(preferences))
+    }
+
+    /// Whole days of alerts that are certain to fit, counting from the next alert.
+    static func fullDays(_ preferences: AlertPreferences, limit: Int = NotificationPlan.pendingLimit) -> Int {
+        let perDay = alertsPerDay(preferences)
+        guard perDay > 0 else { return 0 }
+        return prayerSlots(preferences, limit: limit) / perDay
+    }
+
+    /// How many calendar days to compute, starting with today. One more than fits, because
+    /// part of today is usually over and `NotificationPlan.capped` trims the far end, so the
+    /// spare slots carry the first alerts of a further day. Zero when every alert is off.
+    static func dayCount(_ preferences: AlertPreferences, limit: Int = NotificationPlan.pendingLimit) -> Int {
+        let perDay = alertsPerDay(preferences)
+        let slots = prayerSlots(preferences, limit: limit)
+        guard perDay > 0, slots > 0 else { return 0 }
+        return (slots + perDay - 1) / perDay + 1
+    }
+
+    /// One date inside each of `count` calendar days, today first. Noon is used so that a
+    /// clock change (daylight saving) can never skip a day or give the same day twice.
+    static func dates(from now: Date, count: Int, calendar: Calendar) -> [Date] {
+        guard count > 0 else { return [] }
+        let start = calendar.startOfDay(for: now)
+        var result: [Date] = []
+        var seen: Set<String> = []
+        for offset in 0..<count {
+            guard let dayStart = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
+            let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: dayStart) ?? dayStart
+            let key = NotificationPlan.dayKey(for: noon, calendar: calendar)
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            result.append(noon)
+        }
+        return result
+    }
+}

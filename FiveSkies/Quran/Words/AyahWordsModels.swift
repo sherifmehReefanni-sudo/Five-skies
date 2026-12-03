@@ -76,6 +76,23 @@ enum AyahWordsBuilder {
     }
 }
 
+/// When the Words sheet offers a word cut from the reciter's own recording (round D4).
+/// Quran Foundation's word recording always comes first; the cut is only for a word without one.
+enum AyahWordClipRule {
+    /// True when the sheet should ask for the reciter's recording and timings at all.
+    static func needsClips(aligned: Bool, rows: [AyahWordRow]) -> Bool {
+        aligned && rows.contains { $0.audioURL == nil }
+    }
+
+    /// - Parameters:
+    ///   - sheetAligned: the ayah's words line up with our text in the sheet (rule W3).
+    ///   - planWordCount: word spans in the reciter's `PracticePlan`; 0 when its own W3 check failed.
+    static func offersClip(hasWordRecording: Bool, sheetAligned: Bool, planWordCount: Int, position: Int) -> Bool {
+        guard !hasWordRecording, sheetAligned, planWordCount > 0 else { return false }
+        return position >= 1 && position <= planWordCount
+    }
+}
+
 /// Turns a word's `audio_url` into a URL the sheet can stream.
 enum AyahWordAudioURL {
     /// Host for the relative word paths (`wbw/001_001_001.mp3`).

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Personal goals that forgive gaps. Each goal is a count toward a target: never a streak,
-/// and nothing here lists what was not done.
+/// One place for what the reader is working toward: the daily Quran reading (plan, week and
+/// streak, from `FiveSkies/Daily`) first, then personal goals that forgive gaps. Each personal
+/// goal is a count toward a target, and nothing here lists what was not done.
 struct GoalsView: View {
     @Environment(\.appClock) private var clock
     @Environment(\.motionEnabled) private var motionEnabled
@@ -30,11 +31,18 @@ struct GoalsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 MoreScreenTitle(text: "Goals", identifier: "goalsTitle")
-                Text("Your own goals. Progress only counts up, and gaps are fine.")
+                Text("Your reading and your own goals. Progress only counts up, and gaps are fine.")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
 
+                FSSectionHeader(title: "Quran reading")
+                    .padding(.top, 6)
+                GoalsReadingSection()
+                    .riseIn(revealed: revealed, delay: 0)
+
+                FSSectionHeader(title: "Your goals")
+                    .padding(.top, 10)
                 if goals.isEmpty {
                     emptyCard
                         .riseIn(revealed: revealed, delay: 0)

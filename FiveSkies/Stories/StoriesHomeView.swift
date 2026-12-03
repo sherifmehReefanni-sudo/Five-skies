@@ -64,12 +64,29 @@ struct StoriesHomeView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("stories")
+        .narrationQueueBar(prefix: NarrationQueueBuilder.storiesQueuePrefix)
         .refreshable {
             await store.refresh(force: true)
         }
         .task {
             await store.refreshIfDue()
         }
+    }
+
+    /// Starts the collection's queue at the first story not marked as read, or at the top when all
+    /// are read. A story the voice reads to its end is marked as read. The text is already on the device.
+    @MainActor
+    private func playAll(_ collection: StoryCollection) {
+        let collectionID = collection.id
+        let isRead = collection.items.map { store.progress(collection: collectionID, story: $0.id).isRead }
+        let items = NarrationQueueBuilder.storyItems(collection) { storyID in
+            StoriesStore.shared.setRead(true, collection: collectionID, story: storyID)
+        }
+        NarrationQueue.shared.start(
+            id: NarrationQueueBuilder.storiesQueueID(collection: collectionID),
+            items: items,
+            startAt: NarrationQueueBuilder.firstUnread(isRead)
+        )
     }
 
     private func message(_ text: String) -> some View {
@@ -113,6 +130,16 @@ struct StoriesHomeView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if !collection.items.isEmpty {
+                // Hands-free: reads each story in order, from the first one not marked as read.
+                NarrationQueueButton(
+                    title: "Play all",
+                    queueID: NarrationQueueBuilder.storiesQueueID(collection: collection.id),
+                    identifier: "storiesPlayAll-\(collection.id)"
+                ) {
+                    playAll(collection)
+                }
             }
             ForEach(collection.items) { story in
                 NavigationLink {

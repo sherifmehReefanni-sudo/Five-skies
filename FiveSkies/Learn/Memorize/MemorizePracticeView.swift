@@ -1,23 +1,8 @@
 import SwiftUI
 
-/// The three ways an ayah can be shown while practising.
-enum MemorizeMode: String, CaseIterable, Identifiable {
-    case read
-    case hide
-    case firstWords
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .read: return "Read"
-        case .hide: return "Hide"
-        case .firstWords: return "First words"
-        }
-    }
-}
-
-/// Practises one ayah at a time over a range, with the text exactly as stored.
+/// Free practice: one ayah at a time over a range, with the text exactly as stored.
+/// The picker covers whole words step by step (`HifzHideLevel`); the cover is drawing only.
+/// Three self marks, and a flag for a word that keeps slipping.
 struct MemorizePracticeView: View {
     let sura: Sura
     let range: ClosedRange<Int>
@@ -25,13 +10,15 @@ struct MemorizePracticeView: View {
 
     @EnvironmentObject private var quran: QuranStore
     @Environment(\.motionEnabled) private var motionEnabled
+    @Environment(\.appClock) private var clock
 
     @AppStorage(SurahReaderView.textSizeKey) private var textSize: Double = SurahReaderView.defaultTextSize
 
     @State private var position = 0
-    @State private var mode: MemorizeMode = .read
+    @State private var mode: HifzHideLevel = .showAll
     @State private var isRevealed = false
     @State private var isPeeking = false
+    @State private var flagTarget: Ayah?
 
     private var ayahs: [Ayah] {
         quran.ayahs(inSura: sura.number).filter { range.contains($0.number) }
@@ -52,14 +39,19 @@ struct MemorizePracticeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 header(count: list.count, index: index)
 
-                Picker("Mode", selection: $mode) {
-                    ForEach(MemorizeMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+                VStack(alignment: .leading, spacing: 4) {
+                    MoreCaption(text: "Words shown")
+                    Picker("Words shown", selection: $mode) {
+                        ForEach(HifzHideLevel.allCases) { level in
+                            Text(level.title)
+                                .tag(level)
+                                .accessibilityLabel(Text(level.detail))
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("memorizeMode")
                 }
-                .pickerStyle(.segmented)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("memorizeMode")
 
                 if list.indices.contains(index) {
                     let ayah = list[index]
@@ -90,6 +82,9 @@ struct MemorizePracticeView: View {
         .onChange(of: mode) { _, _ in
             resetReveal()
         }
+        .sheet(item: $flagTarget) { ayah in
+            HifzFlagSheet(ref: ayah.ref, words: HifzWords(text: ayah.displayText), size: size, progress: progress)
+        }
     }
 
     private func resetReveal() {
@@ -119,40 +114,25 @@ struct MemorizePracticeView: View {
     // MARK: - Ayah card
 
     private var isShowingText: Bool {
-        mode == .read || isRevealed || isPeeking
-    }
-
-    private func arabic(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(QuranPalette.arabicFont(size: size))
-            .lineSpacing(size * 0.6)
-            .foregroundStyle(FSColor.arabic)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, size * 0.2)
-            .quranSpeechLanguage("ar")
+        mode == .showAll || isRevealed || isPeeking
     }
 
     private func ayahCard(_ ayah: Ayah) -> some View {
         // Ayah 1 of most suras is practised without the basmala, as the reader shows it.
-        let text = ayah.displayText
-        let split = MemorizeText.firstWords(text, count: 2)
+        let words = HifzWords(text: ayah.displayText)
         let showing = isShowingText
+        let hidden: Set<Int> = showing ? [] : mode.hiddenWords(wordCount: words.count)
+        // An ayah the splitter finds no words in is covered whole instead.
+        let coversWhole = !showing && words.count == 0
         return VStack(alignment: .leading, spacing: 12) {
-            arabic(text)
-                .opacity(showing ? 1 : 0)
-                .accessibilityHidden(!showing)
-                .overlay(alignment: .topLeading) {
-                    if !showing {
-                        if mode == .firstWords {
-                            firstWordsOverlay(split)
-                        } else {
-                            hiddenPanel
-                        }
+            HifzAyahText(words: words, size: size, hidden: hidden, flagged: progress.flagged(for: ayah.ref))
+                .opacity(coversWhole ? 0 : 1)
+                .accessibilityHidden(coversWhole)
+                .overlay {
+                    if coversWhole {
+                        hiddenPanel
                     }
                 }
-                .environment(\.layoutDirection, .rightToLeft)
                 .animation(motionEnabled ? .easeInOut(duration: 0.2) : nil, value: showing)
 
             // FABLE R1: the aids under the ayah, hidden with it while the user recalls.
@@ -160,8 +140,15 @@ struct MemorizePracticeView: View {
                 .opacity(showing ? 1 : 0)
                 .accessibilityHidden(!showing)
 
+            if !showing {
+                Text(verbatim: mode.detail)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(FSColor.secondary)
+                    .accessibilityIdentifier("memorizeHidden")
+            }
+
             HStack(spacing: 8) {
-                if mode != .read {
+                if mode != .showAll {
                     Button {
                         isRevealed.toggle()
                     } label: {
@@ -177,6 +164,18 @@ struct MemorizePracticeView: View {
                     .accessibilityHint(Text("Shows or hides the ayah text"))
                     .accessibilityIdentifier("memorizeReveal")
                 }
+                Button {
+                    flagTarget = ayah
+                } label: {
+                    Image(systemName: progress.flagged(for: ayah.ref).isEmpty ? "flag" : "flag.fill")
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(FSColor.accentSmallText)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityLabel(Text("Flag a word you keep missing"))
+                .accessibilityIdentifier("memorizeFlag")
                 statusChip(for: ayah.ref)
                 Spacer(minLength: 4)
                 AyahNumberMarker(number: ayah.number)
@@ -188,7 +187,7 @@ struct MemorizePracticeView: View {
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onLongPressGesture(minimumDuration: 60, maximumDistance: 40, perform: {}, onPressingChanged: { pressing in
             // Peeks while held; a very long minimum keeps it pressed until the finger lifts.
-            guard mode != .read else { return }
+            guard mode != .showAll else { return }
             isPeeking = pressing
         })
         .accessibilityIdentifier("memorizeAyah")
@@ -197,37 +196,9 @@ struct MemorizePracticeView: View {
     private var hiddenPanel: some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
             .fill(FSColor.emphasisFill)
-            .overlay(
-                VStack(spacing: 6) {
-                    Image(systemName: "eye.slash")
-                        .font(.title3.weight(.semibold))
-                    Text("Hold or tap Reveal to peek")
-                        .font(.footnote.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                }
-                .foregroundStyle(FSColor.secondary)
-                .padding(8)
-                .environment(\.layoutDirection, .leftToRight)
-            )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Ayah text hidden"))
-            .accessibilityIdentifier("memorizeHidden")
-    }
-
-    private func firstWordsOverlay(_ split: MemorizeText.Split) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            arabic(split.prefix)
-            if split.hasRemainder {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(FSColor.emphasisFill)
-                    .frame(maxWidth: .infinity, minHeight: 24, maxHeight: .infinity)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text("Rest of the ayah hidden"))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityIdentifier("memorizeFirstWords")
     }
 
     @ViewBuilder
@@ -256,13 +227,8 @@ struct MemorizePracticeView: View {
 
     private func controls(ayah: Ayah, index: Int, count: Int) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                markButton(title: "Still learning", filled: false, identifier: "memorizeLearning") {
-                    mark(ayah, as: .learning, index: index, count: count)
-                }
-                markButton(title: "I knew it", filled: true, identifier: "memorizeKnown") {
-                    mark(ayah, as: .known, index: index, count: count)
-                }
+            HifzGradeButtons(identifiers: ["memorizeLearning", "memorizeAlmost", "memorizeKnown"]) { grade in
+                mark(ayah, grade: grade, index: index, count: count)
             }
             HStack(spacing: 10) {
                 stepButton(title: "Previous", symbol: "chevron.left", identifier: "memorizePrevious", enabled: index > 0) {
@@ -275,31 +241,15 @@ struct MemorizePracticeView: View {
         }
     }
 
-    private func mark(_ ayah: Ayah, as status: MemorizeStatus, index: Int, count: Int) {
-        progress.mark(ayah.ref, as: status)
-        if index < count - 1 {
+    /// "Knew it" marks the ayah known (first review tomorrow); the other two keep it as learning.
+    /// "Not yet" stays on the ayah so it can be tried again.
+    private func mark(_ ayah: Ayah, grade: HifzGrade, index: Int, count: Int) {
+        progress.recordGrade(ayah.ref, grade: grade, at: clock.now())
+        if grade != .notYet, index < count - 1 {
             position = index + 1
         } else {
             resetReveal()
         }
-    }
-
-    private func markButton(title: String, filled: Bool, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.headline.weight(.heavy))
-                .foregroundStyle(filled ? MorePalette.ink : FSColor.text)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(
-                    Capsule().fill(filled ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.panel))
-                )
-                .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityIdentifier(identifier)
     }
 
     private func stepButton(

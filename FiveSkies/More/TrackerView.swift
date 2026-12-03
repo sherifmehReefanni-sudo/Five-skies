@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// Prayer tracker: streaks, this week's dots, a 7 day trend, per prayer totals, pause mode,
-/// a fasting log and history by month. Counting starts on the first day the user tracked.
+/// a fasting log, history by month (tap a day to edit it), a count of prayers to make up that
+/// the user keeps by hand, and export as text. Counting starts on the first day the user tracked.
 struct TrackerView: View {
     @Environment(\.appClock) private var clock
     @Environment(\.motionEnabled) private var motionEnabled
+    @EnvironmentObject private var settings: AppSettings
 
     @State private var history = TrackerHistory(days: [:], pauses: [], calculator: StreakCalculator())
     @State private var today = Date()
@@ -13,7 +15,12 @@ struct TrackerView: View {
     @State private var fasting = TrackerFastingState(isRamadan: false, count: 0, loggedToday: false)
     @State private var showsPauseEditor = false
     @State private var revealed = false
+    @State private var editDay: TrackerEditDay?
+    @State private var makeUpCount = 0
+    @State private var showsMakeUpEntry = false
+    @State private var makeUpText = ""
 
+    private let makeUpStore = MakeUpStore()
     private let store = PrayedStore()
     private let pauseStore = PauseStore()
     private let fastingStore = FastingLogStore()
@@ -37,6 +44,10 @@ struct TrackerView: View {
                     .riseIn(revealed: revealed, delay: 0.25)
                 monthCard
                     .riseIn(revealed: revealed, delay: 0.3)
+                makeUpCard
+                    .riseIn(revealed: revealed, delay: 0.35)
+                exportCard
+                    .riseIn(revealed: revealed, delay: 0.4)
             }
             .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
@@ -53,6 +64,27 @@ struct TrackerView: View {
                 pauseStore.save(pause)
                 reload()
             }
+        }
+        .sheet(item: $editDay) { day in
+            TrackerDayEditor(
+                day: day,
+                title: history.formatter(template: "EEEEdMMMM").string(from: day.date),
+                store: store,
+                onChange: { reload() }
+            )
+        }
+        .alert("Prayers to make up", isPresented: $showsMakeUpEntry) {
+            TextField("Number", text: $makeUpText)
+                .keyboardType(.numberPad)
+                .accessibilityIdentifier("makeUpField")
+            Button("Save") {
+                if let value = MakeUpStore.parse(makeUpText) {
+                    makeUpCount = makeUpStore.set(value)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Type the number you want to keep.")
         }
     }
 
@@ -82,6 +114,12 @@ struct TrackerView: View {
                 Text("Mark a prayer to begin. Counting starts that day.")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
+                    .padding(.top, 4)
+            } else if current == 0 {
+                Text("A new streak starts on the next day you mark all five.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
         }
@@ -446,8 +484,15 @@ struct TrackerView: View {
         RamadanCalendar(timeZone: calculator.calendar.timeZone)
     }
 
+    /// The Hijri day of `date`, moved by the user's Hijri adjustment like the day cards on Today
+    /// and the Ramadan screen, so a fast is logged under the same day everywhere.
+    private func hijriDay(for date: Date) -> HijriDay? {
+        let shifted = calculator.calendar.date(byAdding: .day, value: settings.hijriAdjustment, to: date) ?? date
+        return ramadanCalendar.hijriDay(for: shifted)
+    }
+
     private func toggleFast() {
-        guard let hijri = ramadanCalendar.hijriDay(for: today) else { return }
+        guard let hijri = hijriDay(for: today) else { return }
         if hijri.month == RamadanCalendar.ramadanMonth {
             fastingStore.setFasted(!fastingStore.isFasted(day: hijri.day, year: hijri.year), day: hijri.day, year: hijri.year)
         } else {
@@ -458,7 +503,7 @@ struct TrackerView: View {
 
     private func reloadFasting() {
         let calendar = ramadanCalendar
-        if let hijri = calendar.hijriDay(for: today) {
+        if let hijri = hijriDay(for: today) {
             if hijri.month == RamadanCalendar.ramadanMonth {
                 fasting = TrackerFastingState(
                     isRamadan: true,
@@ -481,7 +526,7 @@ struct TrackerView: View {
     private func fastedKeys(in month: TrackerMonth, calendar: RamadanCalendar) -> Set<String> {
         var keys: Set<String> = []
         for date in month.dates {
-            if let hijri = calendar.hijriDay(for: date), fastingStore.hasFastLogged(on: hijri) {
+            if let hijri = hijriDay(for: date), fastingStore.hasFastLogged(on: hijri) {
                 keys.insert(calculator.dayKey(for: date))
             }
         }
@@ -513,8 +558,109 @@ struct TrackerView: View {
             canGoBack: monthsBack < count - 1,
             canGoForward: monthsBack > 0,
             goBack: { changeMonth(by: 1) },
-            goForward: { changeMonth(by: -1) }
+            goForward: { changeMonth(by: -1) },
+            onSelect: { date in
+                editDay = TrackerEditDay(date: date, key: calculator.dayKey(for: date))
+            }
         )
+    }
+
+    // MARK: - Prayers to make up
+
+    private var makeUpCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Prayers to make up")
+                .font(.headline.weight(.heavy))
+                .accessibilityAddTraits(.isHeader)
+            Text("A private count you keep yourself. It changes only when you change it.")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(MorePalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                makeUpButton(symbol: "minus", label: "One fewer", identifier: "makeUpMinus", enabled: makeUpCount > 0) {
+                    makeUpCount = makeUpStore.adjust(by: -1)
+                }
+                Button {
+                    makeUpText = makeUpCount > 0 ? String(makeUpCount) : ""
+                    showsMakeUpEntry = true
+                } label: {
+                    Text(verbatim: String(makeUpCount))
+                        .moreScaledFont(size: 40, weight: .black)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .contentTransition(.numericText())
+                        .animation(motionEnabled ? .easeOut(duration: 0.2) : nil, value: makeUpCount)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Prayers to make up"))
+                .accessibilityValue(Text(verbatim: String(makeUpCount)))
+                .accessibilityHint(Text("Type a number"))
+                .accessibilityIdentifier("makeUpCount")
+                makeUpButton(symbol: "plus", label: "One more", identifier: "makeUpPlus", enabled: makeUpCount < MakeUpStore.range.upperBound) {
+                    makeUpCount = makeUpStore.adjust(by: 1)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .sensoryFeedback(.selection, trigger: makeUpCount)
+    }
+
+    private func makeUpButton(
+        symbol: String,
+        label: String,
+        identifier: String,
+        enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(MorePalette.primaryText)
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(FSColor.emphasisFill))
+                .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - Export
+
+    private var exportCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Keep a copy")
+                .font(.headline.weight(.heavy))
+                .accessibilityAddTraits(.isHeader)
+            Text("Your record as plain text: one line for each day since you began, up to a year.")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(MorePalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            ShareLink(item: TrackerExport.text(history: history, today: today, makeUpCount: makeUpCount)) {
+                Label("Export as text", systemImage: "square.and.arrow.up")
+                    .font(.subheadline.weight(.heavy))
+                    .foregroundStyle(MorePalette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
+                            .fill(MorePalette.goldGradient)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+            }
+            .buttonStyle(PressScaleButtonStyle())
+            .accessibilityIdentifier("trackerExport")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
     }
 
     private func changeMonth(by step: Int) {
@@ -535,6 +681,7 @@ struct TrackerView: View {
         today = clock.now()
         history = TrackerHistory.load(calculator: calculator)
         monthsBack = min(monthsBack, max(0, history.monthStarts(today: today).count - 1))
+        makeUpCount = makeUpStore.count
         reloadFasting()
     }
 

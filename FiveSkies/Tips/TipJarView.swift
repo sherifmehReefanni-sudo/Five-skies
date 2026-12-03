@@ -46,14 +46,12 @@ struct TipJarView: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .moreGlass(.dark, cornerRadius: 24)
+            .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("tipLoading")
         case .unavailable:
             VStack(alignment: .leading, spacing: 10) {
-                Text("Five Skies is free and has no ads. If it helps you, a tip helps keep it running.")
-                    .font(.body.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                messageText
                 Text("Tips are not available yet.")
                     .font(.subheadline)
                     .foregroundStyle(MorePalette.secondaryText)
@@ -61,7 +59,7 @@ struct TipJarView: View {
             }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 24)
+                .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
                 .accessibilityIdentifier("tipUnavailable")
         case .loaded:
             loaded
@@ -70,12 +68,10 @@ struct TipJarView: View {
 
     private var loaded: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Five Skies is free and has no ads. If it helps you, a tip helps keep it running.")
-                .font(.body.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
+            messageText
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 24)
+                .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
                 .accessibilityIdentifier("tipMessage")
 
             switch store.purchaseState {
@@ -107,11 +103,27 @@ struct TipJarView: View {
                 buttons
             }
 
-            Text("Tips are optional and unlock nothing.")
+            Text("Tips are optional and change nothing in the app. Every part stays free either way. Payment goes through the App Store.")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(MorePalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
+                .accessibilityIdentifier("tipNote")
         }
+    }
+
+    /// The one message of the screen, with a small heart beside it.
+    private var messageText: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "heart.fill")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(MorePalette.gold)
+                .accessibilityHidden(true)
+            Text("Five Skies is free and has no ads. If it helps you, a tip helps keep it running.")
+                .font(.body.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var buttons: some View {
@@ -150,10 +162,10 @@ struct TipJarView: View {
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                     .fill(MorePalette.goldGradient)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isBusy)
@@ -179,7 +191,7 @@ struct TipJarView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -191,8 +203,8 @@ struct TipJarView: View {
             Text(title)
                 .font(.headline.weight(.heavy))
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .moreGlass(.light, cornerRadius: 22)
-                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+                .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier("tipDone")

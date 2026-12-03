@@ -6,15 +6,23 @@ struct CommonWordsView: View {
     let data: QuranData
     let provider: (any AyahWordsProviding)?
     let onOpen: (QuranReaderTarget) -> Void
+    /// Pauses the recitation before a word is played, as in the reader's Words sheet.
+    let pauseRecitation: (() -> Void)?
 
     @State private var index: CommonWordsIndex?
     @State private var topCount = CommonWordsText.defaultChoice
     @State private var selected: CommonWordEntry?
 
-    init(data: QuranData, provider: (any AyahWordsProviding)?, onOpen: @escaping (QuranReaderTarget) -> Void) {
+    init(
+        data: QuranData,
+        provider: (any AyahWordsProviding)?,
+        onOpen: @escaping (QuranReaderTarget) -> Void,
+        pauseRecitation: (() -> Void)? = nil
+    ) {
         self.data = data
         self.provider = provider
         self.onOpen = onOpen
+        self.pauseRecitation = pauseRecitation
     }
 
     var body: some View {
@@ -51,7 +59,8 @@ struct CommonWordsView: View {
                 onOpen: { target in
                     selected = nil
                     onOpen(target)
-                }
+                },
+                pauseRecitation: pauseRecitation
             )
             .presentationDetents([.medium, .large])
         }

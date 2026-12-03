@@ -275,7 +275,9 @@ final class StoriesTests: XCTestCase {
         XCTAssertFalse(StoriesGate.showDrafts(defaults: defaults, arguments: ["app"]))
         XCTAssertTrue(StoriesGate.showDrafts(defaults: defaults, arguments: ["app", "-FSShowDrafts"]))
         defaults.set(true, forKey: StoriesGate.showDraftsKey)
-        XCTAssertTrue(StoriesGate.showDrafts(defaults: defaults, arguments: ["app"]))
+        XCTAssertTrue(StoriesGate.showDrafts(defaults: defaults, arguments: ["app"], ownerMode: true))
+        XCTAssertFalse(StoriesGate.showDrafts(defaults: defaults, arguments: ["app"], ownerMode: false))
+        XCTAssertTrue(StoriesGate.showDrafts(defaults: defaults, arguments: ["app", "-FSShowDrafts"], ownerMode: false))
     }
 
     @MainActor

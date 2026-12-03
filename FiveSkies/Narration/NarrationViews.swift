@@ -253,6 +253,14 @@ struct NarrationVoiceHelpSheet: View {
                         .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
 
+                    if StudioVoiceSupport.isBuiltIn {
+                        Text(verbatim: StudioVoice.helpLead)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(FSColor.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        StudioVoiceRow()
+                    }
+
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -383,6 +391,8 @@ struct NarrationVoiceList: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 automaticRow
+
+                StudioVoiceRow()
 
                 if player.voices.isEmpty {
                     Text(verbatim: NarrationVoiceHelp.noVoice)

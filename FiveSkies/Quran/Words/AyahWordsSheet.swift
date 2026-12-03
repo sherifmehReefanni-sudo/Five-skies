@@ -21,8 +21,14 @@ struct AyahWordsSheet: View {
     }
 
     @StateObject private var audio: AyahWordAudio
+    /// The reciter's own recording cut to one word by the word timings, for words that come with no
+    /// word recording. Opened only when such a word exists, and only for a reciter and an ayah that
+    /// pass the W3 check (`PracticePlan`).
+    @StateObject private var clips: PronounceSession
     @State private var state: LoadState = .loading
     @State private var attempt = 0
+    @State private var showsPractice = false
+    private let pauseRecitation: (() -> Void)?
 
     static let creditLine = "Word meanings and audio: Quran Foundation"
     static let notAlignedLine = "Word view is not available for this ayah"
@@ -39,14 +45,29 @@ struct AyahWordsSheet: View {
         self.storedText = storedText
         self.title = title
         self.provider = provider
+        self.pauseRecitation = pauseRecitation
         _audio = StateObject(wrappedValue: AyahWordAudio(pauseRecitation: pauseRecitation))
+        _clips = StateObject(wrappedValue: PronounceSession.live(
+            ayah: ayah,
+            wantsWordClipsOnly: true,
+            pauseRecitation: pauseRecitation
+        ))
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                practiceButton
                 content
+                if clips.hasWords, let clipCredit = clips.credit {
+                    Text(verbatim: "Word audio from the recitation: " + clipCredit)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(MorePalette.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("wordsClipCredit")
+                }
                 if provider != nil {
                     Text(Self.creditLine)
                         .font(.footnote.weight(.semibold))
@@ -68,7 +89,30 @@ struct AyahWordsSheet: View {
         }
         .onDisappear {
             audio.stop()
+            clips.stop()
         }
+        .sheet(isPresented: $showsPractice) {
+            PronouncePracticeView(ayah: ayah, title: title, pauseRecitation: pauseRecitation)
+                .presentationDetents([.large])
+        }
+    }
+
+    /// Opens pronunciation practice for this ayah (round D4).
+    private var practiceButton: some View {
+        Button {
+            audio.stop()
+            clips.stop()
+            showsPractice = true
+        } label: {
+            Label(PronounceText.entryLabel, systemImage: PronounceCardModel.learn.symbol)
+                .font(.subheadline.weight(.heavy))
+                .foregroundStyle(MorePalette.ink)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().fill(MorePalette.goldGradient))
+        }
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
+        .accessibilityIdentifier("wordsPractise")
     }
 
     // MARK: - Header
@@ -142,12 +186,32 @@ struct AyahWordsSheet: View {
                             row: row,
                             isPlaying: audio.playingPosition == row.position,
                             onPlay: { url in
+                                clips.stop()
                                 audio.toggle(position: row.position, url: url)
-                            }
+                            },
+                            onClip: clipAction(for: row, aligned: aligned)
                         )
                     }
                 }
             }
+        }
+    }
+
+    /// For a word with no word recording: plays that word from the reciter's own recording.
+    /// Nil unless the ayah lines up here and in the reciter's timings, so no word is ever guessed.
+    private func clipAction(for row: AyahWordRow, aligned: Bool) -> (() -> Void)? {
+        guard AyahWordClipRule.offersClip(
+            hasWordRecording: row.audioURL != nil,
+            sheetAligned: aligned,
+            planWordCount: clips.plan?.wordCount ?? 0,
+            position: row.position
+        ) else {
+            return nil
+        }
+        let position = row.position
+        return {
+            audio.stop()
+            clips.playWordOnce(position)
         }
     }
 
@@ -183,6 +247,9 @@ struct AyahWordsSheet: View {
             guard !Task.isCancelled else { return }
             let built = AyahWordsBuilder.rows(storedText: storedText, entries: entries)
             state = .loaded(rows: built.rows, aligned: built.aligned)
+            if AyahWordClipRule.needsClips(aligned: built.aligned, rows: built.rows) {
+                await clips.load()
+            }
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             state = .failed(Self.message(for: error))
@@ -211,6 +278,8 @@ private struct AyahWordRowView: View {
     let row: AyahWordRow
     let isPlaying: Bool
     let onPlay: (URL) -> Void
+    /// Plays the word from the reciter's recording, when it has no word recording of its own.
+    var onClip: (() -> Void)? = nil
 
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
 
@@ -258,11 +327,34 @@ private struct AyahWordRowView: View {
                 .buttonStyle(PressScaleButtonStyle(pressedScale: 0.92))
                 .accessibilityLabel(isPlaying ? "Stop word \(row.position)" : "Play word \(row.position)")
                 .accessibilityIdentifier("wordPlay-\(row.position)")
+            } else if let onClip {
+                Button {
+                    onClip()
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.body.weight(.heavy))
+                        .foregroundStyle(FSColor.accent)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().strokeBorder(FSColor.accent, lineWidth: 1.5))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(PressScaleButtonStyle(pressedScale: 0.92))
+                .accessibilityLabel("Play word \(row.position) from the recitation")
+                .accessibilityIdentifier("wordClip-\(row.position)")
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .moreGlass(.dark, cornerRadius: 20)
+        // A tap anywhere on the word says it. The play button stays for VoiceOver and for stopping.
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .onTapGesture {
+            if let url = row.audioURL {
+                onPlay(url)
+            } else if let onClip {
+                onClip()
+            }
+        }
     }
 }

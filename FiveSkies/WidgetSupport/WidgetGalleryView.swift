@@ -60,7 +60,10 @@ struct WidgetGalleryView: View {
         let config = SharedPrayerConfig(
             place: .makkahFallback,
             calculationMethod: settings.calculationMethod,
-            asrRule: settings.asrRule
+            asrRule: settings.asrRule,
+            highLatitude: settings.highLatitude,
+            polarFallback: settings.polarFallback,
+            hijriAdjustment: settings.hijriAdjustment
         )
         let now = clock.now()
         let entry = PrayerWidgetTimeline.entry(at: now, config: config)

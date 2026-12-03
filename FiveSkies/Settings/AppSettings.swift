@@ -152,6 +152,10 @@ struct AlertPreferences: Equatable {
 struct SettingsSnapshot: Equatable {
     let calculationMethod: PrayerCalculationMethod
     let asrRule: AsrRule
+    let highLatitude: HighLatitudeSetting
+    let polarFallback: PolarFallback
+    /// Changes which days count as Ramadan for the Umm al-Qura Isha.
+    let hijriAdjustment: Int
     let ishaEnd: IshaEndRule
     let alerts: AlertPreferences
 }
@@ -194,6 +198,17 @@ final class AppSettings: ObservableObject {
 
     @Published var asrRule: AsrRule {
         didSet { defaults.set(asrRule.rawValue, forKey: Keys.asrRule) }
+    }
+
+    /// How Fajr and Isha are worked out at high latitudes. Stored under the type's own key,
+    /// which `HighLatitudeSetting.stored(in:)` also reads.
+    @Published var highLatitude: HighLatitudeSetting {
+        didSet { defaults.set(highLatitude.rawValue, forKey: HighLatitudeSetting.storageKey) }
+    }
+
+    /// What to show on days when the sun does not rise or set. Stored under the type's own key.
+    @Published var polarFallback: PolarFallback {
+        didSet { defaults.set(polarFallback.rawValue, forKey: PolarFallback.storageKey) }
     }
 
     /// One mode per prayer. Read and write through `alertMode(for:)` and `setAlertMode(_:for:)`.
@@ -276,6 +291,8 @@ final class AppSettings: ObservableObject {
 
         _calculationMethod = Published(initialValue: method)
         _asrRule = Published(initialValue: rule)
+        _highLatitude = Published(initialValue: HighLatitudeSetting.stored(in: defaults))
+        _polarFallback = Published(initialValue: PolarFallback.stored(in: defaults))
         _alertModes = Published(initialValue: modes)
         _reminderMinutesBefore = Published(initialValue: minutes)
 
@@ -350,6 +367,14 @@ final class AppSettings: ObservableObject {
     }
 
     var snapshot: SettingsSnapshot {
-        SettingsSnapshot(calculationMethod: calculationMethod, asrRule: asrRule, ishaEnd: ishaEnd, alerts: alertPreferences)
+        SettingsSnapshot(
+            calculationMethod: calculationMethod,
+            asrRule: asrRule,
+            highLatitude: highLatitude,
+            polarFallback: polarFallback,
+            hijriAdjustment: hijriAdjustment,
+            ishaEnd: ishaEnd,
+            alerts: alertPreferences
+        )
     }
 }

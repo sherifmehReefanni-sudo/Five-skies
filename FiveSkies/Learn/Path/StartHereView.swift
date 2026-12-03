@@ -10,25 +10,40 @@ struct StartHereView: View {
     let onOpen: (QuranReaderTarget) -> Void
 
     @ObservedObject private var progress: MemorizeProgressStore
+    /// Reads the two notes on this screen aloud in English (FiveSkies/Narration).
+    @ObservedObject private var narration: NarrationPlayer
+
+    static let intro = "Short surahs in a gentle order, starting with Al-Faatiha."
 
     init(data: QuranData, onLearn: @escaping (Int) -> Void, onOpen: @escaping (QuranReaderTarget) -> Void) {
         self.data = data
         self.onLearn = onLearn
         self.onOpen = onOpen
         _progress = ObservedObject(wrappedValue: MemorizeProgressStore.shared)
+        _narration = ObservedObject(wrappedValue: NarrationPlayer.shared)
     }
 
     var body: some View {
         let steps = makeSteps()
         let nextSura = StartHerePath.nextStep(known: Set(steps.filter(\.isComplete).map(\.sura.number)), path: steps.map(\.sura.number))
+        let spokenID = narration.currentSegmentID(for: ListenMoreText.startHereSource)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 MoreScreenTitle(text: "Start here", identifier: "startHereTitle")
-                Text("Short surahs in a gentle order, starting with Al-Faatiha.")
+                Text(Self.intro)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .narrationHighlight(spokenID == ListenMoreText.startHereIntroID)
                     .padding(.bottom, 4)
+
+                // Reads the line above and the teacher note at the end. Never the surahs.
+                ListenMoreButton(
+                    title: "Listen",
+                    identifier: "listen-startHere",
+                    source: ListenMoreText.startHereSource,
+                    segments: ListenMoreText.startHereSegments(intro: Self.intro)
+                )
 
                 if nextSura == nil, !steps.isEmpty {
                     Label("You know every surah on this path. Well done.", systemImage: "checkmark.seal.fill")
@@ -51,6 +66,7 @@ struct StartHereView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .narrationHighlight(spokenID == ListenMoreText.startHereTeacherNoteID)
                     .padding(.top, 4)
                     .accessibilityIdentifier("pathTeacherNote")
             }

@@ -1,11 +1,18 @@
 import SwiftUI
 
-/// Memorise: pick a sura, pick an ayah range, then practise one ayah at a time.
+/// Memorize: today's two jobs at the top (new ayahs, then review), then every surah with its
+/// own progress ring. A surah opens its setup: make it the daily surah, or practise any range.
 struct MemorizeView: View {
     @EnvironmentObject private var quran: QuranStore
+    @Environment(\.appClock) private var clock
     @ObservedObject private var progress = MemorizeProgressStore.shared
+    @AppStorage(MemorizeProgressStore.currentSuraKey) private var currentSura: Int = 0
+    @AppStorage(HifzSessionLength.storageKey) private var lengthRaw: String = HifzSessionLength.fallback.rawValue
     @State private var query = ""
     @State private var selected: Sura?
+    @State private var sessionSura: Sura?
+    @State private var reviewStart: AyahRef?
+    @State private var showsProgress = false
 
     init() {}
 
@@ -53,17 +60,52 @@ struct MemorizeView: View {
         }
     }
 
+    /// The surah the daily session works through: the one chosen, or the first surah until one is.
+    private func dailySura(in data: QuranData) -> Sura? {
+        data.sura(currentSura) ?? data.sura(1)
+    }
+
     private func list(_ data: QuranData) -> some View {
         let suras = QuranSearch.filter(data.suras, query: query)
+        let now = clock.now()
+        let due = progress.dueForReview(now: now)
+        let daily = dailySura(in: data)
+        let length = HifzSessionLength.stored(lengthRaw)
+        let newAyahs: [Int] = daily.map { sura in
+            HifzSessionPlan.newAyahs(
+                ayahCount: sura.ayahCount,
+                known: progress.knownAyahs(inSura: sura.number),
+                limit: length.mostNewAyahs
+            )
+        } ?? []
+        let knownBySura = HifzProgressMath.knownBySura(progress.knownRefs)
         return List {
-            VStack(alignment: .leading, spacing: 6) {
-                MoreScreenTitle(text: "Memorize", identifier: "memorizeTitle")
-                Text("Choose a surah, then the ayahs to practise.")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(FSColor.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            MoreScreenTitle(text: "Memorize", identifier: "memorizeTitle")
+                .quranListRow()
+
+            if query.isEmpty {
+                HifzTodayCard(
+                    suraName: daily?.transliteratedName,
+                    newAyahs: newAyahs,
+                    dueCount: due.count,
+                    lengthRaw: $lengthRaw,
+                    onStartNew: {
+                        sessionSura = daily
+                    },
+                    onStartReview: {
+                        reviewStart = due.first
+                    },
+                    onOpenProgress: {
+                        showsProgress = true
+                    }
+                )
+                .quranListRow()
+
+                Text("All surahs")
+                    .fsSectionHeader()
+                    .padding(.top, 8)
+                    .quranListRow()
             }
-            .quranListRow()
 
             if suras.isEmpty {
                 Text("No surahs match your search.")
@@ -80,11 +122,12 @@ struct MemorizeView: View {
                 } label: {
                     MemorizeSuraRow(
                         sura: sura,
-                        known: progress.knownCount(in: MemorizeText.refs(sura: sura.number, range: 1...max(1, sura.ayahCount)))
+                        known: knownBySura[sura.number] ?? 0,
+                        isDaily: sura.number == daily?.number
                     )
                 }
                 .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel(Text(verbatim: "\(sura.number), \(sura.transliteratedName), \(sura.englishName), \(sura.ayahCount) ayahs"))
+                .accessibilityLabel(Text(verbatim: "\(sura.number), \(sura.transliteratedName), \(sura.englishName), \(knownBySura[sura.number] ?? 0) of \(sura.ayahCount) ayahs known"))
                 .accessibilityIdentifier("memorizeSura-\(sura.number)")
                 .quranListRow()
             }
@@ -94,12 +137,22 @@ struct MemorizeView: View {
         .navigationDestination(item: $selected) { sura in
             MemorizeSetupView(sura: sura, progress: progress)
         }
+        .navigationDestination(item: $sessionSura) { sura in
+            HifzSessionView(sura: sura, length: length, progress: progress)
+        }
+        .navigationDestination(item: $reviewStart) { ref in
+            LearnReviewCard(start: ref, length: length)
+        }
+        .navigationDestination(isPresented: $showsProgress) {
+            HifzProgressView(data: data, progress: progress)
+        }
     }
 }
 
 private struct MemorizeSuraRow: View {
     let sura: Sura
     let known: Int
+    var isDaily = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -111,6 +164,11 @@ private struct MemorizeSuraRow: View {
                 Text(verbatim: "\(sura.englishName) · \(sura.ayahCount) ayahs")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(FSColor.secondary)
+                if isDaily {
+                    Text("Daily surah")
+                        .font(.caption2.weight(.heavy))
+                        .foregroundStyle(FSColor.accentSmallText)
+                }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
@@ -118,11 +176,13 @@ private struct MemorizeSuraRow: View {
                 Text(verbatim: "\(known) known")
                     .font(.caption.weight(.heavy))
                     .foregroundStyle(MorePalette.mint)
+                HifzRing(fraction: HifzProgressMath.fraction(known: known, total: sura.ayahCount), size: 28, lineWidth: 3.5)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(FSColor.secondary)
+                    .accessibilityHidden(true)
             }
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(FSColor.secondary)
-                .accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -132,14 +192,47 @@ private struct MemorizeSuraRow: View {
     }
 }
 
-/// Picks the ayah range to practise.
+/// One surah: start its daily session, or pick any ayah range to practise freely.
 struct MemorizeSetupView: View {
     let sura: Sura
     @ObservedObject var progress: MemorizeProgressStore
 
+    @AppStorage(MemorizeProgressStore.currentSuraKey) private var currentSura: Int = 0
+    @AppStorage(HifzSessionLength.storageKey) private var lengthRaw: String = HifzSessionLength.fallback.rawValue
     @State private var from: Int = 1
     @State private var to: Int = 1
     @State private var didSetDefaults = false
+    @State private var showsSession = false
+
+    /// Today's session for this surah: a ring, the count, and the one main button.
+    private var dailyCard: some View {
+        let known = progress.knownAyahs(inSura: sura.number).count
+        let isComplete = known >= sura.ayahCount
+        return VStack(alignment: .leading, spacing: 12) {
+            MoreCaption(text: "Daily session")
+            HStack(spacing: 12) {
+                HifzRing(fraction: HifzProgressMath.fraction(known: known, total: sura.ayahCount), size: 44, lineWidth: 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: "\(known) of \(sura.ayahCount) ayahs known")
+                        .font(.headline.weight(.bold))
+                    Text(isComplete ? "This surah is complete." : "New ayahs a few at a time, joined as you go.")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FSColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if !isComplete {
+                HifzPrimaryButton(title: "Start today's session", symbol: "play.fill", identifier: "memorizeStartDaily") {
+                    currentSura = sura.number
+                    showsSession = true
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .moreGlass(.dark, cornerRadius: 24)
+    }
 
     var body: some View {
         let count = max(1, sura.ayahCount)
@@ -158,8 +251,10 @@ struct MemorizeSetupView: View {
                         .foregroundStyle(FSColor.secondary)
                 }
 
+                dailyCard
+
                 VStack(alignment: .leading, spacing: 12) {
-                    MoreCaption(text: "Ayahs")
+                    MoreCaption(text: "Free practice")
                     Stepper(value: $from, in: 1...count) {
                         Text("From ayah \(from)")
                             .font(.headline)
@@ -182,11 +277,12 @@ struct MemorizeSetupView: View {
                 NavigationLink {
                     MemorizePracticeView(sura: sura, range: from...max(from, to), progress: progress)
                 } label: {
-                    Text("Start")
+                    Text("Practise these ayahs")
                         .font(.headline.weight(.heavy))
-                        .foregroundStyle(MorePalette.ink)
+                        .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Capsule().fill(MorePalette.goldGradient))
+                        .background(Capsule().fill(FSColor.panel))
+                        .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -199,6 +295,9 @@ struct MemorizeSetupView: View {
         }
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showsSession) {
+            HifzSessionView(sura: sura, length: HifzSessionLength.stored(lengthRaw), progress: progress)
+        }
         .onAppear {
             guard !didSetDefaults else { return }
             didSetDefaults = true

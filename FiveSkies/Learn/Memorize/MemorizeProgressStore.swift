@@ -51,6 +51,9 @@ enum MemorizeText {
 }
 
 /// When a known ayah comes back for review (docs/LEARN_LISTEN_PLAN.md L3). Pure.
+/// Round D4: the store now schedules with `HifzSchedule` (same gaps, plus 60 days and an
+/// "Almost" answer). `day` and `isDue` here are still the shared calendar helpers; `intervals`
+/// and `next` stay only because FiveSkiesTests/MemorizeReviewTests.swift still checks them.
 /// Marking an ayah known brings it back the next day (stage 0). Each "I remembered it" moves one
 /// stage on: 3, 7, 14, then 30 days, and every 30 days after that. "Needs practice" goes back to
 /// stage 0, so the ayah comes back tomorrow. Dates are calendar days, so a clock change never
@@ -94,6 +97,9 @@ enum MemorizeReview {
 /// reader's "I know this", the Memorize screen and Review. Stored in UserDefaults under
 /// "memorizeProgress" (in the iCloud backup) as JSON of numbers, a status and dates only.
 /// Entries written before reviews existed hold only sura, aya and status, and still load.
+/// Round D4 adds two things without changing what is already stored: an optional list of
+/// flagged word indexes per entry (mistake notes), and the days with practice under
+/// "hifz.activeDays" (for the streak). Reviews now follow `HifzSchedule` (adds 60 days).
 @MainActor
 final class MemorizeProgressStore: ObservableObject {
     nonisolated static let storageKey = "memorizeProgress"
@@ -102,6 +108,12 @@ final class MemorizeProgressStore: ObservableObject {
     /// UI tests: two known ayahs (1:1 and 1:2) due for review, in a throwaway suite.
     nonisolated static let sampleArgument = "-FSReviewSample"
     nonisolated static let sampleSuiteName = "FiveSkies.reviewSample"
+    /// The days with some memorizing or review, as `HifzDay` keys. Numbers only.
+    nonisolated static let activeDaysKey = "hifz.activeDays"
+    /// The surah the daily session is working through. Zero or missing means none chosen.
+    nonisolated static let currentSuraKey = "hifz.currentSura"
+    /// The most days kept for the streak.
+    nonisolated static let activeDaysLimit = 800
 
     static let shared = MemorizeProgressStore.makeShared()
 
@@ -121,10 +133,16 @@ final class MemorizeProgressStore: ObservableObject {
         let knownSince: Date?
         let reviewStage: Int?
         let nextReview: Date?
+        /// Word indexes (0 based) the reader flagged as ones they keep missing. Left out when empty.
+        let flagged: [Int]?
     }
 
     @Published private(set) var statuses: [AyahRef: MemorizeStatus]
     @Published private(set) var schedules: [AyahRef: Schedule]
+    /// Mistake notes: flagged word indexes per ayah. Only ayahs with a status hold flags.
+    @Published private(set) var flaggedWords: [AyahRef: Set<Int>]
+    /// Days with practice, as `HifzDay` keys.
+    @Published private(set) var activeDays: Set<Int>
 
     private let defaults: UserDefaults
     private let key: String
@@ -140,6 +158,8 @@ final class MemorizeProgressStore: ObservableObject {
         let loaded = Self.read(from: defaults, key: key)
         statuses = loaded.statuses
         schedules = loaded.schedules
+        flaggedWords = loaded.flagged
+        activeDays = Set((defaults.array(forKey: Self.activeDaysKey) as? [Int]) ?? [])
         migrateLegacyKnown(now: now, calendar: calendar)
     }
 
@@ -197,26 +217,116 @@ final class MemorizeProgressStore: ObservableObject {
         save()
     }
 
-    /// Removes the mark and its schedule.
+    /// Removes the mark and its schedule. An ayah with flagged words stays as learning,
+    /// so the mistake notes are never dropped by an undo.
     func clear(_ ref: AyahRef) {
         guard statuses[ref] != nil || schedules[ref] != nil else { return }
-        statuses[ref] = nil
+        if let flags = flaggedWords[ref], !flags.isEmpty {
+            statuses[ref] = .learning
+        } else {
+            statuses[ref] = nil
+            flaggedWords[ref] = nil
+        }
         schedules[ref] = nil
         save()
     }
 
     /// Records one review answer. The ayah stays known either way. Ignored for an ayah not known.
     func recordReview(_ ref: AyahRef, remembered: Bool, at date: Date = Date(), calendar: Calendar = .current) {
+        reschedule(ref, grade: remembered ? .knewIt : .notYet, at: date, calendar: calendar)
+    }
+
+    /// Moves a known ayah's review by `HifzSchedule`. Ignored for an ayah not known.
+    private func reschedule(_ ref: AyahRef, grade: HifzGrade, at date: Date, calendar: Calendar) {
         guard statuses[ref] == .known else { return }
         let current = schedules[ref]
-        let next = MemorizeReview.next(
+        let next = HifzSchedule.next(
             stage: current?.reviewStage ?? 0,
-            remembered: remembered,
+            grade: grade,
             from: date,
             calendar: calendar
         )
         schedules[ref] = Schedule(knownSince: current?.knownSince, reviewStage: next.stage, nextReview: next.date)
         save()
+    }
+
+    /// Records how a recitation went, from a session, practice or review.
+    /// - An ayah not known yet: "Knew it" marks it known (first review tomorrow); the other two
+    ///   keep it as learning.
+    /// - A known ayah: "Not yet" always brings it back tomorrow. "Knew it" and "Almost" move its
+    ///   review only when it is due, so practising the same ayah twice in a day changes nothing.
+    /// The day counts toward the streak either way.
+    func recordGrade(_ ref: AyahRef, grade: HifzGrade, at date: Date = Date(), calendar: Calendar = .current) {
+        if statuses[ref] == .known {
+            let due = MemorizeReview.isDue(schedules[ref]?.nextReview, now: date, calendar: calendar)
+            if grade == .notYet || due {
+                reschedule(ref, grade: grade, at: date, calendar: calendar)
+            }
+        } else if grade == .knewIt {
+            markKnown(ref, at: date, calendar: calendar)
+        } else {
+            mark(ref, as: .learning)
+        }
+        recordActivity(at: date, calendar: calendar)
+    }
+
+    // MARK: - Progress
+
+    /// Every known ayah, in Quran order.
+    var knownRefs: [AyahRef] {
+        statuses.compactMap { $0.value == .known ? $0.key : nil }.sorted()
+    }
+
+    /// The known ayah numbers of one surah.
+    func knownAyahs(inSura sura: Int) -> Set<Int> {
+        var result: Set<Int> = []
+        for element in statuses where element.value == .known && element.key.sura == sura {
+            result.insert(element.key.aya)
+        }
+        return result
+    }
+
+    // MARK: - Mistake notes
+
+    /// The flagged word indexes (0 based) of an ayah.
+    func flagged(for ref: AyahRef) -> Set<Int> {
+        flaggedWords[ref] ?? []
+    }
+
+    /// Flags a word the reader keeps missing, or takes the flag back. Only the surah, the ayah
+    /// and the word index are stored. An ayah with no mark yet becomes learning.
+    func toggleFlag(_ ref: AyahRef, word: Int) {
+        guard word >= 0 else { return }
+        var flags = flaggedWords[ref] ?? []
+        if flags.contains(word) {
+            flags.remove(word)
+        } else {
+            flags.insert(word)
+        }
+        flaggedWords[ref] = flags.isEmpty ? nil : flags
+        if statuses[ref] == nil, !flags.isEmpty {
+            statuses[ref] = .learning
+        }
+        save()
+    }
+
+    // MARK: - Streak
+
+    /// Notes that the reader practised on the day of `date`.
+    func recordActivity(at date: Date = Date(), calendar: Calendar = .current) {
+        let key = HifzDay.key(for: date, calendar: calendar)
+        guard !activeDays.contains(key) else { return }
+        var days = activeDays
+        days.insert(key)
+        if days.count > Self.activeDaysLimit {
+            days = Set(days.sorted().suffix(Self.activeDaysLimit))
+        }
+        activeDays = days
+        defaults.set(days.sorted(), forKey: Self.activeDaysKey)
+    }
+
+    func streak(now: Date, calendar: Calendar = .current) -> Int {
+        HifzStreak.current(days: activeDays, today: now, calendar: calendar)
     }
 
     // MARK: - Legacy marks
@@ -293,7 +403,8 @@ final class MemorizeProgressStore: ObservableObject {
                     status: element.value,
                     knownSince: schedule?.knownSince,
                     reviewStage: schedule?.reviewStage,
-                    nextReview: schedule?.nextReview
+                    nextReview: schedule?.nextReview,
+                    flagged: Self.storedFlags(flaggedWords[element.key])
                 )
             }
             .sorted { AyahRef(sura: $0.sura, aya: $0.aya) < AyahRef(sura: $1.sura, aya: $1.aya) }
@@ -301,20 +412,34 @@ final class MemorizeProgressStore: ObservableObject {
         defaults.set(data, forKey: key)
     }
 
+    /// Sorted, without negatives; nil when there is nothing to store.
+    private static func storedFlags(_ flags: Set<Int>?) -> [Int]? {
+        guard let flags else { return nil }
+        let list = flags.filter { $0 >= 0 }.sorted()
+        return list.isEmpty ? nil : list
+    }
+
     private static func read(
         from defaults: UserDefaults,
         key: String
-    ) -> (statuses: [AyahRef: MemorizeStatus], schedules: [AyahRef: Schedule]) {
+    ) -> (statuses: [AyahRef: MemorizeStatus], schedules: [AyahRef: Schedule], flagged: [AyahRef: Set<Int>]) {
         guard let data = defaults.data(forKey: key),
               let entries = try? JSONDecoder().decode([Entry].self, from: data)
         else {
-            return ([:], [:])
+            return ([:], [:], [:])
         }
         var statuses: [AyahRef: MemorizeStatus] = [:]
         var schedules: [AyahRef: Schedule] = [:]
+        var flagged: [AyahRef: Set<Int>] = [:]
         for entry in entries {
             let ref = AyahRef(sura: entry.sura, aya: entry.aya)
             statuses[ref] = entry.status
+            if let flags = entry.flagged {
+                let kept = Set(flags.filter { $0 >= 0 })
+                if !kept.isEmpty {
+                    flagged[ref] = kept
+                }
+            }
             if entry.status == .known,
                entry.knownSince != nil || entry.reviewStage != nil || entry.nextReview != nil {
                 schedules[ref] = Schedule(
@@ -324,6 +449,6 @@ final class MemorizeProgressStore: ObservableObject {
                 )
             }
         }
-        return (statuses, schedules)
+        return (statuses, schedules, flagged)
     }
 }

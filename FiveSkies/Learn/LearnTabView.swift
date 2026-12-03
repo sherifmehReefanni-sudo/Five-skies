@@ -5,7 +5,7 @@ import SwiftUI
 /// opens in the Quran tab through `QuranNavigator`. Drawn on the skin ground.
 struct LearnTabView: View {
     enum Destination: Hashable {
-        case review, path, memorize, duas, prophets, stories, hadith, adhkar, words, plan
+        case review, path, memorize, duas, prophets, stories, hadith, adhkar, words, plan, pronounce
     }
 
     @EnvironmentObject private var quran: QuranStore
@@ -88,7 +88,15 @@ struct LearnTabView: View {
             title: "Memorize",
             identifier: "learnOpenMemorize"
         ) {
-            LearnCardLine(text: "Practise any surah ayah by ayah")
+            LearnCardLine(text: "New ayahs each day, then review")
+        }
+        card(
+            .pronounce,
+            symbol: PronounceCardModel.learn.symbol,
+            title: PronounceCardModel.learn.title,
+            identifier: PronounceCardModel.learn.identifier
+        ) {
+            LearnCardLine(text: PronounceCardModel.learn.caption)
         }
         card(
             .plan,
@@ -275,9 +283,11 @@ struct LearnTabView: View {
             case .adhkar:
                 HisnHomeView(provider: hadithProvider)
             case .words:
-                CommonWordsView(data: data, provider: wordsProvider, onOpen: open)
+                CommonWordsView(data: data, provider: wordsProvider, onOpen: open, pauseRecitation: { player.pause() })
             case .plan:
                 ReadingPlanView(data: data, onOpen: open)
+            case .pronounce:
+                PronounceHomeView(data: data, pauseRecitation: { player.pause() })
             }
         } else {
             ProgressView()
@@ -338,7 +348,7 @@ enum LearnGroup: String, CaseIterable, Identifiable {
     var destinations: [LearnTabView.Destination] {
         switch self {
         case .start: return [.path, .review]
-        case .quranTools: return [.memorize, .plan, .words, .duas, .prophets]
+        case .quranTools: return [.memorize, .pronounce, .plan, .words, .duas, .prophets]
         case .library: return [.hadith, .adhkar, .stories]
         }
     }

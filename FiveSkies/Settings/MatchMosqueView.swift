@@ -47,8 +47,11 @@ struct MatchMosqueView: View {
     }
 
     var body: some View {
+        // The method and Asr rule are applied per row; the other choices are the user's own.
         let rows = MosqueMatchRow.rows(
-            service: service,
+            service: service
+                .applying(highLatitude: settings.highLatitude, polarFallback: settings.polarFallback)
+                .applying(hijriAdjustment: settings.hijriAdjustment),
             place: place,
             on: clock.now(),
             current: settings.calculationMethod,

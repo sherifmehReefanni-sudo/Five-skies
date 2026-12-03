@@ -15,7 +15,13 @@ settings:
 packages:
   Adhan:
     url: https://github.com/batoulapps/adhan-swift
-    from: 1.4.0
+    exactVersion: 1.5.0
+  # Studio voice (optional neural English voice). Apache-2.0, no package dependencies at this tag.
+  # All code that uses it is behind `#if canImport(FluidAudio)`: removing this entry and the
+  # dependency line below leaves an app that builds and reads with the Apple voice only.
+  FluidAudio:
+    url: https://github.com/FluidInference/FluidAudio
+    exactVersion: 0.15.2
 
 targets:
   FiveSkies:
@@ -27,6 +33,8 @@ targets:
     dependencies:
       - package: Adhan
         product: Adhan
+      - package: FluidAudio
+        product: FluidAudio
       - target: FiveSkiesWidgets
         embed: true
     info:
@@ -43,7 +51,11 @@ targets:
         NSLocationWhenInUseUsageDescription: Your location is used on this iPhone to calculate prayer times and the Qibla direction, and is never sent to us. Apple Maps sees it only when you search for mosques or halal food.
         UIBackgroundModes:
           - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.fiveskies.ios.refresh-alerts
         NSAlarmKitUsageDescription: Five Skies sets alarms only for the night alarm and adhan alarms you turn on in settings.
+        NSMicrophoneUsageDescription: Five Skies uses the microphone only when you tap Record in pronunciation practice. Your recording stays on this iPhone and is deleted when you leave the screen.
         UIAppFonts:
           - AmiriQuran.ttf
           - CormorantGaramond-Variable.ttf

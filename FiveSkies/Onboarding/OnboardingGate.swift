@@ -111,18 +111,18 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         case .welcome: return "Welcome to Five Skies"
         case .location: return "Times for where you are"
         case .alerts: return "A gentle call to prayer"
-        case .done: return "You are all set"
+        case .done: return "You are set"
         }
     }
 
     var message: String {
         switch self {
         case .welcome:
-            return "Prayer times, the Qibla and the Quran, under a sky that follows your day. Free, with no ads and no account."
+            return "Prayer times, the Qibla and the Quran, under a sky that follows your day. Free, no ads, no account."
         case .location:
             return Self.locationReason
         case .alerts:
-            return "Each prayer has its own alert: sound, silent or off. All five start with sound, and you can change each one any time from the gear on Today."
+            return "An alert at each prayer time, so you do not have to watch the clock. Each can be sound, silent or off. All five start with sound. Change them from the gear on Today."
         case .done:
             return "Tap a prayer on Today when you have prayed it, and watch the sky change through the day."
         }

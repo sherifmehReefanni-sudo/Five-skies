@@ -13,16 +13,27 @@ struct HijriGridSlot: Identifiable, Equatable {
     let cell: HijriDayCell?
 }
 
-/// Pure date conversion for the Hijri calendar screen. Foundation only.
+/// Date conversion for the Hijri calendar screen. Foundation only.
+///
+/// The user's Hijri adjustment (`AppSettings.hijriAdjustment`, set on the Day view) is applied
+/// the way the Day view applies it (`DayHijriDate`): the Gregorian day is moved by that many
+/// days, then read in the Umm al-Qura calendar. It covers `hijriComponents(for:)` and the day
+/// numbers in `slots(forMonthStarting:)`. `hijriMonthTitle(for:)` formats the date it is given,
+/// so callers pass an adjusted date (`adjusted(_:)`), as the calendar screen does.
 struct HijriCalendarMath {
     let gregorian: Calendar
     let hijri: Calendar
+    /// Days added before the Hijri date is read. Within `AppSettings.hijriAdjustmentRange`.
+    let hijriAdjustment: Int
 
     private let hijriMonthFormatter: DateFormatter
     private let gregorianMonthFormatter: DateFormatter
     private let gregorianDayFormatter: DateFormatter
 
-    init(timeZone: TimeZone = .current, locale: Locale = .current) {
+    /// `hijriAdjustment` nil means the saved setting, so the calendar screen, which builds
+    /// this without arguments, follows the Day view's stepper.
+    init(timeZone: TimeZone = .current, locale: Locale = .current, hijriAdjustment: Int? = nil) {
+        self.hijriAdjustment = HijriCalendarMath.clamped(hijriAdjustment ?? HijriCalendarMath.storedAdjustment())
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = timeZone
         gregorian.locale = locale
@@ -36,9 +47,24 @@ struct HijriCalendarMath {
         gregorianDayFormatter = HijriCalendarMath.formatter(calendar: gregorian, locale: locale, template: "MMMM d", format: nil)
     }
 
-    /// Year, month and day of `date` in the Umm al-Qura calendar.
+    /// The saved `settings.hijriAdjustment`, or 0 when it was never set.
+    static func storedAdjustment(defaults: UserDefaults = .standard) -> Int {
+        defaults.object(forKey: AppSettings.Keys.hijriAdjustment) as? Int ?? 0
+    }
+
+    static func clamped(_ adjustment: Int) -> Int {
+        let range = AppSettings.hijriAdjustmentRange
+        return min(max(adjustment, range.lowerBound), range.upperBound)
+    }
+
+    /// `date` moved by the Hijri adjustment, in whole days.
+    func adjusted(_ date: Date) -> Date {
+        gregorian.date(byAdding: .day, value: hijriAdjustment, to: date) ?? date
+    }
+
+    /// Year, month and day of `date` in the Umm al-Qura calendar, with the adjustment applied.
     func hijriComponents(for date: Date) -> DateComponents {
-        hijri.dateComponents([.year, .month, .day], from: date)
+        hijri.dateComponents([.year, .month, .day], from: adjusted(date))
     }
 
     /// The first day of the Gregorian month `offset` months away from the month containing `date`.
@@ -63,7 +89,7 @@ struct HijriCalendarMath {
             let cell = HijriDayCell(
                 date: date,
                 gregorianDay: gregorian.component(.day, from: date),
-                hijriDay: hijri.component(.day, from: date)
+                hijriDay: hijri.component(.day, from: adjusted(date))
             )
             result.append(HijriGridSlot(id: leading + offset, cell: cell))
         }

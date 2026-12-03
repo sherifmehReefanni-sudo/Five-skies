@@ -37,6 +37,11 @@ struct AppPreferencesView: View {
                     .padding(.top, 8)
                 backupCard
 
+                Text("Opening")
+                    .fsSectionHeader()
+                    .padding(.top, 8)
+                IntroSettingsRow()
+
                 Text("Talk to us")
                     .fsSectionHeader()
                     .padding(.top, 8)

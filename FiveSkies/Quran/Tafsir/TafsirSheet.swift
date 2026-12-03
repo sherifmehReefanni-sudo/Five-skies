@@ -51,6 +51,7 @@ struct TafsirSheet: View {
                 if provider != nil, let selected {
                     sourceCard(selected)
                 }
+                listenButton
                 content
                 if provider != nil, let selected {
                     Text(verbatim: selected.creditLine)
@@ -144,6 +145,28 @@ struct TafsirSheet: View {
         .accessibilityIdentifier("tafsirPicker")
     }
 
+    // MARK: - Listen
+
+    private var narrationSource: String? {
+        guard provider != nil, let selected else { return nil }
+        return ListenMoreText.tafsirSourceID(tafsirID: selected.id, sura: sura, ayah: ayah)
+    }
+
+    /// Reads the commentary shown below, as published, one paragraph at a time. Built when
+    /// tapped from the text on screen; no audio and no text is stored. The button leaves the
+    /// screen while another tafsir loads or the sheet closes, and that stops the voice.
+    @ViewBuilder
+    private var listenButton: some View {
+        if let source = narrationSource, case .loaded(let text) = state {
+            ListenMoreButton(
+                title: "Listen in English",
+                identifier: "listen-tafsir",
+                source: source,
+                segments: ListenMoreText.tafsirSegments(text: text)
+            )
+        }
+    }
+
     // MARK: - States
 
     @ViewBuilder
@@ -189,21 +212,12 @@ struct TafsirSheet: View {
                 .moreGlass(.dark, cornerRadius: 20)
                 .accessibilityIdentifier("tafsirError")
             case .loaded(let text):
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(Array(TafsirPlainText.paragraphs(text).enumerated()), id: \.offset) { _, paragraph in
-                        Text(verbatim: paragraph)
-                            .font(.body)
-                            .lineSpacing(6)
-                            .foregroundStyle(FSColor.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .textSelection(.enabled)
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
-                .accessibilityIdentifier("tafsirText")
+                TafsirParagraphs(text: text, source: narrationSource)
+                    .textSelection(.enabled)
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .moreGlass(.dark, cornerRadius: 20)
+                    .accessibilityIdentifier("tafsirText")
             }
         }
     }
@@ -285,5 +299,30 @@ struct TafsirSheet: View {
             }
         }
         return "The tafsir could not be loaded. Try again."
+    }
+}
+
+/// The commentary one paragraph at a time, with a soft highlight behind the paragraph the
+/// voice is reading. The strings shown are the same ones as before narration was added.
+private struct TafsirParagraphs: View {
+    let text: String
+    /// The narration source of this commentary, or nil when it cannot be read aloud.
+    let source: String?
+
+    @ObservedObject private var narration = NarrationPlayer.shared
+
+    var body: some View {
+        let spokenID = source.flatMap { narration.currentSegmentID(for: $0) }
+        return VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(TafsirPlainText.paragraphs(text).enumerated()), id: \.offset) { index, paragraph in
+                Text(verbatim: paragraph)
+                    .font(.body)
+                    .lineSpacing(6)
+                    .foregroundStyle(FSColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .narrationHighlight(spokenID == ListenMoreText.tafsirParagraphID(index))
+            }
+        }
     }
 }
