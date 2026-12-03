@@ -4,6 +4,7 @@ import SwiftUI
 /// in the player. Tap it to open the full player. The credit line is always on it (D9).
 struct NowPlayingBar: View {
     @EnvironmentObject private var player: ListenPlayer
+    @Environment(\.ambientMotionEnabled) private var ambientMotion
 
     let item: NowPlayingItem
     let onOpen: () -> Void
@@ -12,11 +13,11 @@ struct NowPlayingBar: View {
         HStack(spacing: 12) {
             Button(action: onOpen) {
                 HStack(spacing: 12) {
-                    ListenArtwork(isPlaying: player.state == .playing, size: 46)
+                    playingMark
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
                             Text(verbatim: item.chapterName)
-                                .font(.headline.weight(.bold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(FSColor.text)
                                 .lineLimit(1)
                             if player.isWaitingForListener {
@@ -25,14 +26,14 @@ struct NowPlayingBar: View {
                         }
                         // The reciter credit always stays in view (D9); the meaning line joins it while it is read.
                         Text(verbatim: item.credit)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .font(.caption)
+                            .foregroundStyle(FSColor.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         if let meaning = player.speakingMeaning {
                             Text(verbatim: ListenMeaningText.label(for: meaning))
-                                .font(.caption2.weight(.heavy))
-                                .foregroundStyle(MorePalette.gold)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(FSColor.accentSmallText)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                                 .accessibilityIdentifier("nowPlayingMeaning")
@@ -47,19 +48,13 @@ struct NowPlayingBar: View {
             .accessibilityHint("Shows the playing ayah, or the player when you are already there")
             .accessibilityIdentifier("nowPlayingOpen")
 
-            ListenPlayPauseButton(size: 44, identifier: "nowPlayingPlayPause")
+            ListenPlayPauseButton(size: 48, identifier: "nowPlayingPlayPause")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        // The solid panel colour, so rows scrolling underneath never show through the text.
+        .quranFloatingBar()
         .overlay(alignment: .bottom) {
             progressLine
         }
-        // A solid frosted backing first, so rows scrolling underneath never show through the text.
-        .background(
-            RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                .fill(.ultraThickMaterial)
-        )
-        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nowPlayingBar")
     }
@@ -73,17 +68,33 @@ struct NowPlayingBar: View {
         return parts.joined(separator: ", ")
     }
 
+    /// The small level meter while audio plays and motion is allowed; a still headphones glyph
+    /// in the same space otherwise, so the text never jumps.
+    private var playingMark: some View {
+        ZStack {
+            if player.state == .playing && ambientMotion {
+                QuranLevelMeter()
+            } else {
+                Image(systemName: "headphones")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.accent)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .accessibilityHidden(true)
+    }
+
     /// A thin gold line along the bottom edge showing how far into the surah playback is.
     private var progressLine: some View {
         GeometryReader { proxy in
             let fraction = player.duration > 0 ? min(1, max(0, player.position / player.duration)) : 0
             Capsule()
-                .fill(MorePalette.gold)
+                .fill(FSColor.accent)
                 .frame(width: proxy.size.width * CGFloat(fraction), height: 2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(height: 2)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, MoreMetrics.panelRadius)
         .padding(.bottom, 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

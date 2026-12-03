@@ -25,8 +25,8 @@ struct QuranGoToSheet: View {
                     Button("Cancel") {
                         dismiss()
                     }
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(MorePalette.gold)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(FSColor.accent)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("goToCancel")
                 }
@@ -45,7 +45,7 @@ struct QuranGoToSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 8)
-                .background(FSColor.ground.opacity(0.7).ignoresSafeArea())
+                .background(FSColor.ground.opacity(0.92).ignoresSafeArea())
         }
         .quranSkyBackground()
         .sensoryFeedback(.selection, trigger: goCount)
@@ -60,14 +60,16 @@ struct QuranGoToSheet: View {
         HStack(spacing: 10) {
             Image(systemName: "arrow.turn.down.right")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accent)
                 .accessibilityHidden(true)
             TextField(
                 "Go to",
                 text: $text,
                 prompt: Text(QuranGoTo.hint).foregroundStyle(FSColor.secondary)
             )
-            .font(.body.weight(.semibold))
+            .font(.body)
+            .foregroundStyle(FSColor.text)
+            .tint(FSColor.accent)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .submitLabel(.go)
@@ -82,7 +84,7 @@ struct QuranGoToSheet: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.body)
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
@@ -93,7 +95,7 @@ struct QuranGoToSheet: View {
         .padding(.leading, 16)
         .padding(.trailing, text.isEmpty ? 16 : 4)
         .frame(minHeight: 52)
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
     }
 
     // MARK: - Results
@@ -117,8 +119,8 @@ struct QuranGoToSheet: View {
             Text(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                  ? "Type a surah and ayah, a surah name, a page or a juz."
                  : "Nothing found yet. Try 2:255, Yasin, page 50 or juz 30.")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(FSColor.secondary)
                 .padding(.horizontal, 4)
                 .accessibilityIdentifier("goToHelp")
         }
@@ -134,27 +136,27 @@ struct QuranGoToSheet: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title)
-                        .font(.headline.weight(.bold))
+                        .fsDisplayFont(size: 21, relativeTo: .headline)
                         .foregroundStyle(FSColor.text)
                     if !detail.isEmpty {
                         Text(verbatim: detail)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .font(.caption)
+                            .foregroundStyle(FSColor.secondary)
                     }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .moreGlass(.light, cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .moreGlass(.light, cornerRadius: MoreMetrics.controlRadius)
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier("goToSuggestion-\(index)")
@@ -168,12 +170,12 @@ struct QuranGoToSheet: View {
             go(parsed)
         } label: {
             Text("Go")
-                .font(.headline.weight(.heavy))
-                .foregroundStyle(MorePalette.ink)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(FSColor.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(MorePalette.goldGradient)
+                    RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
+                        .fill(FSColor.accent)
                 )
         }
         .buttonStyle(PressScaleButtonStyle())

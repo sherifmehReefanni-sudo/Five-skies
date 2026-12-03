@@ -3,7 +3,9 @@ import SwiftUI
 /// One Hisn al-Muslim entry in full (Fable, Dec 1): the chapter title as published, the Arabic body in
 /// the plain system Arabic font (never the Quran font) with its instructions as their own smaller block,
 /// then the English blocks in the order sent, then "As published by sunnah.com" and "From sunnah.com"
-/// linking to the entry's page. No grade line (the API gives none), no audio, no read-aloud voice.
+/// linking to the entry's page. No grade line (the API gives none) and no recorded audio.
+/// "Listen in English" (round D1) reads only the blocks sunnah.com marks as translation, with the
+/// iPhone voice: never the Arabic, the transliteration or the reference line.
 struct HisnEntryContent: View {
     let hadith: Hadith
     /// The chapter screen shows its title once at the top, so it hides the title on each entry.
@@ -51,6 +53,17 @@ struct HisnEntryContent: View {
                 }
             }
             .textSelection(.enabled)
+
+            NarrationListenControl(
+                title: "Listen in English",
+                source: NarrationText.hadithSourceID(
+                    collection: HisnCatalog.collection,
+                    number: hadith.hadithNumber,
+                    urn: hadith.english?.urn
+                ),
+                segments: NarrationText.hadithSegments(englishHTML: hadith.english?.body, isHisn: true),
+                stopsOnDisappear: true
+            )
 
             Text(HadithCopy.credit(for: HisnCatalog.collection))
                 .font(.footnote.weight(.semibold))

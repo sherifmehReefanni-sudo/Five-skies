@@ -34,7 +34,7 @@ struct QuranPlayBar: View {
                     NowPlayingBar(item: item, onOpen: { openFromBar(item) })
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .sensoryFeedback(.impact(weight: .light), trigger: taps)
         }
@@ -65,40 +65,35 @@ struct QuranPlayBar: View {
             model.play(chapter: chapter, name: name, on: player)
         } label: {
             HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(MorePalette.goldGradient)
-                    if isFetching {
-                        ProgressView()
-                            .tint(MorePalette.ink)
-                    } else {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 17, weight: .heavy))
-                            .foregroundStyle(MorePalette.ink)
-                            .offset(x: 1.5)
-                    }
-                }
-                .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Play this surah")
-                        .font(.headline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.text)
                     Text(verbatim: credit)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .font(.caption)
+                        .foregroundStyle(FSColor.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
+                .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
+                ZStack {
+                    Circle()
+                        .fill(FSColor.accent)
+                    if isFetching {
+                        ProgressView()
+                            .tint(FSColor.onAccent)
+                    } else {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 17, weight: .heavy))
+                            .foregroundStyle(FSColor.onAccent)
+                            .offset(x: 1.5)
+                    }
+                }
+                .frame(width: 48, height: 48)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .fill(.ultraThickMaterial)
-            )
-            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
-            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+            .quranFloatingBar()
+            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isFetching)
@@ -118,8 +113,8 @@ struct QuranPlayBar: View {
                 taps += 1
                 model.retry(on: player)
             }
-            .font(.subheadline.weight(.heavy))
-            .foregroundStyle(MorePalette.gold)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(FSColor.accent)
             .accessibilityHint("Tries this surah again")
             .accessibilityIdentifier("listenProblemRetry")
             Button {
@@ -127,7 +122,7 @@ struct QuranPlayBar: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
@@ -136,11 +131,7 @@ struct QuranPlayBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
-                .fill(.ultraThickMaterial)
-        )
-        .moreGlass(.dark, cornerRadius: MoreMetrics.controlRadius)
+        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("listenProblem")
     }
@@ -159,13 +150,12 @@ struct QuranReciterRow: View {
                 ProgressView()
                     .tint(FSColor.accent)
                 Text("Loading reciters")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .font(.subheadline)
+                    .foregroundStyle(FSColor.secondary)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("listenRecitersLoading")
         case .failed:
@@ -189,28 +179,26 @@ struct QuranReciterRow: View {
         Button(action: onChange) {
             HStack(spacing: 12) {
                 Image(systemName: "headphones")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(MorePalette.gold)
-                    .frame(width: 26, height: 26)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.accentSmallText)
+                    .frame(width: ReaderOrnament.markerSize)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     MoreCaption(text: "Reciter")
                     Text(verbatim: reciter.name)
-                        .font(.headline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 8)
                 Text("Change")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(MorePalette.gold)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.accentSmallText)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
-            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(Text(verbatim: "Reciter, \(ListenReciterPicker.accessibilityName(reciter))"))
@@ -221,20 +209,21 @@ struct QuranReciterRow: View {
     private func retryRow(message: String, identifier: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "headphones")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(FSColor.secondary)
+                .frame(width: ReaderOrnament.markerSize)
                 .accessibilityHidden(true)
             Text(verbatim: message)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .font(.subheadline)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button {
                 model.reload()
             } label: {
                 Text("Retry")
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(MorePalette.gold)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(FSColor.accentSmallText)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
@@ -243,9 +232,8 @@ struct QuranReciterRow: View {
             .accessibilityHint("Loads the reciters again")
             .accessibilityIdentifier("\(identifier)Retry")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
@@ -272,14 +260,16 @@ struct QuranSurahPlayButton: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(isCurrent ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.emphasisFill))
+                    .fill(isCurrent ? FSColor.accent : Color.clear)
+                Circle()
+                    .strokeBorder(isCurrent ? Color.clear : FSColor.hairline, lineWidth: 1)
                 if isFetching {
                     ProgressView()
                         .tint(isCurrent ? FSColor.onAccent : FSColor.accent)
                 } else {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 14, weight: .heavy))
-                        .foregroundStyle(isCurrent ? MorePalette.ink : MorePalette.gold)
+                        .foregroundStyle(isCurrent ? FSColor.onAccent : FSColor.accent)
                         .offset(x: isPlaying ? 0 : 1)
                 }
             }
@@ -291,6 +281,48 @@ struct QuranSurahPlayButton: View {
         .accessibilityLabel(Text(verbatim: "\(isPlaying ? "Pause" : "Play") \(sura.transliteratedName)"))
         .accessibilityValue(Text(isFetching ? "Loading" : (isCurrent && player.state == .paused ? "Paused" : "")))
         .accessibilityIdentifier("quranPlay-\(sura.number)")
+    }
+}
+
+/// Five small bars that rise and fall while a surah plays, as in the reader mockups.
+/// Shown only while audio is playing and ambient motion is on (`MotionPolicy`), so with
+/// Reduce Motion or the still screenshot mode the bar shows a plain headphones glyph instead.
+struct QuranLevelMeter: View {
+    static let barCount = 5
+    static let height: CGFloat = 16
+
+    /// The height of one bar as a share of the full height, from 0.35 to 1.
+    /// Each bar runs the same one second wave, a little later than the bar before it.
+    static func level(bar: Int, time: Double) -> Double {
+        0.35 + 0.65 * MotionWave.breath(time, period: 1, offset: -0.15 * Double(bar))
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(0..<Self.barCount, id: \.self) { bar in
+                    Capsule()
+                        .fill(FSColor.accent)
+                        .frame(width: 3, height: Self.height * CGFloat(Self.level(bar: bar, time: time)))
+                }
+            }
+            .frame(height: Self.height, alignment: .bottom)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// The floating bar of the Quran tab and the reader: the skin's panel colour, a hairline
+    /// edge, a soft shadow and the largest of the three radii.
+    func quranFloatingBar() -> some View {
+        self
+            .padding(.leading, 18)
+            .padding(.trailing, 10)
+            .padding(.vertical, 8)
+            .frame(minHeight: 64)
+            .moreGlass(.light, cornerRadius: MoreMetrics.panelRadius)
     }
 }
 

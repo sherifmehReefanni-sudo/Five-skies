@@ -152,6 +152,10 @@ final class LiveMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerDe
     /// Nil when the device has no English voice.
     static func englishVoice() -> AVSpeechSynthesisVoice? {
         let voices = installedEnglishVoices()
+        if let saved = NarrationVoice.savedIdentifier(),
+           let chosen = voices.first(where: { $0.identifier == saved }) {
+            return chosen
+        }
         let candidates = voices.map(Self.candidate)
         guard let best = ListenMeaningText.bestVoice(candidates, preferred: Locale.preferredLanguages) else {
             return nil

@@ -11,6 +11,9 @@ struct StoryReaderView: View {
     let onOpen: (QuranReaderTarget) -> Void
 
     @ObservedObject private var store = StoriesStore.shared
+    /// Reads the story aloud in English with the iPhone voice (FiveSkies/Narration).
+    @ObservedObject private var narration = NarrationPlayer.shared
+    @Environment(\.motionEnabled) private var motionEnabled
     @State private var didResume = false
 
     init(
@@ -33,6 +36,15 @@ struct StoryReaderView: View {
 
     private var reviewed: Bool {
         store.document?.reviewed ?? false
+    }
+
+    private var narrationSource: String {
+        NarrationText.storySourceID(collection: collectionID, story: story.id)
+    }
+
+    /// The id of the title, heading or paragraph being read aloud, or nil.
+    private var spokenID: String? {
+        narration.currentSegmentID(for: narrationSource)
     }
 
     var body: some View {
@@ -61,10 +73,39 @@ struct StoryReaderView: View {
             .onAppear {
                 resume(proxy)
             }
+            .onChange(of: spokenID) { _, id in
+                follow(id, proxy)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if narration.isActive(for: narrationSource) {
+                NarrationControlBar(source: narrationSource)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+                    .padding(.bottom, 8)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                    .background(FSColor.ground)
+            }
         }
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("storyReader")
+        .onDisappear {
+            narration.stop(ifSource: narrationSource)
+        }
+    }
+
+    /// Keeps the part being read aloud in view.
+    private func follow(_ id: String?, _ proxy: ScrollViewProxy) {
+        guard let id else { return }
+        if motionEnabled {
+            withAnimation(.easeInOut(duration: 0.35)) {
+                proxy.scrollTo(id, anchor: .center)
+            }
+        } else {
+            proxy.scrollTo(id, anchor: .center)
+        }
     }
 
     static func sectionID(_ index: Int) -> String {
@@ -101,6 +142,8 @@ struct StoryReaderView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("storyTitle")
+                .narrationHighlight(spokenID == NarrationText.storyTitleID)
+                .id(NarrationText.storyTitleID)
             if let subtitle = story.subtitle, !subtitle.isEmpty {
                 Text(verbatim: subtitle)
                     .font(.title3.weight(.semibold))
@@ -112,6 +155,13 @@ struct StoryReaderView: View {
                     .font(.caption.weight(.heavy))
                     .foregroundStyle(FSColor.accentSmallText)
             }
+            // The control bar is pinned at the bottom of the screen while the story is read.
+            NarrationListenControl(
+                title: "Listen",
+                source: narrationSource,
+                segments: NarrationText.storySegments(story),
+                inlineControls: false
+            )
         }
     }
 
@@ -124,6 +174,8 @@ struct StoryReaderView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("storyHeading-\(index)")
+                    .narrationHighlight(spokenID == NarrationText.storyHeadingID(section: index))
+                    .id(NarrationText.storyHeadingID(section: index))
             }
             ForEach(Array(section.paragraphs.enumerated()), id: \.offset) { paragraphIndex, paragraph in
                 VStack(alignment: .leading, spacing: 10) {
@@ -134,6 +186,8 @@ struct StoryReaderView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("storyParagraph-\(index)-\(paragraphIndex)")
+                        .narrationHighlight(spokenID == NarrationText.storyParagraphID(section: index, paragraph: paragraphIndex))
+                        .id(NarrationText.storyParagraphID(section: index, paragraph: paragraphIndex))
                     if !paragraph.refs.isEmpty {
                         StoryRefChips(
                             refs: paragraph.refs,

@@ -223,6 +223,14 @@ struct HadithDetailView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hadithGrade")
         }
+        // Reads only the English translation paragraphs shown above, as published: never the
+        // Arabic and never the grade line. Built when tapped and not stored (FiveSkies/Narration).
+        NarrationListenControl(
+            title: "Listen in English",
+            source: NarrationText.hadithSourceID(collection: collection, number: requestedNumber, urn: english.urn),
+            segments: NarrationText.hadithSegments(englishHTML: english.body, isHisn: false),
+            stopsOnDisappear: true
+        )
     }
 
     /// A chapter title read through `HadithMarkup` (words kept, link addresses dropped), or nil when empty.
