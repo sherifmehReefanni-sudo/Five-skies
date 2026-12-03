@@ -779,3 +779,5 @@ Open:
 - Stories are deployed on the relay (Reef ran `18_Deploy_Stories.bat`, Dec 2, 19:40 ET): 12 items, reviewed false.
 
 Open: TestFlight build with D2 needs Reef's yes. Reader still boxes each ayah (the mockups drop the box; Fable checkpoint 1 before changing). Verifier pass on the stories text. Results of the adhan sound test and `17_Probe_Sunnah_Tafsir.bat`. Share card meaning licence question. Adhan commissioning: candidates listed to Reef, no one contacted.
+
+Build 21 (rounds D1 and D2) uploaded to TestFlight with Reef's yes (Dec 2, 2026, 20:55 ET, run 47014450645). The outside tester group stays on build 17.
