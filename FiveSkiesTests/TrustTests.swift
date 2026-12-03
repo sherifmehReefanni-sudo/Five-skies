@@ -229,7 +229,7 @@ final class TrustTests: XCTestCase {
         let data = try XCTUnwrap(store.values[BackupService.cloudKey])
         let object = try JSONSerialization.jsonObject(with: data)
         let json = try XCTUnwrap(object as? [String: Any])
-        XCTAssertEqual(json["version"] as? Int, 1)
+        XCTAssertEqual(json["version"] as? Int, 3)
         XCTAssertNotNil(json["createdAt"] as? String)
         XCTAssertNotNil(json["payload"] as? String)
         XCTAssertGreaterThan(store.synchronizeCount, 0)

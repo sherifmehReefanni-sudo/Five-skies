@@ -92,7 +92,7 @@ enum ReadingPace {
     static let quick = 60
     static let choices = [slow, steady, quick]
     /// Words on an average page of the bundled text: 82,459 words over 604 pages.
-    static let averageWordsPerPage = 137
+    static let averageWordsPerPage = 129
 
     static func title(_ wordsPerMinute: Int) -> String {
         switch wordsPerMinute {
