@@ -68,7 +68,7 @@ private func placeholderItems(_ ids: [String], log: QueueLog) -> [NarrationQueue
     ids.map { placeholderItem($0, log: log) }
 }
 
-private func source(_ item: String, queue: String = "list") -> String {
+@MainActor private func source(_ item: String, queue: String = "list") -> String {
     NarrationQueue.sourceID(queue: queue, item: item)
 }
 
@@ -423,7 +423,7 @@ final class NarrationQueueTests: XCTestCase {
         XCTAssertEqual(NarrationQueueBuilder.firstUnread([]), 0)
     }
 
-    func testQueueAndSourceIDs() {
+    @MainActor func testQueueAndSourceIDs() {
         XCTAssertEqual(NarrationQueueBuilder.storiesQueueID(collection: "sample"), "stories:sample")
         XCTAssertTrue(NarrationQueueBuilder.storiesQueueID(collection: "sample").hasPrefix(NarrationQueueBuilder.storiesQueuePrefix))
         XCTAssertNotEqual(
