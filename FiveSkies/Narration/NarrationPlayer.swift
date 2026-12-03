@@ -271,11 +271,9 @@ final class NarrationPlayer: ObservableObject {
         // With the studio voice built in, one engine chooses per segment between it and the
         // Apple voice, and falls back to the Apple voice on any error.
         let store = StudioVoiceStore.shared
+        // The model runner is shared with the Quran meaning reader, so the model loads once.
         let studio = StudioVoiceEngine(
-            synthesizer: StudioVoiceSupport.makeSynthesizer(
-                directory: store.root,
-                voiceStyleURL: store.voiceStyleURL
-            ),
+            synthesizer: StudioVoiceSupport.sharedSynthesizer,
             isInstalled: { StudioVoiceStore.shared.isReady }
         )
         let player = NarrationPlayer(
@@ -383,7 +381,7 @@ final class NarrationPlayer: ObservableObject {
 
     /// True when the listener chose the studio voice and it is downloaded.
     var usesStudioVoice: Bool {
-        NarrationVoice.isStudio(savedVoiceID) && studioIsReady()
+        StudioVoice.isChosenAndReady(saved: savedVoiceID, isReady: studioIsReady())
     }
 
     /// What `engine.speak` is asked to read with: the studio voice when chosen and ready,

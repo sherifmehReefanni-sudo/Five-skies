@@ -78,6 +78,12 @@ enum StudioVoice {
         case .paragraph: return paragraphPause
         }
     }
+
+    /// The one rule for "read with the studio voice": the listener chose it and its files are
+    /// downloaded. Used by `NarrationPlayer` and by the Quran meaning reader.
+    static func isChosenAndReady(saved: String?, isReady: Bool) -> Bool {
+        NarrationVoice.isStudio(saved) && isReady
+    }
 }
 
 // MARK: - State machine

@@ -390,6 +390,7 @@ struct ListenPlayModesSection: View {
                 identifier: "playerReadMeaning"
             )
             .accessibilityHint(Text(meaningHint(timingsAvailable: available)))
+            ListenMeaningVoiceRow()
             if !available {
                 HStack(spacing: 10) {
                     Image(systemName: "info.circle")
@@ -519,6 +520,55 @@ struct ListenPlayModesSection: View {
         Divider()
             .overlay(FSColor.hairline)
             .padding(.leading, 52)
+    }
+}
+
+/// One line under "Read the meaning after each ayah": which voice reads it, and a button that
+/// opens the app's one voice picker (`NarrationVoicePickerView`), where the studio voice can
+/// be downloaded and chosen.
+private struct ListenMeaningVoiceRow: View {
+    @ObservedObject private var narration = NarrationPlayer.shared
+    /// Watched so the line changes when the studio voice finishes downloading or is deleted.
+    @ObservedObject private var studio = StudioVoiceStore.shared
+    @State private var showsVoices = false
+
+    private var status: String {
+        ListenMeaningText.voiceStatus(
+            usesStudio: StudioVoice.isChosenAndReady(saved: narration.savedVoiceID, isReady: studio.isReady),
+            appleVoiceName: narration.currentVoice?.name
+        )
+    }
+
+    var body: some View {
+        Button {
+            narration.refreshVoices()
+            showsVoices = true
+        } label: {
+            HStack(spacing: 8) {
+                Text(verbatim: status)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(MorePalette.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Text(verbatim: "Change")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(MorePalette.gold)
+            }
+            .padding(.leading, 52)
+            .padding(.trailing, 16)
+            .padding(.bottom, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: status))
+        .accessibilityHint(Text(verbatim: "Opens the list of voices"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("playerMeaningVoice")
+        .sheet(isPresented: $showsVoices) {
+            NarrationVoicePickerView()
+        }
     }
 }
 

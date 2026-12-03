@@ -45,6 +45,88 @@ enum StudioVoiceSupport {
         return nil
         #endif
     }
+
+    /// The one model runner for the app, or nil on a build without the package. The narrator
+    /// and the Quran meaning reader both use it, so the model is in memory once.
+    @MainActor
+    static let sharedSynthesizer: StudioVoiceWarmSynthesizer? = {
+        let store = StudioVoiceStore.shared
+        guard let base = makeSynthesizer(directory: store.root, voiceStyleURL: store.voiceStyleURL) else {
+            return nil
+        }
+        return StudioVoiceWarmSynthesizer(base: base)
+    }()
+}
+
+/// Wraps a model runner and remembers whether the model is loaded ("warm"): true after any
+/// sound was made, false again after `unload()`. `warmUp()` loads the model in the background
+/// by making one short neutral sentence and dropping the sound, so a caller that must not wait
+/// (the Quran meaning reader) can use the Apple voice until the studio voice is warm.
+final class StudioVoiceWarmSynthesizer: StudioVoiceSynthesizing, @unchecked Sendable {
+    private let base: StudioVoiceSynthesizing
+    private let phrase: String
+    private let lock = NSLock()
+    private var warm = false
+    private var warming = false
+    private var warmUpFailures = 0
+
+    /// A neutral sentence, never religious text. Its sound is dropped.
+    static let warmUpPhrase = "This is how this voice sounds."
+
+    init(base: StudioVoiceSynthesizing, phrase: String = StudioVoiceWarmSynthesizer.warmUpPhrase) {
+        self.base = base
+        self.phrase = phrase
+    }
+
+    /// True when the model is loaded, so the next sound comes without the loading wait.
+    var isWarm: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return warm
+    }
+
+    func audio(for text: String, speed: Float) async throws -> Data {
+        let sound = try await base.audio(for: text, speed: speed)
+        setWarm(true)
+        return sound
+    }
+
+    func unload() async {
+        setWarm(false)
+        await base.unload()
+    }
+
+    /// Starts loading the model off the main thread. Does nothing when it is warm, when a
+    /// warm-up is under way, or after `StudioVoice.failureLimit` warm-ups failed in this run.
+    func warmUp() {
+        guard beginWarmUp() else { return }
+        let phrase = self.phrase
+        Task.detached(priority: .utility) { [self] in
+            let made = try? await self.audio(for: phrase, speed: 1)
+            self.endWarmUp(succeeded: made != nil)
+        }
+    }
+
+    private func setWarm(_ value: Bool) {
+        lock.lock()
+        warm = value
+        lock.unlock()
+    }
+
+    private func beginWarmUp() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !warm, !warming, warmUpFailures < StudioVoice.failureLimit else { return false }
+        warming = true
+        return true
+    }
+
+    private func endWarmUp(succeeded: Bool) {
+        lock.lock()
+        warming = false
+        if !succeeded { warmUpFailures += 1 }
+        lock.unlock()
+    }
 }
 
 #if canImport(FluidAudio)
