@@ -12,6 +12,18 @@
         "fajr": null,
         "opening": "adhan-chime-20.caf"
       }
+    },
+    {
+      "id": "fouad-adan",
+      "name": "Fouad Adan",
+      "kind": "adhan",
+      "credit": "Adhan recited by Fouad Adan. From the Internet Archive item \"Adhan Fouad Adan\" (archive.org/details/AdanAlfajrFouadAdan). Silence trimmed; the opening is a shortened clip.",
+      "licence": "Marked Public Domain Mark 1.0 by the uploader.",
+      "files": {
+        "full": "fouad-adan-full.caf",
+        "fajr": null,
+        "opening": "fouad-adan-opening.caf"
+      }
     }
   ]
 }

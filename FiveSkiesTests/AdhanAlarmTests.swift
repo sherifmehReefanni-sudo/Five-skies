@@ -163,13 +163,13 @@ final class AdhanAlarmTests: XCTestCase {
         XCTAssertNil(AdhanSoundSet(full: nil, fajr: nil, opening: "open.caf").fullFile(for: .asr))
     }
 
-    func testBundledManifestShipsOnlyTheChime() throws {
+    func testBundledManifestShipsTheChimeAndOneAdhan() throws {
         let bundle = Bundle(for: AppSettings.self)
         let url = try XCTUnwrap(bundle.url(forResource: AdhanVoiceManifest.fileName, withExtension: AdhanVoiceManifest.fileExtension))
         let manifest = try XCTUnwrap(AdhanVoiceManifest.decode(try Data(contentsOf: url)))
-        XCTAssertEqual(manifest.voices.map { $0.id }, [AdhanVoice.chimeID])
+        XCTAssertEqual(manifest.voices.map { $0.id }, [AdhanVoice.chimeID, "fouad-adan"])
         XCTAssertEqual(manifest.voices.first?.name, "Chime")
-        XCTAssertFalse(manifest.voices.contains { $0.isAdhan })
+        XCTAssertEqual(manifest.voices.filter { $0.isAdhan }.count, 1)
 
         let catalog = AdhanVoiceCatalog.live(bundle: bundle)
         let chime = try XCTUnwrap(catalog.voice(id: AdhanVoice.chimeID))
@@ -177,7 +177,7 @@ final class AdhanAlarmTests: XCTestCase {
         XCTAssertNotNil(sounds.full)
         XCTAssertNotNil(sounds.opening)
         XCTAssertNil(sounds.fajr)
-        XCTAssertFalse(catalog.hasAdhanRecording)
+        XCTAssertTrue(catalog.hasAdhanRecording)
     }
 
     func testComingNoteWording() {
