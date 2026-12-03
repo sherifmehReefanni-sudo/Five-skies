@@ -767,3 +767,15 @@ Open:
 - Fable checkpoint 2: may a translation's text go on a shared image? Read the QF terms before building the share card meaning line.
 - Round D2: four tabs (Today, Quran, Learn, You; Qibla as a Today button), Learn in three groups, one settings screen, convert the `.white` uses to FSSkin tokens screen by screen, then flip `windowFollowsSkin`. Tasbih meanings go into the draft content, not the screen.
 - Seen in screenshots: the day card sits on top of the skyline on Today.
+
+## Round D2 built (Dec 2, 2026, 21:20 ET, Fable with agents). CI green on c5513a9. Build 20 (round D1) is on TestFlight; D2 is not yet.
+
+- Four tabs: Today, Quran, Learn, You (`MoreTabView`, titled "You"). Qibla opens from `todayQiblaButton` on Today as a full screen cover (`qiblaDone`). `-FSOpenTab <qibla|more|...>` for tests.
+- One settings home (`Settings/SettingsHomeView.swift`): rows `settingsHomePrayer` (SettingsView, now `isPushed`) and `settingsHomeApp` (AppPreferencesView). Opened by Today's gear and the You tile. Known gap: opened from You, "Match your mosque" uses the Makkah fallback place.
+- Learn in three groups (`learnGroup-start`, `-quranTools`, `-library`).
+- Today: day cards moved to `Today/TodayDayCards.swift`, on the ground above the prayer list. `DayCards/DayCardsView.swift` is now unused and can be deleted.
+- Light skin on every screen: `FiveSkies/Design/FSColor.swift` holds colours that follow the window scheme; `MorePalette`, `MoreSky`, `moreGlass`, `QuranPalette`, `TrackerPalette` now point at them; `windowFollowsSkin` is true. Kept on a sky with light text: Qibla, onboarding, the day view sheet, share images, wallpapers. `MorePalette.ink` now means text on an accent fill.
+- UI tests pass `-FSSkin iznik` on every launch; `today-mihrab` is the one dark screenshot, so the dark skin is UNSEEN on every screen but Today since the conversion. Add Mihrab screenshots for the main screens next.
+- Stories are deployed on the relay (Reef ran `18_Deploy_Stories.bat`, Dec 2, 19:40 ET): 12 items, reviewed false.
+
+Open: TestFlight build with D2 needs Reef's yes. Reader still boxes each ayah (the mockups drop the box; Fable checkpoint 1 before changing). Verifier pass on the stories text. Results of the adhan sound test and `17_Probe_Sunnah_Tafsir.bat`. Share card meaning licence question. Adhan commissioning: candidates listed to Reef, no one contacted.
