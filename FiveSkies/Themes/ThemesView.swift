@@ -21,7 +21,9 @@ struct ThemesView: View {
 
     var body: some View {
         ZStack {
-            SkyView(phase: .isha, showsCelestial: false)
+            // The page follows the skin. The theme and wallpaper previews below stay fixed pictures of skies.
+            Color.clear
+                .moreSkyBackground(.more)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     MoreScreenTitle(text: "Themes", identifier: "themesTitle")
@@ -49,11 +51,11 @@ struct ThemesView: View {
                     .moreGlass(.dark, cornerRadius: 24)
                     .background(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(MorePalette.ink.opacity(0.92))
+                            .fill(FSColor.ground.opacity(0.92))
                     )
                     .padding(.top, 8)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(MorePalette.primaryText)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
@@ -83,11 +85,11 @@ struct ThemesView: View {
                 ForEach(FSAppearance.allCases) { choice in
                     Text(choice.label)
                         .font(.footnote.weight(choice == appearance ? .heavy : .medium))
-                        .foregroundStyle(choice == appearance ? Color.white : MorePalette.secondaryText)
+                        .foregroundStyle(choice == appearance ? MorePalette.primaryText : MorePalette.secondaryText)
                 }
             }
             .accessibilityElement(children: .combine)
-            Text("Light changes the Today screen for now. Other screens stay dark until they are redesigned.")
+            Text("Light is Iznik. Dark is Mihrab.")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(MorePalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -137,9 +139,9 @@ struct ThemesView: View {
             }
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(MorePalette.ink.opacity(0.55)))
+            .background(shape.fill(FSColor.panel))
             .overlay(
-                shape.strokeBorder(selected ? MorePalette.gold : Color.white.opacity(0.22), lineWidth: selected ? 2 : 1)
+                shape.strokeBorder(selected ? MorePalette.gold : FSColor.hairline, lineWidth: selected ? 2 : 1)
             )
             .shadow(color: selected ? MorePalette.gold.opacity(0.3) : .clear, radius: 14, y: 10)
             .contentShape(shape)
@@ -162,7 +164,7 @@ struct ThemesView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        .strokeBorder(FSColor.hairline, lineWidth: 1)
                 )
                 .accessibilityHidden(true)
             Text(wallpaper.title)

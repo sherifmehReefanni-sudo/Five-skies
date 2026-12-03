@@ -24,20 +24,26 @@ final class QiblaUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Qibla is no longer a tab. The old tab name still opens it, over Today (`-FSOpenTab qibla`).
     @MainActor
     func testLocatingStateShowsBeforeAnyDirection() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "dhuhr", "-FSQiblaLocating"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr", "-FSQiblaLocating", "-FSOpenTab", "qibla"]
         app.launch()
-        let tab = app.tabBars.buttons["Qibla"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 20), "Qibla tab button did not appear")
-        tab.tap()
+        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 20), "The tab bar did not appear")
+        XCTAssertFalse(app.tabBars.buttons["Qibla"].exists, "Qibla should not be a tab")
         XCTAssertTrue(
             app.descendants(matching: .any)["qiblaLocating"].waitForExistence(timeout: 20),
             "Locating state did not appear"
         )
         XCTAssertFalse(app.staticTexts["qiblaBearing"].exists, "No direction is shown while locating")
         attachScreenshot(named: "qibla-locating")
+
+        // Done goes back to Today.
+        let done = app.buttons["qiblaDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The Qibla screen has no Done button")
+        done.tap()
+        XCTAssertTrue(app.buttons["todayQiblaButton"].waitForExistence(timeout: 10), "Done did not return to Today")
         app.terminate()
     }
 
@@ -45,14 +51,16 @@ final class QiblaUITests: XCTestCase {
     private func launchQibla(heading: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
+            "-FSSkin", "iznik",
             "-FSFixedPhase", "asr",
             "-FSFixedCoordinate", "40.7128,-74.0060",
             "-FSFixedHeading", heading
         ]
         app.launch()
-        let tab = app.tabBars.buttons["Qibla"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 20), "Qibla tab button did not appear")
-        tab.tap()
+        // Qibla opens from its button on Today.
+        let open = app.buttons["todayQiblaButton"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "The Qibla button on Today did not appear")
+        open.tap()
         XCTAssertTrue(app.staticTexts["qiblaTitle"].waitForExistence(timeout: 20), "Qibla screen did not appear")
         return app
     }

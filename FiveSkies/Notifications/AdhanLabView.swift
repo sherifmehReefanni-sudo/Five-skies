@@ -72,9 +72,9 @@ struct AdhanLabView: View {
         ZStack {
             LinearGradient(
                 stops: [
-                    .init(color: Color(hex: 0x050B24), location: 0),
-                    .init(color: Color(hex: 0x141E55), location: 0.45),
-                    .init(color: Color(hex: 0x3A2A6A), location: 1)
+                    .init(color: MoreTone.color(dark: 0x050B24, light: FSSkin.iznik.palette.ground), location: 0),
+                    .init(color: MoreTone.color(dark: 0x141E55, light: FSSkin.iznik.palette.panel), location: 0.45),
+                    .init(color: MoreTone.color(dark: 0x3A2A6A, light: FSSkin.iznik.palette.ground), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -100,7 +100,7 @@ struct AdhanLabView: View {
                         Text("Cancel waiting tests")
                             .font(.subheadline.weight(.heavy))
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Capsule().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
+                            .background(Capsule().strokeBorder(FSColor.secondary.opacity(0.6), lineWidth: 1))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -111,7 +111,7 @@ struct AdhanLabView: View {
                 .padding(.bottom, 32)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(MorePalette.primaryText)
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
             player.stop()
@@ -198,11 +198,11 @@ struct AdhanLabView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.white.opacity(0.1))
+                .fill(FSColor.panel)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                .strokeBorder(FSColor.hairline, lineWidth: 1)
         )
     }
 
@@ -235,7 +235,7 @@ struct AdhanLabView: View {
             }
             .font(.subheadline.weight(.heavy))
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Capsule().fill(Color.white.opacity(0.14)))
+            .background(Capsule().fill(FSColor.emphasisFill))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -280,7 +280,7 @@ struct AdhanLabView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     Image(systemName: isEarly ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(isEarly ? MorePalette.gold : Color.white.opacity(0.6))
+                        .foregroundStyle(isEarly ? MorePalette.gold : MorePalette.secondaryText)
                         .accessibilityHidden(true)
                     Text("Stopped early. Tap the last beep group you heard:")
                         .font(.subheadline.weight(.semibold))
@@ -308,7 +308,7 @@ struct AdhanLabView: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isOn ? MorePalette.gold : Color.white.opacity(0.6))
+                    .foregroundStyle(isOn ? MorePalette.gold : MorePalette.secondaryText)
                     .accessibilityHidden(true)
                 Text(title)
                     .font(.subheadline.weight(.semibold))
@@ -328,10 +328,10 @@ struct AdhanLabView: View {
         Button(action: action) {
             Text("\(group)")
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(isOn ? MorePalette.ink : Color.white)
+                .foregroundStyle(isOn ? MorePalette.ink : MorePalette.primaryText)
                 .frame(minWidth: 44, minHeight: 44)
-                .background(Capsule().fill(isOn ? MorePalette.gold : Color.white.opacity(0.1)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(isOn ? 0 : 0.24), lineWidth: 1))
+                .background(Capsule().fill(isOn ? MorePalette.gold : FSColor.emphasisFill))
+                .overlay(Capsule().strokeBorder(FSColor.hairline.opacity(isOn ? 0 : 1), lineWidth: 1))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

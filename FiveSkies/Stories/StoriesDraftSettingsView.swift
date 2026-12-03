@@ -35,14 +35,14 @@ struct StoriesDraftSettingsView: View {
                     Toggle(isOn: showDraftsBinding) {
                         Text("Show draft content")
                             .font(.headline.weight(.heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(FSColor.text)
                     }
-                    .tint(QuranPalette.gold)
+                    .tint(FSColor.accent)
                     .disabled(store.launchedWithDrafts)
                     .accessibilityIdentifier("storiesShowDraftsToggle")
                     Text("Stories and lessons that a scholar has not reviewed yet. For checking only. Leave this off on any phone that is not yours.")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(16)
@@ -53,7 +53,7 @@ struct StoriesDraftSettingsView: View {
                     ForEach(Array(statusLines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(FSColor.text)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -68,7 +68,7 @@ struct StoriesDraftSettingsView: View {
                 } label: {
                     Text(isChecking ? "Checking" : "Check for new content")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .moreGlass(.light, cornerRadius: 18)
                 }
@@ -82,7 +82,7 @@ struct StoriesDraftSettingsView: View {
                     } label: {
                         Text("Remove the copy on this phone")
                             .font(.subheadline.weight(.heavy))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(FSColor.text)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .moreGlass(.dark, cornerRadius: 18)
                     }
@@ -90,11 +90,11 @@ struct StoriesDraftSettingsView: View {
                     .accessibilityIdentifier("storiesRemoveCopy")
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 28)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("storiesDraftSettings")
         .toolbar {
@@ -103,7 +103,7 @@ struct StoriesDraftSettingsView: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .accessibilityIdentifier("storiesDraftSettingsDone")
                 }
             }

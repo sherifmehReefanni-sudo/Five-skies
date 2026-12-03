@@ -1,15 +1,20 @@
 import SwiftUI
+import UIKit
 
-/// Colors shared by the More tab and its tools, and by every screen not yet converted to the
-/// skin tokens in `FiveSkies/Design`. They are the Mihrab (dark) tokens in BOTH skins: these
-/// screens draw white text on a dark sky, so they stay dark even when Today is in the light skin.
-/// New and converted screens should read `@Environment(\.fsSkin)` instead.
+/// Colors shared by the More tab and its tools, and by many other screens. They follow the skin
+/// through `FSColor`: Mihrab values in the dark appearance, Iznik values in the light one.
+/// The names are kept from the time these screens were always dark:
+/// `ink` is the text colour on a gold, accent or mint fill (page backgrounds use `FSColor.ground`),
+/// `gold` is the accent, `mint` is the done colour.
 enum MorePalette {
-    static let ink = Color(hex: FSSkin.mihrab.palette.ground)
-    static let gold = Color(hex: FSSkin.mihrab.palette.accent)
-    static let goldLight = Color(hex: FSSkin.mihrab.palette.accentBright)
-    static let mint = Color(hex: 0x8FF0C8)
-    static let secondaryText = Color.white.opacity(0.84)
+    static let ink = FSColor.onAccent
+    static let gold = FSColor.accent
+    /// The bright gold in Mihrab. In Iznik it is the accent itself, so fills stay cobalt under white text.
+    static let goldLight = MoreTone.color(dark: FSSkin.mihrab.palette.accentBright, light: FSSkin.iznik.palette.accent)
+    /// The done colour: mint on the night ground, deep turquoise on the light one.
+    static let mint = MoreTone.color(dark: 0x8FF0C8, light: FSSkin.iznik.palette.accentSmallText)
+    static let primaryText = FSColor.text
+    static let secondaryText = FSColor.secondary
 
     static let goldGradient = LinearGradient(
         colors: [goldLight, gold],
@@ -18,9 +23,20 @@ enum MorePalette {
     )
 }
 
-/// The night backgrounds behind each More screen: the Mihrab ground with a little lift in the
-/// middle, a slightly different tone per tool. Dark in both skins, top and bottom end on the ground
-/// colour so the navigation bar and tab bar stay legible.
+/// Local helper for colours that need one value per appearance and have no `FSColor` token.
+enum MoreTone {
+    static func color(dark: UInt32, light: UInt32, darkOpacity: Double = 1, lightOpacity: Double = 1) -> Color {
+        Color(UIColor { traits in
+            traits.userInterfaceStyle == .light
+                ? UIColor(Color(hex: light, opacity: lightOpacity))
+                : UIColor(Color(hex: dark, opacity: darkOpacity))
+        })
+    }
+}
+
+/// The backgrounds behind each More screen: the skin ground with a little lift towards the panel
+/// colour in the middle. In Mihrab each tool keeps its own night tone; in Iznik they are all the
+/// light ground. Top and bottom end on the ground colour so the navigation bar and tab bar stay legible.
 enum MoreSky {
     case more
     case tracker
@@ -29,19 +45,26 @@ enum MoreSky {
     case calendar
 
     private var colors: [Color] {
-        let ground = Color(hex: FSSkin.mihrab.palette.ground)
-        let panel = Color(hex: FSSkin.mihrab.palette.panel)
+        let ground = FSColor.ground
+        let panel = FSColor.panel
+        let lightGround = FSSkin.iznik.palette.ground
+        let lightPanel = FSSkin.iznik.palette.panel
         switch self {
         case .more:
-            return [ground, panel, Color(hex: 0x1B2150), ground]
+            return [ground, panel, MoreTone.color(dark: 0x1B2150, light: lightPanel), ground]
         case .tracker:
-            return [ground, Color(hex: 0x16204A), panel, ground]
+            return [ground, MoreTone.color(dark: 0x16204A, light: lightPanel), panel, ground]
         case .tasbih:
-            return [Color(hex: 0x060A1C), ground, panel]
+            return [MoreTone.color(dark: 0x060A1C, light: lightGround), ground, panel]
         case .zakat:
-            return [ground, Color(hex: 0x12264A), panel, ground]
+            return [ground, MoreTone.color(dark: 0x12264A, light: lightPanel), panel, ground]
         case .calendar:
-            return [ground, Color(hex: 0x141C48), Color(hex: 0x1E1F4C), ground]
+            return [
+                ground,
+                MoreTone.color(dark: 0x141C48, light: lightPanel),
+                MoreTone.color(dark: 0x1E1F4C, light: lightPanel),
+                ground
+            ]
         }
     }
 
@@ -50,7 +73,7 @@ enum MoreSky {
     }
 }
 
-/// How strong a glass card is: a dark tinted pane or a lighter frosted one.
+/// How strong a card is: a quieter pane or the full panel colour.
 enum MoreGlassTone {
     case dark
     case light
@@ -60,27 +83,18 @@ private struct MoreGlassModifier: ViewModifier {
     let tone: MoreGlassTone
     let cornerRadius: CGFloat
 
-    private static let panel = Color(hex: FSSkin.mihrab.palette.panel)
+    private static let shadow = MoreTone.color(dark: 0x05040F, light: 0x0F1B3D, darkOpacity: 0.22, lightOpacity: 0.07)
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return content
             .background(
-                shape.fill(tone == .dark ? Self.panel.opacity(0.62) : Color.white.opacity(0.1))
-                    .shadow(color: Color(hex: 0x05040F, opacity: 0.22), radius: 8, y: 4)
+                shape.fill(tone == .dark ? FSColor.panel.opacity(0.72) : FSColor.panel)
+                    .shadow(color: Self.shadow, radius: 8, y: 4)
             )
             .overlay(
-                // A thin gold line, a little brighter along the top edge.
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: tone == .dark
-                            ? [MorePalette.gold.opacity(0.5), MorePalette.gold.opacity(0.24)]
-                            : [MorePalette.gold.opacity(0.46), Color.white.opacity(0.14)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
+                // A thin line in the skin's hairline colour.
+                shape.strokeBorder(FSColor.hairline, lineWidth: 1)
             )
     }
 }
@@ -89,8 +103,12 @@ private struct MoreGlassModifier: ViewModifier {
 private struct MoreStarDust: View {
     private static let count = 70
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         Canvas { context, size in
+            // Stars belong to the night ground only; the light ground stays clean.
+            guard colorScheme == .dark else { return }
             for index in 0..<Self.count {
                 let x = MotionWave.hash(index, salt: 31)
                 let y = MotionWave.hash(index, salt: 32) * 0.55
@@ -109,12 +127,12 @@ private struct MoreStarDust: View {
 }
 
 extension View {
-    /// A semi-transparent glass card with a thin light border.
+    /// A card in the skin's panel colour with a hairline border.
     func moreGlass(_ tone: MoreGlassTone = .light, cornerRadius: CGFloat = 24) -> some View {
         modifier(MoreGlassModifier(tone: tone, cornerRadius: cornerRadius))
     }
 
-    /// Paints a More night sky behind the view, edge to edge.
+    /// Paints the More background behind the view, edge to edge: night tones in Mihrab, light in Iznik.
     func moreSkyBackground(_ sky: MoreSky) -> some View {
         background(
             ZStack {
@@ -127,15 +145,17 @@ extension View {
     }
 }
 
-/// The large screen title used across the More screens, in the Mihrab display font.
+/// The large screen title used across the More screens, in the skin's display font.
 struct MoreScreenTitle: View {
     let text: String
     let identifier: String
 
+    @Environment(\.fsSkin) private var skin
+
     var body: some View {
         Text(text)
-            .font(FSFont.display(.mihrab, size: 40, relativeTo: .largeTitle))
-            .foregroundStyle(Color(hex: FSSkin.mihrab.palette.text))
+            .font(FSFont.display(skin, size: 40, relativeTo: .largeTitle))
+            .foregroundStyle(FSColor.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(identifier)

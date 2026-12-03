@@ -133,7 +133,7 @@ struct ListenPrayerPauseBanner: View {
                 .accessibilityHidden(true)
             Text(verbatim: ListenPlayModeText.prayerPause(prayer))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button {
@@ -156,7 +156,6 @@ struct ListenPrayerPauseBanner: View {
         .background(
             RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                 .fill(.ultraThickMaterial)
-                .environment(\.colorScheme, .dark)
         )
         .moreGlass(.dark, cornerRadius: MoreMetrics.controlRadius)
         .sensoryFeedback(.impact(weight: .medium), trigger: taps)

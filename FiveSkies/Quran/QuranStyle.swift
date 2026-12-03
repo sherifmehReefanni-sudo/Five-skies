@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Colors and fonts for the Quran tab, taken from the reader mockup.
+/// Colors and fonts for the Quran tab. The colours follow the skin: Mihrab in dark, Iznik in light.
 enum QuranPalette {
-    static let cream = Color(hex: 0xFFE9B8)
-    static let gold = Color(hex: 0xF3C97A)
-    static let arabicText = Color(hex: 0xE9EDF2)
+    static let cream = FSColor.arabic
+    static let gold = FSColor.accent
+    static let arabicText = FSColor.arabic
 
     /// The PostScript name of the bundled Amiri Quran typeface.
     static let arabicFontName = "AmiriQuran-Regular"
@@ -13,22 +13,21 @@ enum QuranPalette {
         Font.custom(arabicFontName, size: size)
     }
 
-    /// Night sky behind the Quran screens. Ends dark so the tab bar stays legible.
+    /// The first reading background: the skin ground with a little lift in the middle.
+    /// Starts and ends on the ground colour so the navigation bar and tab bar stay legible.
     static let sky = LinearGradient(
         colors: [
-            Color(hex: 0x071433),
-            Color(hex: 0x16306B),
-            Color(hex: 0x3A3F8F),
-            Color(hex: 0x5B4A8F),
-            Color(hex: 0x2A1638)
+            FSColor.ground,
+            FSColor.panel,
+            FSColor.ground
         ],
         startPoint: .top,
         endPoint: .bottom
     )
 
-    /// The "Plain dark" reading background: a calm near-black navy, one flat colour,
+    /// The plain reading background: the skin ground, one flat colour,
     /// so long reading has nothing behind the text. The text colours stay the same.
-    static let plainDark = Color(hex: 0x0B1122)
+    static let plainDark = FSColor.ground
 }
 
 extension View {
@@ -110,15 +109,15 @@ struct SuraNumberBadge: View {
         let side = size * 0.72
         ZStack {
             RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
-                .fill(MorePalette.goldGradient)
+                .fill(FSColor.accent)
                 .frame(width: side, height: side)
             RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
-                .fill(MorePalette.goldGradient)
+                .fill(FSColor.accent)
                 .frame(width: side, height: side)
                 .rotationEffect(.degrees(45))
             Text(verbatim: String(number))
                 .font(.system(size: size * 0.33, weight: .heavy))
-                .foregroundStyle(MorePalette.ink)
+                .foregroundStyle(FSColor.onAccent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, 3)
@@ -139,7 +138,7 @@ struct AyahNumberMarker: View {
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(width: 30, height: 30)
-            .background(Circle().fill(MorePalette.ink.opacity(0.45)))
+            .background(Circle().fill(FSColor.panel))
             .overlay(Circle().strokeBorder(QuranPalette.gold.opacity(0.8), lineWidth: 1.2))
             .accessibilityHidden(true)
     }

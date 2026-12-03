@@ -10,7 +10,7 @@ final class LearnPathUITests: XCTestCase {
     @MainActor
     func testStartHereAndReadingPlan() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSPlanSample"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSPlanSample"]
         app.launch()
 
         let learnTab = app.tabBars.buttons["Learn"]
@@ -19,6 +19,12 @@ final class LearnPathUITests: XCTestCase {
 
         let openPath = element(app, "learnOpenPath")
         XCTAssertTrue(openPath.waitForExistence(timeout: 20), "The Start here link did not appear")
+        // Three titled groups, with the path as the one large card at the top.
+        for group in ["start", "quranTools", "library"] {
+            XCTAssertTrue(element(app, "learnGroup-\(group)").exists, "The \(group) group title is missing")
+        }
+        XCTAssertTrue(openPath.isHittable, "Start here should be at the top of Learn")
+        XCTAssertTrue(element(app, "learnOpenReview").exists, "Review is missing from Start here")
         attachScreenshot(named: "learn-tab")
 
         bringOnScreen(app, openPath)

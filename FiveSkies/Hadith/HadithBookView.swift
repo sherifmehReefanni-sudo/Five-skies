@@ -85,7 +85,7 @@ struct HadithBookView: View {
                 if let name = book.englishName {
                     Text(verbatim: HadithMarkup.plainText(name))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -103,11 +103,11 @@ struct HadithBookView: View {
                 HadithSourceLink(url: HadithLinks.site, identifier: "hadithBookCredit")
                     .padding(.top, 4)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithBookScreen")
         .task(id: request) {
@@ -127,7 +127,7 @@ struct HadithBookView: View {
         if let moreError {
             Text(moreError)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if nextHadithPage != nil {
@@ -144,13 +144,13 @@ struct HadithBookView: View {
                     if let title = section.title {
                         Text(verbatim: title)
                             .font(.headline.weight(.heavy))
-                            .foregroundStyle(QuranPalette.gold)
+                            .foregroundStyle(FSColor.accentSmallText)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                     }
                     if let intro = section.intro {
                         HadithMarkupText(html: intro, font: .subheadline, lineSpacing: 4)
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                     }
                 }
                 .textSelection(.enabled)

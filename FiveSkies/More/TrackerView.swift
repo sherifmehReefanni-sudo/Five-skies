@@ -38,7 +38,7 @@ struct TrackerView: View {
                 monthCard
                     .riseIn(revealed: revealed, delay: 0.3)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -156,7 +156,7 @@ struct TrackerView: View {
         .accessibilityIdentifier("dot-\(day.key)-\(prayer.rawValue)")
     }
 
-    /// Prayed: a mint dot. Not marked: a white ring. Paused: a dashed soft ring.
+    /// Prayed: a mint dot. Not marked: a plain ring. Paused: a dashed soft ring.
     /// Before the user started: a faint blank point, never a ring.
     private func dotMark(prayed: Bool, status: TrackerDayStatus) -> some View {
         let blank = !prayed && status.phase == .notStarted
@@ -169,7 +169,7 @@ struct TrackerView: View {
         } else if blank {
             ringColor = Color.clear
         } else {
-            ringColor = Color.white.opacity(0.6)
+            ringColor = FSColor.secondary
         }
         return ZStack {
             Circle()
@@ -186,7 +186,7 @@ struct TrackerView: View {
                 Circle().fill(MorePalette.mint)
             }
             legendItem("Not marked") {
-                Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 2)
+                Circle().strokeBorder(FSColor.secondary, lineWidth: 2)
             }
             if showsPaused {
                 legendItem("Paused") {
@@ -305,7 +305,7 @@ struct TrackerView: View {
             } label: {
                 Label("Start a pause", systemImage: "pause.circle")
                     .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(MorePalette.primaryText)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
                         RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
@@ -419,7 +419,7 @@ struct TrackerView: View {
                     systemImage: fasting.loggedToday ? "checkmark.circle.fill" : "plus.circle"
                 )
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(fasting.loggedToday ? Color.white : MorePalette.ink)
+                .foregroundStyle(fasting.loggedToday ? MorePalette.primaryText : MorePalette.ink)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(fastButtonBackground)
             }
@@ -435,7 +435,7 @@ struct TrackerView: View {
     private var fastButtonBackground: some View {
         let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if fasting.loggedToday {
-            shape.fill(Color.white.opacity(0.1))
+            shape.fill(FSColor.emphasisFill)
                 .overlay(shape.strokeBorder(MorePalette.mint, lineWidth: 1))
         } else {
             shape.fill(MorePalette.goldGradient)

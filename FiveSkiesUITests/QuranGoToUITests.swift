@@ -9,7 +9,7 @@ final class QuranGoToUITests: XCTestCase {
     @MainActor
     func testGoToAyahFromTheQuranTab() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"]
         app.launch()
 
         let quranTab = app.tabBars.buttons["Quran"]

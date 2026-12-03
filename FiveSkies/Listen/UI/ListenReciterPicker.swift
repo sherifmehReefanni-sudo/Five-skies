@@ -18,7 +18,7 @@ struct ListenReciterPicker: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: reciter.name)
                                     .font(.headline.weight(.bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(FSColor.text)
                                 if let style = reciter.style, !style.isEmpty {
                                     Text(verbatim: style)
                                         .font(.caption.weight(.semibold))
@@ -46,8 +46,8 @@ struct ListenReciterPicker: View {
                     .accessibilityLabel(Text(verbatim: Self.accessibilityName(reciter)))
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .accessibilityIdentifier("listenReciter-\(reciter.id)")
-                    .listRowBackground(Color.white.opacity(isSelected ? 0.12 : 0.05))
-                    .listRowSeparatorTint(Color.white.opacity(0.12))
+                    .listRowBackground(isSelected ? FSColor.emphasisFill : FSColor.panel)
+                    .listRowSeparatorTint(FSColor.hairline)
                 }
             }
             .listStyle(.insetGrouped)
@@ -62,7 +62,7 @@ struct ListenReciterPicker: View {
                 }
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .sensoryFeedback(.selection, trigger: model.selectedReciter?.id)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

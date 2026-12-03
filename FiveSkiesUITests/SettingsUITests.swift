@@ -12,6 +12,12 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(gear.waitForExistence(timeout: 20), "Settings button did not appear")
         gear.tap()
 
+        // The gear opens the one settings screen; prayer and alerts is its first row.
+        let prayerRow = app.buttons["settingsHomePrayer"]
+        XCTAssertTrue(prayerRow.waitForExistence(timeout: 10), "The settings screen did not appear")
+        XCTAssertTrue(app.buttons["settingsHomeApp"].exists, "The app, privacy and backup row is missing")
+        attachScreenshot(named: "settings-home")
+        prayerRow.tap()
         XCTAssertTrue(
             app.staticTexts["Adhan and alerts"].waitForExistence(timeout: 10),
             "Settings screen did not appear"
@@ -72,7 +78,7 @@ final class SettingsUITests: XCTestCase {
     @MainActor
     private func launchApp(phase: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", phase]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", phase]
         app.launch()
         return app
     }

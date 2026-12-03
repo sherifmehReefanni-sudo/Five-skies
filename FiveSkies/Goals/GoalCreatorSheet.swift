@@ -46,7 +46,7 @@ struct GoalCreatorSheet: View {
                     nameField
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -56,7 +56,7 @@ struct GoalCreatorSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 8)
-                .background(MorePalette.ink.opacity(0.7).ignoresSafeArea())
+                .background(FSColor.ground.opacity(0.7).ignoresSafeArea())
         }
         .moreSkyBackground(.more)
         .onChange(of: kind) { _, newKind in
@@ -79,7 +79,7 @@ struct GoalCreatorSheet: View {
                 Image(systemName: item.symbol)
                     .font(.system(size: 17, weight: .semibold))
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .background(Circle().fill(FSColor.emphasisFill))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.templateTitle)
@@ -93,10 +93,10 @@ struct GoalCreatorSheet: View {
                 Spacer(minLength: 8)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(selected ? MorePalette.gold : Color.white.opacity(0.5))
+                    .foregroundStyle(selected ? MorePalette.gold : MorePalette.secondaryText)
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)

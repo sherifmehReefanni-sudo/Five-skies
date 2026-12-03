@@ -74,9 +74,9 @@ struct TrackerMonthCard: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(MorePalette.primaryText)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(enabled ? 0.1 : 0.04)))
+                .background(Circle().fill(FSColor.emphasisFill.opacity(enabled ? 1 : 0.4)))
                 .contentShape(Circle())
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -151,7 +151,7 @@ struct TrackerMonthCard: View {
             } else if status.count > 0 {
                 shape.fill(MorePalette.mint.opacity(0.14 + 0.1 * Double(status.count)))
             } else {
-                shape.strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                shape.strokeBorder(FSColor.secondary.opacity(0.45), lineWidth: 1)
             }
         }
     }
@@ -159,11 +159,11 @@ struct TrackerMonthCard: View {
     private func textColor(_ status: TrackerDayStatus) -> Color {
         switch status.phase {
         case .notStarted:
-            return Color.white.opacity(0.4)
+            return FSColor.secondary.opacity(0.7)
         case .future:
-            return Color.white.opacity(0.45)
+            return FSColor.secondary.opacity(0.75)
         case .active:
-            return status.isComplete ? MorePalette.ink : Color.white
+            return status.isComplete ? MorePalette.ink : MorePalette.primaryText
         }
     }
 

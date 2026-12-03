@@ -28,7 +28,7 @@ struct HadithBooksView: View {
                 if let line = HadithLibraryText.collectionLine(info: info, books: totalBooks) {
                     Text(verbatim: line)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("hadithBooksCount")
                 }
@@ -70,7 +70,7 @@ struct HadithBooksView: View {
                     if let moreError {
                         Text(moreError)
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if nextPage != nil {
@@ -83,11 +83,11 @@ struct HadithBooksView: View {
                 HadithSourceLink(url: HadithLinks.site, identifier: "hadithBooksCredit")
                     .padding(.top, 4)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithBooks")
         .navigationDestination(item: $target) { destination in

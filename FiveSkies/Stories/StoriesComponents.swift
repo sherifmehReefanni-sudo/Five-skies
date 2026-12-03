@@ -7,11 +7,11 @@ struct StoriesDraftBanner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(MorePalette.ink)
+                .foregroundStyle(FSColor.onAccent)
                 .accessibilityHidden(true)
             Text(StoriesGate.draftBanner)
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(MorePalette.ink)
+                .foregroundStyle(FSColor.onAccent)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 14)
@@ -19,7 +19,7 @@ struct StoriesDraftBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(MorePalette.gold)
+                .fill(FSColor.accent)
         )
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
@@ -106,16 +106,16 @@ struct StoryChipLabel: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(dimmed ? MorePalette.secondaryText : QuranPalette.gold)
+        .foregroundStyle(dimmed ? FSColor.secondary : FSColor.accentSmallText)
         .padding(.horizontal, 12)
         .frame(minHeight: 44)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.white.opacity(dimmed ? 0.05 : 0.1))
+                .fill(FSColor.panel.opacity(dimmed ? 0.5 : 1))
         )
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(Color.white.opacity(dimmed ? 0.12 : 0.22), lineWidth: 1)
+                .strokeBorder(FSColor.hairline.opacity(dimmed ? 0.6 : 1), lineWidth: 1)
         )
         .contentShape(Capsule(style: .continuous))
     }

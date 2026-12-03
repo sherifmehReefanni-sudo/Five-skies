@@ -45,7 +45,7 @@ struct TimetableView: View {
                     .foregroundStyle(MorePalette.secondaryText)
                     .padding(.horizontal, 8)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -171,7 +171,6 @@ struct TimetableView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .environment(\.colorScheme, .dark)
             .accessibilityIdentifier("timetableScope")
 
             HStack(spacing: 8) {
@@ -204,8 +203,8 @@ struct TimetableView: View {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.1)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .background(Circle().fill(FSColor.emphasisFill))
+                .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
@@ -291,7 +290,7 @@ struct TimetableView: View {
         } else {
             HStack(spacing: 12) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(MorePalette.primaryText)
                 Text(place == nil ? "Finding your location" : "Working out the times")
                     .font(.headline.weight(.heavy))
             }
@@ -395,12 +394,12 @@ private struct TimetableRowView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .foregroundStyle(isToday ? MorePalette.gold : Color.white)
+        .foregroundStyle(isToday ? MorePalette.gold : MorePalette.primaryText)
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(isStriped ? 0.07 : 0))
+                .fill(FSColor.emphasisFill.opacity(isStriped ? 0.6 : 0))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)

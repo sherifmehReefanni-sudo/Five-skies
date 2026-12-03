@@ -82,7 +82,7 @@ struct QuranPlayBar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Play this surah")
                         .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                     Text(verbatim: credit)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -96,7 +96,6 @@ struct QuranPlayBar: View {
             .background(
                 RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                     .fill(.ultraThickMaterial)
-                    .environment(\.colorScheme, .dark)
             )
             .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
             .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
@@ -112,7 +111,7 @@ struct QuranPlayBar: View {
         HStack(spacing: 12) {
             Text(problem.message)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button("Retry") {
@@ -140,7 +139,6 @@ struct QuranPlayBar: View {
         .background(
             RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                 .fill(.ultraThickMaterial)
-                .environment(\.colorScheme, .dark)
         )
         .moreGlass(.dark, cornerRadius: MoreMetrics.controlRadius)
         .accessibilityElement(children: .contain)
@@ -159,7 +157,7 @@ struct QuranReciterRow: View {
         case .loading:
             HStack(spacing: 12) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(FSColor.accent)
                 Text("Loading reciters")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
@@ -199,7 +197,7 @@ struct QuranReciterRow: View {
                     MoreCaption(text: "Reciter")
                     Text(verbatim: reciter.name)
                         .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -274,10 +272,10 @@ struct QuranSurahPlayButton: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(isCurrent ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.white.opacity(0.14)))
+                    .fill(isCurrent ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.emphasisFill))
                 if isFetching {
                     ProgressView()
-                        .tint(isCurrent ? MorePalette.ink : .white)
+                        .tint(isCurrent ? FSColor.onAccent : FSColor.accent)
                 } else {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 14, weight: .heavy))

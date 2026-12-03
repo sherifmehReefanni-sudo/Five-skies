@@ -246,7 +246,7 @@ struct AyahAidsNotice: View {
         case .downloading:
             HStack(spacing: 10) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(FSColor.accent)
                 Text(ReadingAidsGap.downloadingMessage)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)

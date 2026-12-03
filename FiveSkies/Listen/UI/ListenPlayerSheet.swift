@@ -50,7 +50,7 @@ struct ListenPlayerSheet: View {
                 }
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .sensoryFeedback(.impact(weight: .light), trigger: skips)
         .sensoryFeedback(.selection, trigger: picks)
         .presentationDetents([.large])
@@ -132,7 +132,7 @@ struct ListenPlayerSheet: View {
                     .accessibilityHidden(true)
                 Text("Play options")
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Spacer(minLength: 8)
                 Text(verbatim: summary)
                     .font(.subheadline.weight(.semibold))
@@ -259,7 +259,7 @@ struct ListenPlayerSheet: View {
         } label: {
             Image(systemName: symbol)
                 .moreScaledFont(size: 28, weight: .bold, relativeTo: .title)
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .frame(width: 56, height: 56)
                 .contentShape(Circle())
         }
@@ -284,7 +284,7 @@ struct ListenPlayerSheet: View {
 
     private var divider: some View {
         Divider()
-            .overlay(Color.white.opacity(0.12))
+            .overlay(FSColor.hairline)
             .padding(.leading, 52)
     }
 
@@ -393,7 +393,7 @@ struct ListenPlayerSheet: View {
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
             Spacer(minLength: 8)
             if let value {
                 value

@@ -9,7 +9,7 @@ final class CommonWordsUITests: XCTestCase {
     @MainActor
     func testCommonWordsScreenshots() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSFakeWords"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeWords"]
         app.launch()
 
         let learnTab = app.tabBars.buttons["Learn"]
@@ -18,6 +18,11 @@ final class CommonWordsUITests: XCTestCase {
 
         let openWords = app.descendants(matching: .any).matching(identifier: "learnOpenWords").firstMatch
         XCTAssertTrue(openWords.waitForExistence(timeout: 20), "The Learn tab has no common words link")
+        var swipes = 0
+        while !openWords.isHittable && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
         openWords.tap()
 
         let screen = app.descendants(matching: .any).matching(identifier: "commonWords").firstMatch

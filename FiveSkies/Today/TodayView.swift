@@ -88,6 +88,8 @@ private struct TodayScreen: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var scheduler: NotificationScheduler
     @EnvironmentObject private var signatureStar: SignatureStarController
+    /// Holds whether the Qibla screen is open over Today, so old Qibla links can open it too.
+    @EnvironmentObject private var navigator: QuranNavigator
     @Environment(\.fsSkin) private var skin
     @Environment(\.motionEnabled) private var motionEnabled
     private let store = PrayedStore()
@@ -126,6 +128,9 @@ private struct TodayScreen: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         hero(day: day, next: next, phase: phase, timeZone: timeZone, topInset: proxy.safeAreaInsets.top)
+                        // On the ground below the hero, so nothing sits on the skyline.
+                        TodayDayCards(now: now, timeZone: timeZone)
+                            .fsRise(revealed: revealed, delay: 0.16)
                         prayerList(for: day, next: next.prayer, format: format, timeZone: timeZone)
                             .padding(.horizontal, 16)
                             .padding(.top, 14)
@@ -164,13 +169,16 @@ private struct TodayScreen: View {
             )
         }
         .sheet(isPresented: $showsSettings) {
-            SettingsView(place: place)
+            SettingsHomeView(place: place, isSheet: true)
                 .environmentObject(settings)
                 .environmentObject(scheduler)
         }
         .sheet(isPresented: $showsDay) {
             DayView(service: service, place: place ?? Place.makkahFallback)
                 .environmentObject(settings)
+        }
+        .fullScreenCover(isPresented: $navigator.showsQibla) {
+            QiblaTabView(onDone: { navigator.showsQibla = false })
         }
     }
 
@@ -223,11 +231,14 @@ private struct TodayScreen: View {
                     .padding(.top, 6)
                 VStack(spacing: 0) {
                     nextPrayer
+                    qiblaButton
+                        .padding(.top, 8)
+                        .riseIn(revealed: revealed, delay: 0.26)
                     TrackerChipsView(now: now)
-                        .padding(.top, 12)
+                        .padding(.top, 8)
                         .riseIn(revealed: revealed, delay: 0.28)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.onSky)
                 .padding(.horizontal, 22)
                 .padding(.top, 66)
                 .padding(.bottom, 22)
@@ -263,9 +274,6 @@ private struct TodayScreen: View {
                 }
                 .padding(.horizontal, 28)
                 .padding(.top, 12)
-                DayCardsView(now: now, timeZone: timeZone)
-                    .padding(.top, 12)
-                    .riseIn(revealed: revealed, delay: 0.24)
             }
         case .iznik:
             VStack(spacing: 0) {
@@ -277,14 +285,15 @@ private struct TodayScreen: View {
                 nextPrayer
                     .padding(.top, 12)
                     .padding(.horizontal, 16)
+                qiblaButton
+                    .padding(.top, 8)
+                    .riseIn(revealed: revealed, delay: 0.26)
                 TrackerChipsView(now: now)
-                    .padding(.top, 12)
+                    .padding(.top, 8)
                     .padding(.bottom, 10)
                     .riseIn(revealed: revealed, delay: 0.28)
-                DayCardsView(now: now, timeZone: timeZone)
-                    .riseIn(revealed: revealed, delay: 0.24)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.onSky)
             // Room for the tile strip and the arch row drawn over the foot of the sky.
             .padding(.bottom, Self.tileStripHeight + Self.archRowHeight + 6)
             .frame(maxWidth: .infinity)
@@ -332,6 +341,33 @@ private struct TodayScreen: View {
         }
     }
 
+    /// Opens the Qibla screen over Today. Sits on the sky under the countdown, so it stays light.
+    private var qiblaButton: some View {
+        Button {
+            navigator.openQibla()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "safari")
+                    .font(.subheadline.weight(.bold))
+                    .accessibilityHidden(true)
+                Text("Qibla")
+                    .font(.subheadline.weight(.bold))
+            }
+            .foregroundStyle(FSColor.onSky)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Color(hex: 0x0A0F24, opacity: 0.6)))
+            .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.35), lineWidth: 1))
+            // The capsule is 36 points tall; the padding makes the tap target 44.
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
+        .accessibilityLabel(Text("Qibla"))
+        .accessibilityHint(Text("Shows the direction of prayer"))
+        .accessibilityIdentifier("todayQiblaButton")
+    }
+
     private var cornerRosette: some View {
         FSRosette()
             .stroke(skin.accent.opacity(0.7), lineWidth: 1)
@@ -345,7 +381,7 @@ private struct TodayScreen: View {
         var dateStyle = Self.dateStyle
         dateStyle.timeZone = timeZone
         // The header sits on the night ground in Mihrab and on the sky in Iznik: light text in both.
-        let ink: Color = skin == .mihrab ? skin.text : Color.white
+        let ink: Color = skin == .mihrab ? skin.text : FSColor.onSky
         return HStack(alignment: .center, spacing: 10) {
             Button {
                 showsDay = true
@@ -381,8 +417,8 @@ private struct TodayScreen: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(ink)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.white.opacity(0.16)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                    .background(Circle().fill(FSColor.onSky.opacity(0.16)))
+                    .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
             }
             .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
             .sensoryFeedback(trigger: showsSettings) { _, opened in
@@ -466,7 +502,7 @@ private struct NextPrayerView: View {
 
     /// Small labels over the sky: pale gold in Mihrab, white in Iznik.
     private var labelColor: Color {
-        skin == .mihrab ? skin.accentBright : Color.white
+        skin == .mihrab ? skin.accentBright : FSColor.onSky
     }
 
     /// Entrance delay for the headline element at `step`, about 0.08 seconds apart.
@@ -507,7 +543,7 @@ private struct NextPrayerView: View {
                 // Plan N2: the plain label under the name.
                 Text(verbatim: next.prayer.plainLabel.prefix(1).uppercased() + next.prayer.plainLabel.dropFirst())
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(FSColor.onSky.opacity(0.92))
                     .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 6, y: 2)
                     .accessibilityIdentifier("nextPrayerPlainLabel")
             }
@@ -526,7 +562,7 @@ private struct NextPrayerView: View {
                 .background(Capsule().fill(Color(hex: 0x0A0F24, opacity: 0.6)))
                 .overlay(
                     Capsule().strokeBorder(
-                        skin == .mihrab ? skin.accent.opacity(0.45) : Color.white.opacity(0.35),
+                        skin == .mihrab ? skin.accent.opacity(0.45) : FSColor.onSky.opacity(0.35),
                         lineWidth: 1
                     )
                 )

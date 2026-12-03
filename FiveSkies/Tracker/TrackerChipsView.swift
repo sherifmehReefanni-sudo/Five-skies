@@ -44,6 +44,10 @@ struct TrackerChipsView: View {
         }
     }
 
+    // The chips sit on the Today sky, so their tints stay the light ones in both skins.
+    private static let skyMint = Color(hex: 0x8FF0C8)
+    private static let skyPause = Color(hex: 0xB8C2FF)
+
     private var chips: some View {
         HStack(spacing: 8) {
             chip(
@@ -51,7 +55,7 @@ struct TrackerChipsView: View {
                 text: "\(summary.markedToday) of \(Prayer.allCases.count) today"
             )
             if summary.isPausedToday {
-                chip(symbol: "pause.circle", text: "Paused", tint: TrackerPalette.pause)
+                chip(symbol: "pause.circle", text: "Paused", tint: Self.skyPause)
             } else if summary.streak > 0 {
                 chip(symbol: "sparkles", text: "Streak \(summary.streak)")
             }
@@ -59,7 +63,7 @@ struct TrackerChipsView: View {
         .fixedSize()
     }
 
-    private func chip(symbol: String, text: String, tint: Color = MorePalette.mint) -> some View {
+    private func chip(symbol: String, text: String, tint: Color = TrackerChipsView.skyMint) -> some View {
         HStack(spacing: 5) {
             Image(systemName: symbol)
                 .font(.caption.weight(.bold))
@@ -68,13 +72,13 @@ struct TrackerChipsView: View {
             Text(text)
                 .font(.caption.weight(.heavy))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.onSky)
                 .lineLimit(1)
         }
         .padding(.horizontal, 11)
         .frame(height: 28)
         .background(Capsule().fill(Color(hex: 0x120B1F, opacity: 0.55)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 

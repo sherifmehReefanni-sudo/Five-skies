@@ -23,10 +23,51 @@ final class TodayUITests: XCTestCase {
         }
     }
 
+    /// The same Today screen in the dark skin (Mihrab). Every other screenshot test passes `-FSSkin iznik`.
+    @MainActor
+    func testScreenshotInMihrab() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "mihrab", "-FSFixedPhase", "isha"]
+        app.launch()
+        XCTAssertTrue(
+            app.staticTexts["nextPrayerName"].waitForExistence(timeout: 20),
+            "Today screen did not appear in Mihrab"
+        )
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "today-mihrab"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.terminate()
+    }
+
+    /// Four tabs: Today, Quran, Learn, You. Qibla is a button on Today.
+    @MainActor
+    func testFourTabsAndQiblaButton() throws {
+        let app = launchApp(phase: "dhuhr")
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 20), "The tab bar did not appear")
+        XCTAssertEqual(tabBar.buttons.count, 4, "There should be four tabs")
+        for name in ["Today", "Quran", "Learn", "You"] {
+            XCTAssertTrue(tabBar.buttons[name].exists, "The \(name) tab is missing")
+        }
+        XCTAssertFalse(tabBar.buttons["Qibla"].exists, "Qibla should not be a tab")
+        XCTAssertFalse(tabBar.buttons["More"].exists, "The More tab should be called You")
+
+        let qibla = app.buttons["todayQiblaButton"]
+        XCTAssertTrue(qibla.waitForExistence(timeout: 10), "The Qibla button on Today did not appear")
+        XCTAssertEqual(qibla.label, "Qibla")
+
+        tabBar.buttons["You"].tap()
+        let title = app.descendants(matching: .any)["moreTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "The You screen did not appear")
+        XCTAssertEqual(title.label, "You")
+        app.terminate()
+    }
+
     @MainActor
     func testContinueCardOpensTheReader() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSContinueSample"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSContinueSample"]
         app.launch()
         let card = app.buttons["continueCard"]
         XCTAssertTrue(card.waitForExistence(timeout: 20), "The continue card did not appear")
@@ -65,7 +106,7 @@ final class TodayUITests: XCTestCase {
     @MainActor
     private func launchApp(phase: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", phase]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", phase]
         app.launch()
         return app
     }

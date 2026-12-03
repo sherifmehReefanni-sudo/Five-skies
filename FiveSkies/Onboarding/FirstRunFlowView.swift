@@ -23,6 +23,7 @@ struct FirstRunFlowView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.motionEnabled) private var motionEnabled
 
+    // The whole flow is drawn on a sky, so these stay fixed and light in both skins.
     private static let ink = Color(hex: 0x120B1F)
     private static let gold = Color(hex: 0xFBC56A)
     private static let goldLight = Color(hex: 0xFFF1C9)
@@ -92,7 +93,7 @@ struct FirstRunFlowView: View {
             HStack(spacing: 12) {
                 Text("I am new to Islam or new to prayer")
                     .font(.headline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.onSky)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Toggle("I am new to Islam or new to prayer", isOn: newToIslamBinding)
@@ -102,14 +103,14 @@ struct FirstRunFlowView: View {
             }
             Text("We will explain terms and keep things simple. You can change this in Settings.")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(FSColor.onSky.opacity(0.9))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(shape.fill(Self.ink.opacity(0.45)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+        .overlay(shape.strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
     }
 
     /// Writes to settings, except in screenshot mode, which leaves no trace.
@@ -130,11 +131,11 @@ struct FirstRunFlowView: View {
         Button(action: finish) {
             Text("Skip")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.onSky)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
                 .background(Capsule().fill(Self.ink.opacity(0.45)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityHint(Text("Closes the introduction and opens Today"))
@@ -163,7 +164,7 @@ struct FirstRunFlowView: View {
                 .overlay(
                     shape.strokeBorder(
                         LinearGradient(
-                            colors: [Color.white, Color.white.opacity(0.7)],
+                            colors: [FSColor.onSky, FSColor.onSky.opacity(0.7)],
                             startPoint: .top,
                             endPoint: .bottom
                         ),
@@ -185,7 +186,7 @@ struct FirstRunFlowView: View {
         } label: {
             Text(title ?? "Not now")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(FSColor.onSky.opacity(0.92))
                 .padding(.horizontal, 20)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -322,7 +323,7 @@ private struct OnboardingPageText: View {
             Text(page.title)
                 .font(.system(size: titleSize, weight: .black))
                 .kerning(-1)
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.onSky)
                 .lineLimit(3)
                 .minimumScaleFactor(0.5)
                 .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 20, y: 10)
@@ -330,7 +331,7 @@ private struct OnboardingPageText: View {
                 .accessibilityIdentifier(page.titleIdentifier)
             Text(page.message)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.94))
+                .foregroundStyle(FSColor.onSky.opacity(0.94))
                 .minimumScaleFactor(0.7)
                 .shadow(color: Color(hex: 0x071433, opacity: 0.6), radius: 7, y: 2)
         }
@@ -348,7 +349,7 @@ private struct OnboardingPageDots: View {
         HStack(spacing: 8) {
             ForEach(OnboardingPage.allCases) { page in
                 Capsule()
-                    .fill(page == current ? Color(hex: 0xFBC56A) : Color.white.opacity(0.45))
+                    .fill(page == current ? Color(hex: 0xFBC56A) : FSColor.onSky.opacity(0.45))
                     .frame(width: page == current ? 24 : 8, height: 8)
             }
         }

@@ -35,7 +35,7 @@ struct ReadingPlanView: View {
                 MoreScreenTitle(text: "Reading plan", identifier: "readingPlanTitle")
                 Text("Finish in 30, 60 or 365 days, or at your own pace.")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
 
@@ -49,11 +49,11 @@ struct ReadingPlanView: View {
                     choices
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("readingPlan")
         .onAppear {
@@ -174,7 +174,7 @@ struct ReadingPlanView: View {
                         if let start = startLine(for: range.lowerBound) {
                             Text(verbatim: start)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(MorePalette.secondaryText)
+                                .foregroundStyle(FSColor.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("planStartsAt")
                         }
@@ -207,7 +207,7 @@ struct ReadingPlanView: View {
                     systemImage: doneToday ? "checkmark.circle.fill" : "checkmark.circle"
                 )
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(doneToday ? MorePalette.mint : Color.white)
+                .foregroundStyle(doneToday ? MorePalette.mint : FSColor.text)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(ReadingPlanButtonFill(filled: false))
             }
@@ -223,7 +223,7 @@ struct ReadingPlanView: View {
             } label: {
                 Text("Change plan")
                     .font(.footnote.weight(.heavy))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -244,7 +244,7 @@ struct ReadingPlanView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.title2)
-                        .foregroundStyle(QuranPalette.gold)
+                        .foregroundStyle(FSColor.accentSmallText)
                         .accessibilityHidden(true)
                     Text(ReadingPlanText.finished)
                         .font(.title3.weight(.heavy))
@@ -306,7 +306,7 @@ struct ReadingPlanSummary: View {
     var body: some View {
         Text(verbatim: ReadingPlanText.summary(plan: store.plan, today: clock.now(), calendar: .current))
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(MorePalette.secondaryText)
+            .foregroundStyle(FSColor.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("readingPlanSummary")
     }
@@ -322,7 +322,7 @@ private struct ReadingPlanRing: View {
         let fraction = ReadingPlanMath.fraction(nextPage: pagesRead + 1)
         return ZStack {
             Circle()
-                .stroke(Color.white.opacity(0.12), lineWidth: 9)
+                .stroke(FSColor.hairline, lineWidth: 9)
             Circle()
                 .trim(from: 0, to: CGFloat(fraction))
                 .stroke(MorePalette.goldGradient, style: StrokeStyle(lineWidth: 9, lineCap: .round))
@@ -336,7 +336,7 @@ private struct ReadingPlanRing: View {
                     .minimumScaleFactor(0.6)
                 Text(verbatim: "of \(ReadingPlanMath.pageCount)")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             .padding(.horizontal, 12)
         }
@@ -360,23 +360,23 @@ private struct ReadingPlanChoiceLabel: View {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.white.opacity(0.14)))
+                .background(Circle().fill(FSColor.panel))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title)
                     .font(.headline.weight(.heavy))
                 Text(verbatim: detail)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
@@ -397,8 +397,8 @@ private struct ReadingPlanButtonFill: View {
         if filled {
             shape.fill(MorePalette.goldGradient)
         } else {
-            shape.fill(Color.white.opacity(0.1))
-                .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+            shape.fill(FSColor.panel)
+                .overlay(shape.strokeBorder(FSColor.hairline, lineWidth: 1))
         }
     }
 }

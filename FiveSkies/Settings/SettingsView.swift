@@ -5,6 +5,8 @@ import UIKit
 /// and calculation settings. Reads AppSettings and NotificationScheduler from the environment.
 /// `place` is where Today shows times for; nil (still locating) means the Makkah fallback.
 /// It is used only for the times on "Match your mosque".
+/// `SettingsHomeView` pushes it with `isPushed: true`: then it uses the stack it is in and its
+/// header button goes back. On its own it brings its own stack and the button closes it.
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var scheduler: NotificationScheduler
@@ -12,30 +14,29 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
 
     private let place: Place
+    private let isPushed: Bool
 
-    init(place: Place? = nil) {
+    init(place: Place? = nil, isPushed: Bool = false) {
         self.place = place ?? Place.makkahFallback
+        self.isPushed = isPushed
     }
 
     var body: some View {
-        NavigationStack {
+        if isPushed {
             content
                 .toolbar(.hidden, for: .navigationBar)
+        } else {
+            NavigationStack {
+                content
+                    .toolbar(.hidden, for: .navigationBar)
+            }
         }
     }
 
     private var content: some View {
         ZStack {
-            LinearGradient(
-                stops: [
-                    .init(color: Color(hex: 0x050B24), location: 0),
-                    .init(color: Color(hex: 0x141E55), location: 0.45),
-                    .init(color: Color(hex: 0x3A2A6A), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            FSColor.ground
+                .ignoresSafeArea()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -92,7 +93,7 @@ struct SettingsView: View {
                                 Spacer(minLength: 8)
                                 Toggle("Night alarm", isOn: $settings.nightAlarmEnabled)
                                     .labelsHidden()
-                                    .tint(Color(hex: 0xFBC56A))
+                                    .tint(FSColor.accent)
                                     .accessibilityIdentifier("nightAlarmToggle")
                             }
                             .frame(minHeight: 50)
@@ -110,7 +111,7 @@ struct SettingsView: View {
                                     }
                                     .pickerStyle(.menu)
                                     .labelsHidden()
-                                    .tint(Color(hex: 0xFFE0A3))
+                                    .tint(FSColor.accent)
                                 }
                                 .frame(minHeight: 50)
                                 SettingsDivider()
@@ -145,7 +146,7 @@ struct SettingsView: View {
                             }
                             .pickerStyle(.menu)
                             .labelsHidden()
-                            .tint(Color(hex: 0xFFE0A3))
+                            .tint(FSColor.accent)
                             .frame(minHeight: 44)
                             cardNote(Self.notSureNote)
                         }
@@ -163,7 +164,7 @@ struct SettingsView: View {
                             }
                             .pickerStyle(.menu)
                             .labelsHidden()
-                            .tint(Color(hex: 0xFFE0A3))
+                            .tint(FSColor.accent)
                             .frame(minHeight: 44)
                             cardNote(Self.notSureNote)
                         }
@@ -171,7 +172,7 @@ struct SettingsView: View {
 
                     Text("On iPhone the lock screen plays a short alert. Full adhan audio is coming later.")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.84))
+                        .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 8)
                         .padding(.top, 16)
@@ -180,8 +181,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 16)
             }
         }
-        .foregroundStyle(.white)
-        .preferredColorScheme(.dark)
+        .foregroundStyle(FSColor.text)
         .onAppear {
             scheduler.requestAuthorizationIfNeeded(preferences: settings.alertPreferences)
         }
@@ -235,7 +235,7 @@ struct SettingsView: View {
             Spacer(minLength: 8)
             Toggle(title, isOn: isOn)
                 .labelsHidden()
-                .tint(Color(hex: 0xFBC56A))
+                .tint(FSColor.accent)
                 .accessibilityIdentifier(identifier)
         }
         .frame(minHeight: 50)
@@ -245,7 +245,7 @@ struct SettingsView: View {
     private func cardNote(_ text: String) -> some View {
         Text(text)
             .font(.caption.weight(.medium))
-            .foregroundStyle(.white.opacity(0.84))
+            .foregroundStyle(FSColor.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 8)
     }
@@ -261,12 +261,12 @@ struct SettingsView: View {
                         .font(.subheadline.weight(.bold))
                     Text("Compare Fajr and Isha for each method")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.84))
+                        .foregroundStyle(FSColor.secondary)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color(hex: 0xFFE0A3))
+                    .foregroundStyle(FSColor.accent)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 54)
@@ -285,11 +285,11 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Text("Draft content")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(FSColor.secondary)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 50)
@@ -312,7 +312,7 @@ struct SettingsView: View {
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Color(hex: 0xFFE0A3))
+                        .foregroundStyle(FSColor.accent)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 50)
@@ -344,7 +344,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .tint(Color(hex: 0xFFE0A3))
+            .tint(FSColor.accent)
         }
         .frame(minHeight: 50)
     }
@@ -377,13 +377,13 @@ struct SettingsView: View {
         } label: {
             Text(Self.shortWeekdayName(weekday))
                 .font(.caption.weight(.heavy))
-                .foregroundStyle(isOn ? Color(hex: 0x120B1F) : .white)
+                .foregroundStyle(isOn ? FSColor.onAccent : FSColor.text)
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .background(
-                    Capsule().fill(isOn ? Color(hex: 0xFBC56A) : Color.white.opacity(0.1))
+                    Capsule().fill(isOn ? FSColor.accent : FSColor.emphasisFill)
                 )
                 .overlay(
-                    Capsule().strokeBorder(Color.white.opacity(isOn ? 0 : 0.24), lineWidth: 1)
+                    Capsule().strokeBorder(FSColor.hairline.opacity(isOn ? 0 : 1), lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)
@@ -410,7 +410,7 @@ struct SettingsView: View {
     private func footnote(_ text: String) -> some View {
         Text(text)
             .font(.caption.weight(.medium))
-            .foregroundStyle(.white.opacity(0.84))
+            .foregroundStyle(FSColor.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 8)
             .padding(.top, 8)
@@ -421,14 +421,15 @@ struct SettingsView: View {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "xmark")
+                Image(systemName: isPushed ? "chevron.left" : "xmark")
                     .font(.system(size: 15, weight: .bold))
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.white.opacity(0.12)))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
+                    .background(Circle().fill(FSColor.panel))
+                    .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(isPushed ? "Back" : "Close")
+            .accessibilityIdentifier("settingsBack")
 
             Text("Adhan and alerts")
                 .font(.system(size: 28, weight: .heavy))
@@ -452,10 +453,10 @@ struct SettingsView: View {
                 } label: {
                     Text("Open iPhone Settings")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(Color(hex: 0x120B1F))
+                        .foregroundStyle(FSColor.onAccent)
                         .padding(.horizontal, 18)
                         .frame(minHeight: 44)
-                        .background(Capsule().fill(Color(hex: 0xFBC56A)))
+                        .background(Capsule().fill(FSColor.accent))
                 }
                 .buttonStyle(.plain)
             }
@@ -467,7 +468,7 @@ struct SettingsView: View {
         Text(title.uppercased())
             .font(.caption.weight(.heavy))
             .tracking(2)
-            .foregroundStyle(.white.opacity(0.84))
+            .foregroundStyle(FSColor.secondary)
             .padding(.leading, 4)
             .padding(.top, 24)
             .padding(.bottom, 8)
@@ -485,7 +486,7 @@ struct SettingsView: View {
                 if settings.newToIslam {
                     Text(prayer.plainLabel)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.84))
+                        .foregroundStyle(FSColor.secondary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
                 }
@@ -515,7 +516,7 @@ struct SettingsView: View {
     }
 }
 
-/// A rounded glass card matching the mockup.
+/// A rounded card on the skin ground.
 private struct SettingsCard<Content: View>: View {
     private let content: Content
 
@@ -533,11 +534,11 @@ private struct SettingsCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.white.opacity(0.1))
+                .fill(FSColor.panel)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                .strokeBorder(FSColor.hairline, lineWidth: 1)
         )
     }
 }
@@ -545,7 +546,7 @@ private struct SettingsCard<Content: View>: View {
 private struct SettingsDivider: View {
     var body: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.12))
+            .fill(FSColor.hairline)
             .frame(height: 1)
     }
 }

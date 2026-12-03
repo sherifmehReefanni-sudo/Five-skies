@@ -79,7 +79,7 @@ struct ShareCardArt: View {
                         .shadow(color: Color.black.opacity(0.45), radius: 6, y: 2)
                     Text(verbatim: reference)
                         .font(.system(size: 15, weight: .heavy))
-                        .foregroundStyle(QuranPalette.cream)
+                        .foregroundStyle(Color(hex: 0xFFE9B8))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
@@ -87,7 +87,7 @@ struct ShareCardArt: View {
                 .frame(height: size.height * (band.bottom - band.top))
                 .background(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(MorePalette.ink.opacity(0.32))
+                        .fill(Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.32))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -159,19 +159,19 @@ struct ShareCardView: View {
                     formats
                     shareButton
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .background(MorePalette.ink.ignoresSafeArea())
+            .background(FSColor.ground.ignoresSafeArea())
             .navigationTitle("Share")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Share")
                         .font(.headline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("shareCardTitle")
                 }
@@ -182,8 +182,7 @@ struct ShareCardView: View {
                     .accessibilityIdentifier("shareCardDone")
                 }
             }
-            .toolbarBackground(MorePalette.ink, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(FSColor.ground, for: .navigationBar)
         }
         .sheet(item: $shareImage) { item in
             QuranActivityView(items: [item.image])
@@ -204,7 +203,7 @@ struct ShareCardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 22 * scale + 6, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 22 * scale + 6, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                    .strokeBorder(FSColor.hairline, lineWidth: 1)
             )
             .shadow(color: Color.black.opacity(0.4), radius: 18, y: 12)
             .frame(maxWidth: .infinity, minHeight: height)
@@ -233,7 +232,7 @@ struct ShareCardView: View {
                                 )
                             )
                             .frame(width: 44, height: 44)
-                            .overlay(Circle().strokeBorder(Color.white.opacity(selected ? 1 : 0.3), lineWidth: selected ? 3 : 1))
+                            .overlay(Circle().strokeBorder(selected ? FSColor.accent : FSColor.hairline, lineWidth: selected ? 3 : 1))
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .contentShape(Rectangle())
                     }
@@ -258,12 +257,12 @@ struct ShareCardView: View {
                     } label: {
                         Text(item.title)
                             .font(.footnote.weight(.heavy))
-                            .foregroundStyle(selected ? MorePalette.ink : Color.white)
+                            .foregroundStyle(selected ? FSColor.onAccent : FSColor.text)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(
-                                Capsule().fill(selected ? Color.white : Color.white.opacity(0.08))
+                                Capsule().fill(selected ? FSColor.accent : FSColor.panel)
                             )
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.4), lineWidth: 1))
+                            .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())

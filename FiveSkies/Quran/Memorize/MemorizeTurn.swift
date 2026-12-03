@@ -79,7 +79,7 @@ struct MemorizeTurnCover: View {
                 .accessibilityHidden(true)
             Text("Your turn. Recite ayah \(ayah).")
                 .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 Button {
@@ -87,7 +87,7 @@ struct MemorizeTurnCover: View {
                 } label: {
                     Label("Peek", systemImage: "eye")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .moreGlass(.light, cornerRadius: 18)
                 }
@@ -110,7 +110,7 @@ struct MemorizeTurnCover: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(shape.fill(Color(hex: 0x120B1F, opacity: 0.96)))
+        .background(shape.fill(FSColor.panel))
         .overlay(shape.strokeBorder(QuranPalette.gold.opacity(0.5), lineWidth: 1))
         .sensoryFeedback(.success, trigger: marks)
         .accessibilityElement(children: .contain)

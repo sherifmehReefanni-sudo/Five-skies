@@ -13,7 +13,7 @@ final class MotionUITests: XCTestCase {
     func testMotionFramesForIshaAndMaghrib() throws {
         for phase in ["isha", "maghrib"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-FSFixedPhase", phase, "-FSAnimate"]
+            app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", phase, "-FSAnimate"]
             app.launch()
             XCTAssertTrue(
                 app.staticTexts["nextPrayerName"].waitForExistence(timeout: 20),
@@ -41,7 +41,7 @@ final class MotionUITests: XCTestCase {
         ]
         for frame in frames {
             let app = XCUIApplication()
-            app.launchArguments = ["-FSFixedPhase", frame.phase, "-FSStarFrame", frame.share]
+            app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", frame.phase, "-FSStarFrame", frame.share]
             app.launch()
             XCTAssertTrue(
                 app.staticTexts["nextPrayerName"].waitForExistence(timeout: 20),

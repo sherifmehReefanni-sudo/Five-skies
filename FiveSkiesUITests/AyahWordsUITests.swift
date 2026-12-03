@@ -9,7 +9,7 @@ final class AyahWordsUITests: XCTestCase {
     @MainActor
     func testWordsSheetScreenshot() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSFakeWords"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeWords"]
         app.launch()
 
         let quranTab = app.tabBars.buttons["Quran"]

@@ -8,17 +8,23 @@ final class TrustUITests: XCTestCase {
     @MainActor
     func testPreferencesScreenshots() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"]
         app.launch()
 
-        let moreTab = app.tabBars.buttons["More"]
-        XCTAssertTrue(moreTab.waitForExistence(timeout: 20), "More tab button did not appear")
+        let moreTab = app.tabBars.buttons["You"]
+        XCTAssertTrue(moreTab.waitForExistence(timeout: 20), "You tab button did not appear")
         moreTab.tap()
 
         let tile = app.buttons["moreTile-preferences"]
-        XCTAssertTrue(tile.waitForExistence(timeout: 10), "Settings and backup tile did not appear")
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "Settings tile did not appear")
         scrollUntilHittable(app, tile)
         tile.tap()
+
+        // The tile opens the same settings screen as the gear on Today.
+        let appRow = app.buttons["settingsHomeApp"]
+        XCTAssertTrue(appRow.waitForExistence(timeout: 10), "The settings screen did not appear")
+        XCTAssertTrue(app.buttons["settingsHomePrayer"].exists, "The prayer and alerts row is missing")
+        appRow.tap()
 
         let title = app.descendants(matching: .any)["preferencesTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "Settings and backup screen did not appear")

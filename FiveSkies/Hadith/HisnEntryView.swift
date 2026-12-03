@@ -19,7 +19,7 @@ struct HisnEntryContent: View {
             if showsChapterTitle, let title = HadithDetailView.plainTitle(hadith.english?.chapterTitle) {
                 Text(verbatim: title)
                     .font(.title3.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("\(identifierPrefix)ChapterTitle")
@@ -34,7 +34,7 @@ struct HisnEntryContent: View {
                         rightToLeft: true,
                         smallFont: .system(size: instructionsSize)
                     )
-                    .foregroundStyle(QuranPalette.arabicText)
+                    .foregroundStyle(FSColor.arabic)
                     .quranSpeechLanguage("ar")
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,7 +43,7 @@ struct HisnEntryContent: View {
                 }
                 if let english = hadith.english?.body, !english.isEmpty {
                     HadithMarkupText(html: english)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .moreGlass(.dark, cornerRadius: 20)
@@ -54,7 +54,7 @@ struct HisnEntryContent: View {
 
             Text(HadithCopy.credit(for: HisnCatalog.collection))
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityIdentifier("\(identifierPrefix)Credit")
 
             HadithSourceLink(url: HisnChapters.pageURL(hadith), identifier: "\(identifierPrefix)SourceLink")

@@ -9,7 +9,7 @@ final class DayCardsUITests: XCTestCase {
     @MainActor
     func testDayCardsScreenshot() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "dhuhr", "-FSDayCardsDate", "2026-08-28"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr", "-FSDayCardsDate", "2026-08-28"]
         app.launch()
 
         let cards = app.descendants(matching: .any)["dayCards"]

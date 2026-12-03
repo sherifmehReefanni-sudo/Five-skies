@@ -18,7 +18,7 @@ struct FiveSkiesApp: App {
     /// True until the first-run flow closes, so Today does not ask for location behind it.
     @State private var firstRunPending = OnboardingGate.live().shouldShow
     /// Lets any screen open the reader at an ayah and bring the Quran tab forward.
-    @StateObject private var navigator = QuranNavigator()
+    @StateObject private var navigator = QuranNavigator(route: AppRoute.launchRoute(in: ProcessInfo.processInfo.arguments))
 
     private let launch: LaunchOptions
     private let service: PrayerTimesService
@@ -74,40 +74,34 @@ struct FiveSkiesApp: App {
                 .id(firstRunPending)
                 .tabArrival()
                 .skinTabBar()
-                .tint(MorePalette.gold)
+                .tint(FSColor.accent)
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(AppTab.today)
 
                 QuranTabView()
                     .tabArrival()
-                    .legibleTabBar()
-                    .tint(MorePalette.gold)
+                    .skinTabBar()
+                    .tint(FSColor.accent)
                     .tabItem { Label("Quran", systemImage: "book") }
                     .tag(AppTab.quran)
 
                 LearnTabView()
                     .tabArrival()
-                    .legibleTabBar()
-                    .tint(MorePalette.gold)
+                    .skinTabBar()
+                    .tint(FSColor.accent)
                     .tabItem { Label("Learn", systemImage: "graduationcap") }
                     .tag(AppTab.learn)
 
-                QiblaTabView()
-                    .tabArrival()
-                    .legibleTabBar()
-                    .tint(MorePalette.gold)
-                    .tabItem { Label("Qibla", systemImage: "safari") }
-                    .tag(AppTab.qibla)
-
+                // Qibla is a button on Today now; the old More tab is "You".
                 MoreTabView()
                     .tabArrival()
-                    .legibleTabBar()
-                    .tint(MorePalette.gold)
-                    .tabItem { Label("More", systemImage: "ellipsis.circle") }
-                    .tag(AppTab.more)
+                    .skinTabBar()
+                    .tint(FSColor.accent)
+                    .tabItem { Label("You", systemImage: "person.crop.circle") }
+                    .tag(AppTab.you)
             }
             // Colours the selected tab bar item only; each tab sets its own tint for its content.
-            .modifier(SkinTabSelectionTint(isOnToday: navigator.selectedTab == AppTab.today))
+            .modifier(SkinTabSelectionTint())
             .firstRunFlow(location: location) { firstRunPending = false }
             .whatsNewSheet()
             .modifier(WidgetGalleryOverride(
@@ -129,7 +123,7 @@ struct FiveSkiesApp: App {
                 isFixedPhase: launch.fixedPhase != nil,
                 forcesAnimation: MotionPolicy.forcesAnimation()
             ))
-            .tint(MorePalette.gold)
+            .tint(FSColor.accent)
             // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
             .modifier(FSSkinEnvironment())
             .environment(\.appClock, clock)
@@ -224,18 +218,8 @@ private struct PrayerPauseWiring: ViewModifier {
 }
 
 extension View {
-    /// A dark, always visible tab bar so its icons stay legible over every sky.
+    /// The tab bar in the current skin, always visible: night ink in Mihrab, white in Iznik.
     /// Applied to the content inside each tab, where these modifiers take effect.
-    /// For the tabs that stay dark in both skins.
-    func legibleTabBar() -> some View {
-        self
-            .toolbarBackground(.visible, for: .tabBar)
-            .toolbarBackground(Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.94), for: .tabBar)
-            .toolbarColorScheme(.dark, for: .tabBar)
-    }
-
-    /// The tab bar in the current skin, for tabs converted to the skin tokens:
-    /// night ink in Mihrab, white in Iznik.
     func skinTabBar() -> some View {
         modifier(SkinTabBar())
     }
@@ -255,15 +239,12 @@ private struct SkinTabBar: ViewModifier {
     }
 }
 
-/// The selected tab bar item takes the skin's accent on a converted tab (Today) and the
-/// Mihrab gold on the tabs that stay dark, so it is readable on either tab bar.
+/// The selected tab bar item takes the skin's accent: gold in Mihrab, cobalt in Iznik.
 private struct SkinTabSelectionTint: ViewModifier {
-    let isOnToday: Bool
-
     @Environment(\.fsSkin) private var skin
 
     func body(content: Content) -> some View {
-        content.tint(isOnToday ? skin.accent : MorePalette.gold)
+        content.tint(skin.accent)
     }
 }
 

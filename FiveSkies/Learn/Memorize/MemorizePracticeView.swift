@@ -77,12 +77,12 @@ struct MemorizePracticeView: View {
 
                 summary
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: position) { _, _ in
             resetReveal()
@@ -110,7 +110,7 @@ struct MemorizePracticeView: View {
             if count > 0, ayahs.indices.contains(index) {
                 Text(verbatim: "Ayah \(ayahs[index].number) · \(index + 1) of \(count)")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityIdentifier("memorizePosition")
             }
         }
@@ -126,7 +126,7 @@ struct MemorizePracticeView: View {
         Text(verbatim: text)
             .font(QuranPalette.arabicFont(size: size))
             .lineSpacing(size * 0.6)
-            .foregroundStyle(QuranPalette.arabicText)
+            .foregroundStyle(FSColor.arabic)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -169,8 +169,8 @@ struct MemorizePracticeView: View {
                             .font(.subheadline.weight(.heavy))
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
-                            .background(Capsule().fill(Color.white.opacity(0.14)))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                            .background(Capsule().fill(FSColor.panel))
+                            .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(PressScaleButtonStyle())
@@ -196,7 +196,7 @@ struct MemorizePracticeView: View {
 
     private var hiddenPanel: some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(.ultraThinMaterial)
+            .fill(FSColor.emphasisFill)
             .overlay(
                 VStack(spacing: 6) {
                     Image(systemName: "eye.slash")
@@ -205,7 +205,7 @@ struct MemorizePracticeView: View {
                         .font(.footnote.weight(.semibold))
                         .multilineTextAlignment(.center)
                 }
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(FSColor.secondary)
                 .padding(8)
                 .environment(\.layoutDirection, .leftToRight)
             )
@@ -220,7 +220,7 @@ struct MemorizePracticeView: View {
             arabic(split.prefix)
             if split.hasRemainder {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                    .fill(FSColor.emphasisFill)
                     .frame(maxWidth: .infinity, minHeight: 24, maxHeight: .infinity)
                     .accessibilityElement()
                     .accessibilityLabel(Text("Rest of the ayah hidden"))
@@ -288,14 +288,14 @@ struct MemorizePracticeView: View {
         Button(action: action) {
             Text(title)
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(filled ? MorePalette.ink : .white)
+                .foregroundStyle(filled ? MorePalette.ink : FSColor.text)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    Capsule().fill(filled ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.white.opacity(0.14)))
+                    Capsule().fill(filled ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.panel))
                 )
-                .overlay(Capsule().strokeBorder(Color.white.opacity(filled ? 0.8 : 0.3), lineWidth: 1))
+                .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(PressScaleButtonStyle())

@@ -41,19 +41,19 @@ struct LearnReviewCard: View {
                         .accessibilityIdentifier("reviewCardTitle")
                     Text("Recite it from memory")
                         .font(.headline)
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                 }
 
                 ayahPanel
 
                 answerButtons
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: answers)
         .onChange(of: current) { _, _ in
@@ -69,7 +69,7 @@ struct LearnReviewCard: View {
                 Text(verbatim: ayah.displayText)
                     .font(QuranPalette.arabicFont(size: size))
                     .lineSpacing(size * 0.6)
-                    .foregroundStyle(QuranPalette.arabicText)
+                    .foregroundStyle(FSColor.arabic)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -92,11 +92,11 @@ struct LearnReviewCard: View {
                     Text("Ayah text hidden")
                         .font(.footnote.weight(.semibold))
                 }
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(FSColor.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                        .fill(FSColor.emphasisFill)
                 )
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Ayah text hidden"))
@@ -111,8 +111,8 @@ struct LearnReviewCard: View {
                         .font(.subheadline.weight(.heavy))
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(Capsule().fill(Color.white.opacity(0.14)))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                        .background(Capsule().fill(FSColor.panel))
+                        .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -157,14 +157,14 @@ struct LearnReviewCard: View {
         Button(action: action) {
             Text(title)
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(filled ? MorePalette.ink : .white)
+                .foregroundStyle(filled ? MorePalette.ink : FSColor.text)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .background(
-                    Capsule().fill(filled ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.white.opacity(0.14)))
+                    Capsule().fill(filled ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.panel))
                 )
-                .overlay(Capsule().strokeBorder(Color.white.opacity(filled ? 0.8 : 0.3), lineWidth: 1))
+                .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                 .contentShape(Capsule())
         }
         .buttonStyle(PressScaleButtonStyle())

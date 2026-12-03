@@ -60,22 +60,23 @@ struct DayCardsView: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
+    // These cards sit on the Today sky (Iznik) or the night ground (Mihrab), so they stay light in both skins.
     private func cardView(_ card: DayCard, dayKey: String) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         return HStack(spacing: 9) {
             Image(systemName: card.symbol)
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(MorePalette.gold)
+                .foregroundStyle(FSSkin.mihrab.accent)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(card.title)
                     .font(.footnote.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.onSky)
                 if let subtitle = card.subtitle {
                     Text(subtitle)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.onSkySecondary)
                 }
             }
             .lineLimit(1)
@@ -88,7 +89,7 @@ struct DayCardsView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption2.weight(.heavy))
-                    .foregroundStyle(Color.white.opacity(0.7))
+                    .foregroundStyle(FSColor.onSky.opacity(0.7))
                     .frame(width: 30, height: 40)
                     .contentShape(Rectangle())
             }
@@ -100,7 +101,7 @@ struct DayCardsView: View {
         .padding(.trailing, 2)
         .frame(height: 50)
         .background(shape.fill(Color(hex: 0x120B1F, opacity: 0.55)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+        .overlay(shape.strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
         .transition(.opacity)
     }
 

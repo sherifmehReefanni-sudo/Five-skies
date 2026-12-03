@@ -86,7 +86,7 @@ extension EnvironmentValues {
 /// forms and navigation bars rely on the dark scheme. Converted screens read `fsSkin` and
 /// colour everything themselves. When all screens are converted, set `windowFollowsSkin` to true.
 struct FSSkinEnvironment: ViewModifier {
-    static let windowFollowsSkin = false
+    static let windowFollowsSkin = true
 
     @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
     @Environment(\.scenePhase) private var scenePhase

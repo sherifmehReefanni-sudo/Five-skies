@@ -124,7 +124,7 @@ struct QuranTabView: View {
         case .loading:
             VStack(spacing: 12) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(FSColor.accent)
                 Text("Loading the Quran")
                     .font(.headline)
                     .foregroundStyle(MorePalette.secondaryText)
@@ -141,7 +141,7 @@ struct QuranTabView: View {
                     .font(.subheadline)
                     .foregroundStyle(MorePalette.secondaryText)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .multilineTextAlignment(.center)
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -216,7 +216,7 @@ struct QuranTabView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .quranSkyBackground()
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
     }
 
     /// Nil when no translation is loaded or the query is too short to search the meaning.
@@ -253,7 +253,7 @@ struct QuranTabView: View {
                     .foregroundStyle(MorePalette.secondaryText)
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -372,7 +372,7 @@ private struct SuraRowLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: sura.transliteratedName)
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Text(verbatim: "\(sura.englishName) · \(sura.revelation.title) · \(sura.ayahCount) ayahs")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
@@ -417,7 +417,7 @@ private struct PlainListCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title)
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Text(verbatim: detail)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)

@@ -56,7 +56,7 @@ struct ListenPlayModesSection: View {
                 optionIcon("slider.horizontal.3")
                 Text("Custom")
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Spacer(minLength: 8)
                 if isCustom {
                     Text("On")
@@ -197,7 +197,7 @@ struct ListenPlayModesSection: View {
             applyPreset(preset)
         } label: {
             presetLabel(preset, selected: selected, stacked: stacked)
-                .foregroundStyle(selected ? MorePalette.ink : Color.white)
+                .foregroundStyle(selected ? FSColor.onAccent : FSColor.text)
                 .padding(.horizontal, 8)
                 .padding(.vertical, stacked ? 12 : 10)
                 .frame(maxWidth: .infinity, minHeight: stacked ? 64 : 48)
@@ -285,7 +285,7 @@ struct ListenPlayModesSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("When this surah ends")
                         .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                     Text(verbatim: ListenPlayModeText.surahEnd(current))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(MorePalette.goldLight)
@@ -326,7 +326,7 @@ struct ListenPlayModesSection: View {
             optionIcon(symbol)
             Text(title)
                 .font(.headline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
             Spacer(minLength: 8)
             Picker(title, selection: Binding(
                 get: { selection },
@@ -432,7 +432,7 @@ struct ListenPlayModesSection: View {
                 optionIcon("repeat.1")
                 Text("Repeat each ayah")
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Spacer(minLength: 8)
                 Text(verbatim: ListenPlayModeText.ayahRepeat(current))
                     .font(.subheadline.weight(.semibold))
@@ -481,7 +481,7 @@ struct ListenPlayModesSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     if let note {
                         Text(verbatim: note)
@@ -517,7 +517,7 @@ struct ListenPlayModesSection: View {
 
     private var divider: some View {
         Divider()
-            .overlay(Color.white.opacity(0.12))
+            .overlay(FSColor.hairline)
             .padding(.leading, 52)
     }
 }
@@ -571,7 +571,7 @@ struct ListenStartOverRow: View {
                     .accessibilityHidden(true)
                 Text("Start over")
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Spacer(minLength: 8)
                 if let resumed = player.resumedFrom {
                     Text(verbatim: "Resumed at \(ListenTimeFormat.clock(resumed))")

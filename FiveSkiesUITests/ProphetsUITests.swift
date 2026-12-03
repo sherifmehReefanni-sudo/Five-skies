@@ -9,7 +9,7 @@ final class ProphetsUITests: XCTestCase {
     @MainActor
     func testProphetsListAndDetail() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"]
         app.launch()
 
         let learnTab = app.tabBars.buttons["Learn"]

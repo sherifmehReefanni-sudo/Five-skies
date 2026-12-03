@@ -8,7 +8,7 @@ final class QuranUITests: XCTestCase {
     @MainActor
     func testQuranListReaderSearchAndTextSizeScreenshots() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"]
         app.launch()
 
         let quranTab = app.tabBars.buttons["Quran"]
@@ -76,7 +76,7 @@ final class FollowAlongHighlightUITests: XCTestCase {
     func testHighlightedAndPlainAyahScreenshots() throws {
         for (name, extra) in [("reader-plain", [String]()), ("reader-highlight", ["-FSHighlightWord", "1:2:2"])] {
             let app = XCUIApplication()
-            app.launchArguments = ["-FSFixedPhase", "isha"] + extra
+            app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"] + extra
             app.launch()
             let quranTab = app.tabBars.buttons["Quran"]
             XCTAssertTrue(quranTab.waitForExistence(timeout: 20), "Quran tab button did not appear")

@@ -18,7 +18,7 @@ struct TranslationPickerView: View {
                             .accessibilityIdentifier("translationPickerDone")
                     }
                 }
-                .background(MorePalette.ink.ignoresSafeArea())
+                .background(FSColor.ground.ignoresSafeArea())
         }
         .task {
             await translations.loadCatalog()
@@ -34,7 +34,7 @@ struct TranslationPickerView: View {
                 Section {
                     noneRow
                 }
-                .listRowBackground(Color.white.opacity(0.08))
+                .listRowBackground(FSColor.panel)
 
                 catalogSections
             }
@@ -60,7 +60,7 @@ struct TranslationPickerView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("translationsLoading")
                     }
-                    .listRowBackground(Color.white.opacity(0.08))
+                    .listRowBackground(FSColor.panel)
                 } else {
                     languageSections
                 }
@@ -79,7 +79,7 @@ struct TranslationPickerView: View {
                     }
                     .padding(.vertical, 4)
                 }
-                .listRowBackground(Color.white.opacity(0.08))
+                .listRowBackground(FSColor.panel)
                 downloadedSection(note: nil)
             case .loaded:
                 languageSections
@@ -104,7 +104,7 @@ struct TranslationPickerView: View {
                 Text(verbatim: group.language)
                     .foregroundStyle(MorePalette.secondaryText)
             }
-            .listRowBackground(Color.white.opacity(0.08))
+            .listRowBackground(FSColor.panel)
         }
     }
 
@@ -124,7 +124,7 @@ struct TranslationPickerView: View {
                     Text(verbatim: note)
                 }
             }
-            .listRowBackground(Color.white.opacity(0.08))
+            .listRowBackground(FSColor.panel)
         }
     }
 
@@ -135,7 +135,7 @@ struct TranslationPickerView: View {
             HStack {
                 Text("No translation")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Spacer()
                 if translations.selectedID == nil {
                     Image(systemName: "checkmark")
@@ -195,7 +195,7 @@ private struct TranslationRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: name)
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                     if let authorName, !authorName.isEmpty {
                         Text(verbatim: authorName)
                             .font(.subheadline)
@@ -221,7 +221,7 @@ private struct TranslationRow: View {
                 HStack(spacing: 8) {
                     Text(verbatim: text)
                         .font(.caption)
-                        .foregroundStyle(Color(hex: 0xFFB4A8))
+                        .foregroundStyle(FSColor.error)
                     Button("Retry") {
                         retry(summary: summary)
                     }
@@ -269,10 +269,10 @@ private struct TranslationRow: View {
                         Image(systemName: "trash")
                             .font(.subheadline.weight(.bold))
                             .frame(width: 34, height: 34)
-                            .background(Circle().fill(Color.white.opacity(0.1)))
+                            .background(Circle().fill(FSColor.emphasisFill))
                     }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(Color(hex: 0xFFB4A8))
+                    .foregroundStyle(FSColor.error)
                     .accessibilityLabel(Text(verbatim: "Remove \(name)"))
                     .accessibilityIdentifier("translationRemove-\(id)")
                 }

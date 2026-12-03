@@ -8,11 +8,11 @@ final class MoreUITests: XCTestCase {
     @MainActor
     func testMoreTabAndToolsScreenshots() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"]
         app.launch()
 
-        let moreTab = app.tabBars.buttons["More"]
-        XCTAssertTrue(moreTab.waitForExistence(timeout: 20), "More tab button did not appear")
+        let moreTab = app.tabBars.buttons["You"]
+        XCTAssertTrue(moreTab.waitForExistence(timeout: 20), "You tab button did not appear")
         moreTab.tap()
 
         let trackerTile = app.buttons["moreTile-tracker"]

@@ -56,7 +56,7 @@ struct SurahReaderView: View {
                 reader(data: data, sura: sura)
             } else {
                 ProgressView()
-                    .tint(.white)
+                    .tint(FSColor.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .quranSkyBackground()
             }
@@ -186,7 +186,7 @@ struct SurahReaderView: View {
             }
         }
         .quranSkyBackground()
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .ayahToolbar(item: $toolbarItem) { item in
             let ref = AyahRef(sura: item.sura, aya: item.ayah)
             let ayah = data.ayahs(inSura: item.sura).first { $0.number == item.ayah }
@@ -307,7 +307,7 @@ struct SurahReaderView: View {
                 .foregroundStyle(QuranPalette.cream)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .shadow(color: .black.opacity(0.45), radius: 12, y: 4)
+                .shadow(color: FSColor.ground.opacity(0.45), radius: 12, y: 4)
                 .quranSpeechLanguage("ar")
             Text(verbatim: sura.transliteratedName)
                 .font(.title2.weight(.heavy))
@@ -371,7 +371,7 @@ struct SurahReaderView: View {
                             .foregroundStyle(QuranPalette.gold)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.white.opacity(0.1)))
+                            .background(Capsule().fill(FSColor.emphasisFill))
                     }
                     Spacer(minLength: 4)
                     if isKnown {
@@ -543,7 +543,7 @@ private struct FollowAlongAyahText: View {
             .quranSpeechLanguage("ar")
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(QuranPalette.gold.opacity(current == nil ? 0 : 0.1))
+                    .fill(FSColor.emphasisFill.opacity(current == nil ? 0 : 1))
                     .padding(-6)
             )
             .transaction { $0.animation = nil }
@@ -566,6 +566,7 @@ private struct FollowAlongAyahText: View {
         let lower = scalars.index(scalars.startIndex, offsetBy: offsets.lowerBound)
         let upper = scalars.index(scalars.startIndex, offsetBy: offsets.upperBound)
         attributed[lower..<upper].foregroundColor = QuranPalette.gold
+        attributed[lower..<upper].backgroundColor = QuranPalette.gold.opacity(0.2)
         return attributed
     }
 }

@@ -10,7 +10,7 @@ final class LearnReviewUITests: XCTestCase {
     @MainActor
     func testReviewListAndCard() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSReviewSample"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSReviewSample"]
         app.launch()
 
         let learnTab = app.tabBars.buttons["Learn"]

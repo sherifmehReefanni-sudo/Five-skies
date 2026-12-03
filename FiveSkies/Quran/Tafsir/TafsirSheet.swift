@@ -66,7 +66,7 @@ struct TafsirSheet: View {
             .padding(.top, 24)
             .padding(.bottom, 28)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .quranSkyBackground()
         .accessibilityIdentifier("tafsirSheet")
         .sensoryFeedback(.selection, trigger: pickCount)
@@ -81,7 +81,7 @@ struct TafsirSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Tafsir")
                 .font(.title2.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("tafsirTitle")
             Text(verbatim: title)
@@ -155,7 +155,7 @@ struct TafsirSheet: View {
             case .loading:
                 HStack(spacing: 12) {
                     ProgressView()
-                        .tint(.white)
+                        .tint(FSColor.accent)
                     Text("Loading tafsir")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -169,7 +169,7 @@ struct TafsirSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(message)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         request += 1
@@ -194,7 +194,7 @@ struct TafsirSheet: View {
                         Text(verbatim: paragraph)
                             .font(.body)
                             .lineSpacing(6)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(FSColor.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -216,7 +216,7 @@ struct TafsirSheet: View {
                 .accessibilityHidden(true)
             Text(text)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

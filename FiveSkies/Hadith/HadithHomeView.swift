@@ -43,7 +43,7 @@ struct HadithHomeView: View {
                     if saved.isEmpty {
                         Text("Hadith you save show here.")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .accessibilityIdentifier("hadithSavedEmpty")
                     } else {
                         ForEach(Array(saved.enumerated()), id: \.element.id) { index, bookmark in
@@ -67,11 +67,11 @@ struct HadithHomeView: View {
                 HadithSourceLink(url: HadithLinks.site, identifier: "hadithHomeCredit")
                     .padding(.top, 8)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithHome")
         .navigationDestination(item: $target) { destination in
@@ -105,18 +105,18 @@ struct HadithHomeView: View {
                 HStack(spacing: 14) {
                     Image(systemName: "books.vertical")
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(QuranPalette.gold)
+                        .foregroundStyle(FSColor.accentSmallText)
                         .frame(width: 32)
                         .accessibilityHidden(true)
                     Text(verbatim: title(name))
                         .font(.headline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.bold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -128,7 +128,7 @@ struct HadithHomeView: View {
             if let count = counts[name] {
                 Text(verbatim: HadithLibraryText.hadithCount(count))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityIdentifier("hadithCount-\(name)")
             }
 

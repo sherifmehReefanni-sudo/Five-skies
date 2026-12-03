@@ -51,12 +51,12 @@ struct HadithDetailView: View {
                     content(hadith)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 28)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithDetail")
         .toolbar {
@@ -66,7 +66,7 @@ struct HadithDetailView: View {
                         toggleSaved(hadith, number: hadithNumber)
                     } label: {
                         Image(systemName: saved ? "bookmark.fill" : "bookmark")
-                            .foregroundStyle(QuranPalette.gold)
+                            .foregroundStyle(FSColor.accentSmallText)
                     }
                     .accessibilityLabel(Text(verbatim: saved ? "Remove from saved" : "Save"))
                     .accessibilityIdentifier("hadithBookmark")
@@ -78,7 +78,7 @@ struct HadithDetailView: View {
                    let url = HadithShare.url(collection: collection, number: hadithNumber, book: hadith.bookNumber) {
                     ShareLink(item: url) {
                         Image(systemName: "square.and.arrow.up")
-                            .foregroundStyle(QuranPalette.gold)
+                            .foregroundStyle(FSColor.accentSmallText)
                     }
                     .accessibilityLabel(Text(verbatim: "Share the sunnah.com link"))
                     .accessibilityIdentifier("hadithShare")
@@ -108,14 +108,14 @@ struct HadithDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: number.map { "\(collectionTitle) \($0)" } ?? collectionTitle)
                 .font(.title2.weight(.heavy))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("hadithReference")
             if let chapterTitle {
                 Text(verbatim: chapterTitle)
                     .font(.headline.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("hadithChapterTitle")
             }
@@ -151,7 +151,7 @@ struct HadithDetailView: View {
 
         Text(HadithCopy.credit(for: collection))
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(MorePalette.secondaryText)
+            .foregroundStyle(FSColor.secondary)
             .accessibilityIdentifier("hadithEnglishCredit")
 
         HadithSourceLink(
@@ -176,7 +176,7 @@ struct HadithDetailView: View {
         let gradeLines = HadithGradeText.arabicLines(arabic.grades)
         if let text = arabic.body, !text.isEmpty {
             HadithMarkupText(html: text, font: .system(size: arabicSize), lineSpacing: 10, rightToLeft: true)
-                .foregroundStyle(QuranPalette.arabicText)
+                .foregroundStyle(FSColor.arabic)
                 .quranSpeechLanguage("ar")
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,7 +188,7 @@ struct HadithDetailView: View {
                 ForEach(Array(gradeLines.enumerated()), id: \.offset) { _, line in
                     Text(verbatim: line)
                         .font(.footnote)
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,7 +205,7 @@ struct HadithDetailView: View {
         let gradeLines = HadithGradeText.englishLines(english.grades)
         if let text = english.body, !text.isEmpty {
             HadithMarkupText(html: text)
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .moreGlass(.dark, cornerRadius: 20)
@@ -216,7 +216,7 @@ struct HadithDetailView: View {
                 ForEach(Array(gradeLines.enumerated()), id: \.offset) { _, line in
                     Text(verbatim: line)
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(QuranPalette.gold)
+                        .foregroundStyle(FSColor.accentSmallText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

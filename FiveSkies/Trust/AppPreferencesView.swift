@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Settings and backup: the optional first name, iCloud backup and restore, feedback,
-/// the mission page and "What's new". Pushed inside the More tab's NavigationStack.
+/// the mission page and "What's new". Pushed from `SettingsHomeView`, inside its NavigationStack.
 struct AppPreferencesView: View {
     @Environment(\.openURL) private var openURL
 
@@ -25,30 +25,34 @@ struct AppPreferencesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                MoreScreenTitle(text: "Settings and backup", identifier: "preferencesTitle")
+                ShellScreenTitle(text: "Settings and backup", identifier: "preferencesTitle")
 
-                MoreCaption(text: "Your name")
+                Text("Your name")
+                    .fsSectionHeader()
                     .padding(.top, 4)
                 nameCard
 
-                MoreCaption(text: "Backup")
+                Text("Backup")
+                    .fsSectionHeader()
                     .padding(.top, 8)
                 backupCard
 
-                MoreCaption(text: "Talk to us")
+                Text("Talk to us")
+                    .fsSectionHeader()
                     .padding(.top, 8)
                 feedbackCard
 
-                MoreCaption(text: "About")
+                Text("About")
+                    .fsSectionHeader()
                     .padding(.top, 8)
                 aboutCard
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
-        .moreSkyBackground(.more)
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: refreshBackupDate)
         .sensoryFeedback(.success, trigger: successCount)
@@ -81,7 +85,7 @@ struct AppPreferencesView: View {
             TextField(
                 "First name",
                 text: $draftName,
-                prompt: Text("First name (optional)").foregroundColor(MorePalette.secondaryText.opacity(0.75))
+                prompt: Text("First name (optional)").foregroundColor(FSColor.secondary)
             )
             .font(.headline.weight(.heavy))
             .textContentType(.givenName)
@@ -92,7 +96,7 @@ struct AppPreferencesView: View {
             .padding(.horizontal, 12)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(0.1))
+                    .fill(FSColor.emphasisFill)
             )
             .accessibilityLabel(Text("First name"))
             .accessibilityIdentifier("preferencesFirstName")
@@ -106,7 +110,7 @@ struct AppPreferencesView: View {
 
             Text("Used only for a greeting on Today. It stays on this phone and is not backed up.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
         }
     }
 
@@ -118,18 +122,18 @@ struct AppPreferencesView: View {
 
             Text(lastBackupText)
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(MorePalette.goldLight)
+                .foregroundStyle(FSColor.accentSmallText)
                 .accessibilityIdentifier("backupLastDate")
 
             HStack(spacing: 10) {
                 Button(action: backUp) {
                     Label("Back up now", systemImage: "icloud.and.arrow.up")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(MorePalette.ink)
+                        .foregroundStyle(FSColor.onAccent)
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(MorePalette.goldGradient)
+                                .fill(FSColor.accent)
                         )
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -140,15 +144,15 @@ struct AppPreferencesView: View {
                 } label: {
                     Label("Restore", systemImage: "icloud.and.arrow.down")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Color.white.opacity(0.12))
+                                .fill(FSColor.emphasisFill)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
+                                .strokeBorder(FSColor.hairline, lineWidth: 1)
                         )
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -160,7 +164,7 @@ struct AppPreferencesView: View {
             if let statusMessage {
                 Text(statusMessage)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityIdentifier("backupStatus")
             }
         }
@@ -220,7 +224,7 @@ struct AppPreferencesView: View {
 
             Text(verbatim: "Opens your mail app, addressed to \(FeedbackMail.address). Nothing is sent until you send it.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
         }
     }
 
@@ -268,17 +272,17 @@ struct AppPreferencesView: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(MorePalette.gold)
+                .foregroundStyle(FSColor.accent)
                 .frame(width: 30, height: 30)
-                .background(Circle().fill(Color.white.opacity(0.12)))
+                .background(Circle().fill(FSColor.emphasisFill))
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .frame(minHeight: 44)
@@ -294,6 +298,6 @@ struct AppPreferencesView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .fsCard(padding: 0, cornerRadius: FSRadius.large)
     }
 }

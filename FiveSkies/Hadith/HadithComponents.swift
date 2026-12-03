@@ -14,10 +14,10 @@ struct HadithLoadingCard: View {
     var body: some View {
         HStack(spacing: 12) {
             ProgressView()
-                .tint(.white)
+                .tint(FSColor.text)
             Text("Loading")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,7 +37,7 @@ struct HadithErrorCard: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(message)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("\(identifier)Message")
             Button(action: onRetry) {
@@ -69,11 +69,11 @@ struct HadithMessageCard: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 .accessibilityHidden(true)
             Text(text)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -114,7 +114,7 @@ struct HadithMarkupText: View {
             if showsCaption, let caption = paragraph.role.caption {
                 Text(verbatim: caption)
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -134,7 +134,7 @@ struct HadithMarkupText: View {
         case .transliteration:
             return text.font(font).italic()
         case .reference:
-            return text.font(smallFont).foregroundStyle(MorePalette.secondaryText)
+            return text.font(smallFont).foregroundStyle(FSColor.secondary)
         case .arabicInstructions:
             return text.font(smallFont)
         }
@@ -151,14 +151,14 @@ struct HadithSourceLink: View {
             Link(destination: url) {
                 Label(HadithCopy.fromSunnah, systemImage: "arrow.up.right.square")
                     .font(.footnote.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .frame(minHeight: 44)
             }
             .accessibilityIdentifier(identifier)
         } else {
             Text(HadithCopy.fromSunnah)
                 .font(.footnote.weight(.heavy))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityIdentifier(identifier)
         }
     }
@@ -178,21 +178,21 @@ struct HadithRowLabel: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title)
                     .font(.headline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail, !detail.isEmpty {
                     if let detailLineLimit {
                         Text(verbatim: detail)
                             .font(.subheadline)
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .multilineTextAlignment(.leading)
                             .lineLimit(detailLineLimit)
                             .accessibilityHidden(true)
                     } else {
                         Text(verbatim: detail)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -200,7 +200,7 @@ struct HadithRowLabel: View {
                 if let footnote, !footnote.isEmpty {
                     Text(verbatim: footnote)
                         .font(.footnote)
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -208,7 +208,7 @@ struct HadithRowLabel: View {
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
@@ -235,7 +235,7 @@ struct HadithGoToField: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(HadithLibraryText.goToTitle)
                 .font(.caption.weight(.heavy))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
             HStack(spacing: 10) {
                 TextField("Number", text: binding)
                     .keyboardType(.asciiCapable)
@@ -244,7 +244,7 @@ struct HadithGoToField: View {
                     .submitLabel(.go)
                     .onSubmit { open() }
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .moreGlass(.light, cornerRadius: 14)
@@ -267,7 +267,7 @@ struct HadithGoToField: View {
             if invalid {
                 Text(HadithError.invalidNumber.userMessage)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("\(identifierPrefix)Invalid-\(collection)")
             }
@@ -310,24 +310,24 @@ struct HadithContinueRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "bookmark.circle")
                     .font(.title3.weight(.bold))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(HadithLibraryText.continueTitle)
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: reference)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
@@ -352,11 +352,11 @@ struct HadithLoadMoreButton: View {
             HStack(spacing: 10) {
                 if isLoading {
                     ProgressView()
-                        .tint(.white)
+                        .tint(FSColor.text)
                 }
                 Text("Load more")
                     .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .moreGlass(.light, cornerRadius: 18)

@@ -31,12 +31,12 @@ struct CommonWordsView: View {
                     loading
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("commonWords")
         .task {
@@ -70,10 +70,10 @@ struct CommonWordsView: View {
     private var loading: some View {
         HStack(spacing: 12) {
             ProgressView()
-                .tint(.white)
+                .tint(FSColor.text)
             Text("Counting the words")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,12 +87,12 @@ struct CommonWordsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(CommonWordsText.headline(index: index, top: topCount))
                 .font(.title3.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("commonWordsHeadline")
             Text(CommonWordsText.totals(index: index))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("commonWordsTotals")
         }
@@ -112,11 +112,11 @@ struct CommonWordsView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 .accessibilityHidden(true)
             Text(CommonWordsText.note)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -147,22 +147,22 @@ private struct CommonWordRowView: View {
         HStack(alignment: .center, spacing: 12) {
             Text(verbatim: "\(entry.rank)")
                 .font(.subheadline.weight(.heavy).monospacedDigit())
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 .frame(minWidth: 36, alignment: .leading)
             Text(CommonWordsText.appears(entry.count))
                 .font(.body.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: entry.form)
                 .font(QuranPalette.arabicFont(size: arabicSize))
-                .foregroundStyle(QuranPalette.arabicText)
+                .foregroundStyle(FSColor.arabic)
                 .lineLimit(1)
                 .fixedSize()
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)

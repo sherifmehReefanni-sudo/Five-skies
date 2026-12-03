@@ -51,7 +51,7 @@ struct TasbihView: View {
                     .padding(.top, 8)
                 weekCard
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -82,7 +82,7 @@ struct TasbihView: View {
                         .font(.footnote.weight(.heavy))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                        .foregroundStyle(selected ? MorePalette.ink : Color.white)
+                        .foregroundStyle(selected ? MorePalette.ink : MorePalette.primaryText)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(pill(selected: selected))
@@ -99,11 +99,11 @@ struct TasbihView: View {
         return Button(action: tap) {
             ZStack {
                 Circle()
-                    .fill(Color.white.opacity(0.1))
+                    .fill(FSColor.panel)
                 Circle()
-                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                    .strokeBorder(FSColor.hairline, lineWidth: 1)
                 Circle()
-                    .stroke(Color.white.opacity(0.12), lineWidth: 10)
+                    .stroke(FSColor.emphasisFill, lineWidth: 10)
                     .padding(12)
                 Circle()
                     .trim(from: 0, to: CGFloat(current.progress))
@@ -207,10 +207,10 @@ struct TasbihView: View {
         let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
         if selected {
             shape.fill(MorePalette.goldGradient)
-                .overlay(shape.strokeBorder(Color.white, lineWidth: 1))
+                .overlay(shape.strokeBorder(MorePalette.goldLight, lineWidth: 1))
         } else {
-            shape.fill(Color.white.opacity(0.1))
-                .overlay(shape.strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+            shape.fill(FSColor.panel)
+                .overlay(shape.strokeBorder(FSColor.hairline, lineWidth: 1))
         }
     }
 
@@ -295,7 +295,7 @@ struct TasbihView: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.14))
+                    .fill(FSColor.emphasisFill)
                 Capsule()
                     .fill(goal.isComplete ? AnyShapeStyle(MorePalette.mint) : AnyShapeStyle(MorePalette.goldGradient))
                     .frame(width: goal.count > 0 ? max(proxy.size.width * CGFloat(goal.fraction), 10) : 0)
@@ -348,7 +348,7 @@ struct TasbihView: View {
                 .foregroundStyle(MorePalette.secondaryText)
             Spacer(minLength: 0)
             RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous)
-                .fill(isToday ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.white.opacity(0.55)))
+                .fill(isToday ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.secondary.opacity(0.6)))
                 .frame(height: value > 0 ? max(height, 6) : 3)
                 .opacity(value > 0 ? 1 : 0.4)
                 .animation(motionEnabled ? .easeOut(duration: 0.3) : nil, value: value)

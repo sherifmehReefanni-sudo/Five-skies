@@ -40,7 +40,7 @@ struct LearnReviewView: View {
                     if !due.isEmpty {
                         Text("Recite each ayah from memory, then peek to check.")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -49,7 +49,7 @@ struct LearnReviewView: View {
                 if due.isEmpty {
                     Text(LearnReviewText.empty)
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,12 +61,12 @@ struct LearnReviewView: View {
                     }
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationTitle(LearnReviewText.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selected) { ref in
@@ -83,12 +83,12 @@ struct LearnReviewView: View {
                 SuraNumberBadge(number: ref.sura)
                 Text(verbatim: reference)
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
@@ -117,7 +117,7 @@ struct LearnReviewSummary: View {
     var body: some View {
         Text(LearnReviewText.summary(count: progress.dueForReview(now: now).count))
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(MorePalette.secondaryText)
+            .foregroundStyle(FSColor.secondary)
             .accessibilityIdentifier("learnReviewSummary")
     }
 }

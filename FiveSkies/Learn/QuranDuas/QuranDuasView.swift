@@ -85,7 +85,7 @@ struct QuranDuasView: View {
                 MoreScreenTitle(text: "Duas from the Quran", identifier: "quranDuasTitle")
                 Text(QuranDuas.intro)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
 
@@ -107,17 +107,17 @@ struct QuranDuasView: View {
                 if !translations.isConnected {
                     Text("Translations are coming soon.")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 4)
                         .accessibilityIdentifier("quranDuasNoTranslation")
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("quranDuas")
         .task {
@@ -139,7 +139,7 @@ struct QuranDuasView: View {
                 Spacer(minLength: 8)
                 Text(verbatim: "\(sura.transliteratedName) \(entry.range.reference)")
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
             }
 
             ForEach(entry.range.refs, id: \.self) { ref in
@@ -153,7 +153,7 @@ struct QuranDuasView: View {
             } label: {
                 Label("Open in the Quran", systemImage: "book")
                     .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .moreGlass(.light, cornerRadius: 18)
             }
@@ -173,7 +173,7 @@ struct QuranDuasView: View {
             if showsNumber {
                 Text(verbatim: "Ayah \(ayah.number)")
                     .font(.caption2.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold.opacity(0.8))
+                    .foregroundStyle(FSColor.accentSmallText.opacity(0.8))
             }
             QuranAyahWithAids(ayah: ayah, arabicSize: arabicSize)
         }

@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The Qibla tab: living sky, a compass whose needle points toward the Kaaba, and turn guidance.
+/// The Qibla screen: living sky, a compass whose needle points toward the Kaaba, and turn guidance.
+/// It opens over Today from the Qibla button there, with a Done button when `onDone` is given.
+/// It stays on a sky, so its text and icons stay light in both skins.
 struct QiblaTabView: View {
     // TodayView receives its LocationProvider from FiveSkiesApp rather than the environment,
-    // so this tab owns its own instance, started the same way.
+    // so this screen owns its own instance, started the same way.
     @StateObject private var location: LocationProvider
     @StateObject private var headingProvider: HeadingProvider
     @State private var locatingTimedOut = false
@@ -13,8 +15,11 @@ struct QiblaTabView: View {
 
     private let launch: LaunchOptions
     private let qiblaLaunch: QiblaLaunchOptions
+    /// Closes the screen. nil hides the Done button.
+    private let onDone: (() -> Void)?
 
-    init() {
+    init(onDone: (() -> Void)? = nil) {
+        self.onDone = onDone
         let launch = LaunchOptions()
         let qiblaLaunch = QiblaLaunchOptions()
         self.launch = launch
@@ -30,7 +35,8 @@ struct QiblaTabView: View {
             fixedPhase: launch.fixedPhase,
             heading: headingProvider.heading,
             pillOpensSettings: requestsLocation && location.isDenied,
-            requestLocation: requestLocation
+            requestLocation: requestLocation,
+            onDone: onDone
         )
             .onAppear {
                 if requestsLocation {
@@ -92,6 +98,7 @@ private struct QiblaScreen: View {
     let heading: Double?
     let pillOpensSettings: Bool
     let requestLocation: () -> Void
+    let onDone: (() -> Void)?
 
     @ScaledMetric(relativeTo: .largeTitle) private var bearingSize: CGFloat = 60
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 34
@@ -131,12 +138,12 @@ private struct QiblaScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.onSky)
         }
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 8) {
             Text("Qibla")
                 .font(.system(size: titleSize, weight: .heavy))
                 .kerning(-1)
@@ -151,6 +158,23 @@ private struct QiblaScreen: View {
                 identifier: "qiblaLocationPill",
                 request: requestLocation
             )
+            if let onDone {
+                Button(action: onDone) {
+                    Text("Done")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(FSColor.onSky)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(FSColor.onSky.opacity(0.16)))
+                        .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Goes back to Today"))
+                .accessibilityIdentifier("qiblaDone")
+            }
         }
     }
 
@@ -167,7 +191,7 @@ private struct QiblaScreen: View {
         if isLocating {
             HStack(spacing: 12) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(FSColor.onSky)
                     .controlSize(.regular)
                 Text("Finding your location")
                     .font(.title2.weight(.heavy))
@@ -210,7 +234,7 @@ private struct QiblaScreen: View {
         .padding(.vertical, 10)
         .frame(minHeight: 44)
         .background(Capsule().fill(Color(hex: 0x120B1F, opacity: 0.55)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
     }
 
     private var iconName: String {

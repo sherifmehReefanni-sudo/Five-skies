@@ -10,7 +10,7 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     private func launchFlow() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSShowOnboarding"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSShowOnboarding"]
         app.launch()
         return app
     }

@@ -324,7 +324,7 @@ private struct TranslationSearchHitLabel: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: title)
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Text(snippet)
                     .font(.subheadline)
                     .foregroundStyle(MorePalette.secondaryText)

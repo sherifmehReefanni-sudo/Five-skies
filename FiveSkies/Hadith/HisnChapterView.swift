@@ -20,7 +20,7 @@ struct HisnChapterView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(verbatim: HisnChapters.rowTitle(chapter))
                     .font(.title2.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
@@ -42,12 +42,12 @@ struct HisnChapterView: View {
                     }
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 28)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hisnChapterScreen")
         .sensoryFeedback(.selection, trigger: saved)
@@ -75,7 +75,7 @@ struct HisnChapterView: View {
         } label: {
             Label(labelText, systemImage: symbol)
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .moreGlass(.light, cornerRadius: 18)

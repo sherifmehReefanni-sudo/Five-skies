@@ -63,13 +63,14 @@ struct RamadanView: View {
     }
 }
 
+/// The page behind the Ramadan screen: the night tones in Mihrab, the light ground in Iznik.
 enum RamadanPalette {
     static let sky = LinearGradient(
         stops: [
-            Gradient.Stop(color: Color(hex: 0x071433), location: 0),
-            Gradient.Stop(color: Color(hex: 0x2B2A7A), location: 0.35),
-            Gradient.Stop(color: Color(hex: 0x7A4E8F), location: 0.72),
-            Gradient.Stop(color: Color(hex: 0x2A1638), location: 1)
+            Gradient.Stop(color: MoreTone.color(dark: 0x071433, light: FSSkin.iznik.palette.ground), location: 0),
+            Gradient.Stop(color: MoreTone.color(dark: 0x2B2A7A, light: FSSkin.iznik.palette.panel), location: 0.35),
+            Gradient.Stop(color: MoreTone.color(dark: 0x7A4E8F, light: FSSkin.iznik.palette.emphasisFill), location: 0.72),
+            Gradient.Stop(color: MoreTone.color(dark: 0x2A1638, light: FSSkin.iznik.palette.ground), location: 1)
         ],
         startPoint: .top,
         endPoint: .bottom
@@ -122,7 +123,7 @@ private struct RamadanScreen: View {
                 taraweehCard
                     .riseIn(revealed: revealed, delay: 0.2)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -209,8 +210,8 @@ private struct RamadanScreen: View {
                     .monospacedDigit()
                     .padding(.horizontal, 18)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Capsule().fill(MorePalette.ink.opacity(0.55)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                    .background(Capsule().fill(FSColor.panel))
+                    .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
                     .accessibilityIdentifier("ramadanCountdown")
             }
         } else {
@@ -231,7 +232,7 @@ private struct RamadanScreen: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .foregroundStyle(highlighted ? MorePalette.ink : Color.white)
+        .foregroundStyle(highlighted ? MorePalette.ink : MorePalette.primaryText)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 88)
         .background(tileBackground(highlighted: highlighted))
@@ -244,10 +245,10 @@ private struct RamadanScreen: View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         if highlighted {
             shape.fill(MorePalette.goldGradient)
-                .overlay(shape.strokeBorder(Color.white, lineWidth: 1))
+                .overlay(shape.strokeBorder(MorePalette.goldLight, lineWidth: 1))
         } else {
-            shape.fill(Color.white.opacity(0.1))
-                .overlay(shape.strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+            shape.fill(FSColor.panel)
+                .overlay(shape.strokeBorder(FSColor.hairline, lineWidth: 1))
         }
     }
 
@@ -290,12 +291,12 @@ private struct RamadanScreen: View {
                     .fill(fasted ? MorePalette.mint : Color.clear)
                 Circle()
                     .strokeBorder(
-                        isToday ? MorePalette.gold : (fasted ? MorePalette.mint : Color.white.opacity(0.4)),
+                        isToday ? MorePalette.gold : (fasted ? MorePalette.mint : FSColor.secondary.opacity(0.6)),
                         lineWidth: isToday ? 2.5 : 1.5
                     )
                 Text("\(day)")
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(fasted ? MorePalette.ink : Color.white)
+                    .foregroundStyle(fasted ? MorePalette.ink : MorePalette.primaryText)
             }
             .frame(width: 40, height: 40)
             .frame(maxWidth: .infinity, minHeight: 44)
@@ -332,7 +333,7 @@ private struct RamadanScreen: View {
                     systemImage: loggedToday ? "checkmark.circle.fill" : "plus.circle"
                 )
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(loggedToday ? Color.white : MorePalette.ink)
+                .foregroundStyle(loggedToday ? MorePalette.primaryText : MorePalette.ink)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(voluntaryButtonBackground)
             }
@@ -347,7 +348,7 @@ private struct RamadanScreen: View {
     private var voluntaryButtonBackground: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         if loggedToday {
-            shape.fill(Color.white.opacity(0.1))
+            shape.fill(FSColor.emphasisFill)
                 .overlay(shape.strokeBorder(MorePalette.mint, lineWidth: 1))
         } else {
             shape.fill(MorePalette.goldGradient)

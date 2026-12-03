@@ -9,7 +9,7 @@ final class TafsirUITests: XCTestCase {
     @MainActor
     func testTafsirSheetScreenshot() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSFakeTafsir"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeTafsir"]
         app.launch()
 
         let quranTab = app.tabBars.buttons["Quran"]

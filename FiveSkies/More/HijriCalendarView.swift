@@ -42,7 +42,7 @@ struct HijriCalendarView: View {
                     .foregroundStyle(MorePalette.secondaryText)
                     .padding(.horizontal, 8)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -85,8 +85,8 @@ struct HijriCalendarView: View {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.1)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .background(Circle().fill(FSColor.emphasisFill))
+                .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
@@ -116,7 +116,7 @@ struct HijriCalendarView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .foregroundStyle(isToday ? MorePalette.ink : Color.white)
+        .foregroundStyle(isToday ? MorePalette.ink : MorePalette.primaryText)
         .frame(width: 40, height: 44)
         .background(
             RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)

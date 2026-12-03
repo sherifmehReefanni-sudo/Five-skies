@@ -51,7 +51,7 @@ struct StoryReaderView: View {
 
                     footer
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .padding(.horizontal, 22)
                 .padding(.top, 8)
                 .padding(.bottom, 36)
@@ -62,7 +62,7 @@ struct StoryReaderView: View {
                 resume(proxy)
             }
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("storyReader")
     }
@@ -97,20 +97,20 @@ struct StoryReaderView: View {
             }
             Text(verbatim: story.title)
                 .font(.system(.largeTitle, design: .serif).weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("storyTitle")
             if let subtitle = story.subtitle, !subtitle.isEmpty {
                 Text(verbatim: subtitle)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let minutes = story.minutesText {
                 Text(verbatim: minutes)
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
             }
         }
     }
@@ -120,7 +120,7 @@ struct StoryReaderView: View {
             if let heading = section.heading, !heading.isEmpty {
                 Text(verbatim: heading)
                     .font(.system(.title2, design: .serif).weight(.bold))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("storyHeading-\(index)")
@@ -130,7 +130,7 @@ struct StoryReaderView: View {
                     Text(verbatim: paragraph.text)
                         .font(.body)
                         .lineSpacing(7)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("storyParagraph-\(index)-\(paragraphIndex)")
@@ -158,7 +158,7 @@ struct StoryReaderView: View {
                     systemImage: progress.isRead ? "checkmark.circle.fill" : "circle"
                 )
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .moreGlass(.light, cornerRadius: 18)
             }
@@ -169,7 +169,7 @@ struct StoryReaderView: View {
             if StoriesGate.showsDraftBanner(reviewed: reviewed) {
                 Text(StoriesGate.draftBanner)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

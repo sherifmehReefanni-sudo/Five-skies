@@ -8,11 +8,11 @@ final class TimetableUITests: XCTestCase {
     @MainActor
     func testTimetableScreenshot() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "dhuhr"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr"]
         app.launch()
 
-        let moreTab = app.tabBars.buttons["More"]
-        XCTAssertTrue(moreTab.waitForExistence(timeout: 20), "More tab button did not appear")
+        let moreTab = app.tabBars.buttons["You"]
+        XCTAssertTrue(moreTab.waitForExistence(timeout: 20), "You tab button did not appear")
         moreTab.tap()
 
         XCTAssertTrue(app.buttons["moreTile-tracker"].waitForExistence(timeout: 10), "More grid did not appear")

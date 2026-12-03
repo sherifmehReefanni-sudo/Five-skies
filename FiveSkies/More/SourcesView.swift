@@ -83,7 +83,7 @@ struct SourcesView: View {
                     Text("Five Skies is free and has no ads.")
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }

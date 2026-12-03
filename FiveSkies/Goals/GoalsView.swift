@@ -55,7 +55,7 @@ struct GoalsView: View {
                 addButton
                     .padding(.top, 4)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -243,7 +243,7 @@ private struct GoalCard: View {
             Image(systemName: goal.kind.symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(Color.white.opacity(0.14)))
+                .background(Circle().fill(FSColor.emphasisFill))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(goal.title)
@@ -276,7 +276,7 @@ private struct GoalCard: View {
             let width = proxy.size.width * CGFloat(progress.fraction)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.14))
+                    .fill(FSColor.emphasisFill)
                 Capsule()
                     .fill(progress.isComplete ? AnyShapeStyle(MorePalette.mint) : AnyShapeStyle(MorePalette.goldGradient))
                     .frame(width: progress.count > 0 ? max(width, 10) : 0)
@@ -294,7 +294,7 @@ private struct GoalCard: View {
                 systemImage: isLoggedTonight ? "checkmark.circle.fill" : "plus.circle"
             )
             .font(.subheadline.weight(.heavy))
-            .foregroundStyle(isLoggedTonight ? Color.white : MorePalette.ink)
+            .foregroundStyle(isLoggedTonight ? MorePalette.primaryText : MorePalette.ink)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(buttonBackground(filled: !isLoggedTonight))
         }
@@ -334,8 +334,8 @@ private struct GoalCard: View {
         if filled {
             shape.fill(MorePalette.goldGradient)
         } else {
-            shape.fill(Color.white.opacity(0.1))
-                .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+            shape.fill(FSColor.emphasisFill)
+                .overlay(shape.strokeBorder(FSColor.hairline, lineWidth: 1))
         }
     }
 }

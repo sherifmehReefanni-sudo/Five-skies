@@ -10,7 +10,7 @@ final class ListenUITests: XCTestCase {
     @MainActor
     func testQuranTabPlaysASurahAndShowsThePlayModes() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSFakeListen"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeListen"]
         app.launch()
 
         let tab = app.tabBars.buttons["Quran"]
@@ -90,7 +90,7 @@ final class ListenUITests: XCTestCase {
     @MainActor
     func testReaderPlaysFromAnAyah() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSFakeListen"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeListen"]
         app.launch()
 
         let tab = app.tabBars.buttons["Quran"]

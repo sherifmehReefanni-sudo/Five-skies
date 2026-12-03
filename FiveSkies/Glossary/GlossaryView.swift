@@ -14,7 +14,7 @@ struct GlossaryView: View {
                     MoreScreenTitle(text: "Words used in the app", identifier: "glossary")
                     Text("Plain meanings of the words you will see in Five Skies. Where a word has a dotted line under it, tap it to see its meaning.")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.bottom, 4)
@@ -23,7 +23,7 @@ struct GlossaryView: View {
                 if sections.isEmpty {
                     Text("No words match your search.")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .padding(.top, 8)
                         .accessibilityIdentifier("glossaryEmpty")
                 } else {
@@ -62,10 +62,10 @@ private struct GlossaryRow: View {
                 .font(.headline.weight(.heavy))
             Text(verbatim: term.meaning)
                 .font(.subheadline)
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .multilineTextAlignment(.leading)
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -51,17 +51,17 @@ struct StoriesHomeView: View {
                     } label: {
                         Label("Draft settings", systemImage: "gearshape")
                             .font(.footnote.weight(.heavy))
-                            .foregroundStyle(QuranPalette.gold)
+                            .foregroundStyle(FSColor.accentSmallText)
                             .frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("storiesDraftSettingsLink")
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 28)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("stories")
         .refreshable {
@@ -75,7 +75,7 @@ struct StoriesHomeView: View {
     private func message(_ text: String) -> some View {
         Text(text)
             .font(.body.weight(.semibold))
-            .foregroundStyle(MorePalette.secondaryText)
+            .foregroundStyle(FSColor.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,28 +90,28 @@ struct StoriesHomeView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: kind?.symbol ?? "book")
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
                     .accessibilityHidden(true)
                 Text(verbatim: kind?.groupTitle ?? collection.title)
                     .font(.title3.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(verbatim: "\(store.readCount(in: collection)) of \(collection.items.count) read")
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             if !collection.title.isEmpty, collection.title != kind?.groupTitle {
                 Text(verbatim: collection.title)
                     .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let intro = collection.intro, !intro.isEmpty {
                 Text(verbatim: intro)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(collection.items) { story in
@@ -144,24 +144,24 @@ private struct StoryRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: story.title)
                     .font(.headline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle = story.subtitle, !subtitle.isEmpty {
                     Text(verbatim: subtitle)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(verbatim: statusText)
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
             }
             Spacer(minLength: 8)
             Image(systemName: progress.isRead ? "checkmark.circle.fill" : "chevron.right")
                 .font(progress.isRead ? .body.weight(.bold) : .footnote.weight(.bold))
-                .foregroundStyle(progress.isRead ? QuranPalette.gold : MorePalette.secondaryText)
+                .foregroundStyle(progress.isRead ? FSColor.accentSmallText : FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)

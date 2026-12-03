@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The More tab: every tool in the app in three short groups, with the tip row under App.
+/// The You tab (the earlier More tab, same screen and identifiers): every tool in the app in three
+/// short groups, with the tip row under App. Drawn on the skin ground.
 struct MoreTabView: View {
     @State private var showsTipJar = false
     /// Turns true on first appearance to play the tile entrance once.
@@ -18,7 +19,7 @@ struct MoreTabView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    MoreScreenTitle(text: "Everything", identifier: "moreTitle")
+                    ShellScreenTitle(text: "You", identifier: "moreTitle")
                         .padding(.horizontal, 4)
 
                     ForEach(MoreGroup.allCases) { group in
@@ -29,11 +30,11 @@ struct MoreTabView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .moreSkyBackground(.more)
+            .background(FSColor.ground.ignoresSafeArea())
             .onAppear {
                 revealed = true
             }
-            .navigationTitle("Everything")
+            .navigationTitle("You")
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showsTipJar) {
                 TipJarView()
@@ -43,9 +44,9 @@ struct MoreTabView: View {
 
     private func section(for group: MoreGroup) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            MoreCaption(text: group.title)
+            Text(group.title)
+                .fsSectionHeader()
                 .padding(.horizontal, 4)
-                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("moreGroup-\(group.rawValue)")
 
             LazyVGrid(columns: columns, spacing: 10) {
@@ -104,26 +105,25 @@ struct MoreTabView: View {
                     .font(.body.weight(.bold))
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(MorePalette.ink)
+            .foregroundStyle(FSColor.onAccent)
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .fill(MorePalette.goldGradient)
+                    .fill(FSColor.accent)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .strokeBorder(Color.white, lineWidth: 1)
+                    .strokeBorder(FSColor.hairline, lineWidth: 1)
             )
-            .shadow(color: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("supportRow")
     }
 }
 
-/// The three groups on the More screen, in display order.
+/// The three groups on the You screen, in display order.
 enum MoreGroup: String, CaseIterable, Identifiable {
     case prayer
     case tools
@@ -169,7 +169,7 @@ enum MoreGroup: String, CaseIterable, Identifiable {
     }
 }
 
-/// Every tile on the More screen. Hadith, duas and stories open from Learn, so they have no tile.
+/// Every tile on the You screen. Hadith, duas and stories open from Learn, so they have no tile.
 enum MoreTool: String, CaseIterable, Identifiable {
     case tracker
     case goals
@@ -192,7 +192,7 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .tracker: return "Prayer tracker"
         case .goals: return "Goals"
         case .timetable: return "Timetable"
-        case .preferences: return "Settings and backup"
+        case .preferences: return "Settings"
         case .tasbih: return "Tasbih"
         case .zakat: return "Zakat"
         case .hijriCalendar: return "Hijri calendar"
@@ -223,22 +223,13 @@ enum MoreTool: String, CaseIterable, Identifiable {
         }
     }
 
-    /// One quiet tint per group, from the shared palette.
-    var tint: Color {
-        switch MoreGroup.group(of: self) {
-        case .prayer: return MorePalette.gold.opacity(0.4)
-        case .tools: return MorePalette.mint.opacity(0.3)
-        case .app: return Color.white.opacity(0.22)
-        }
-    }
-
     @ViewBuilder
     var destination: some View {
         switch self {
         case .tracker: TrackerView()
         case .goals: GoalsView()
         case .timetable: TimetableView()
-        case .preferences: AppPreferencesView()
+        case .preferences: SettingsHomeView()
         case .tasbih: TasbihView()
         case .zakat: ZakatView()
         case .hijriCalendar: HijriCalendarView()
@@ -259,13 +250,13 @@ private struct MoreTile: View {
         VStack(spacing: 6) {
             Image(systemName: tool.symbol)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.accent)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(tool.tint))
+                .background(Circle().fill(FSColor.emphasisFill))
                 .accessibilityHidden(true)
             Text(tool.title)
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.8)
@@ -273,7 +264,7 @@ private struct MoreTile: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 84)
-        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+        .fsCard(padding: 0, cornerRadius: MoreMetrics.cardRadius)
         .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
     }
 }

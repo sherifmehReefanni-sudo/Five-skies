@@ -56,7 +56,7 @@ struct AyahToolbar: View {
                 Button(action: close) {
                     Image(systemName: "xmark")
                         .font(.body.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .frame(width: AyahToolbarLayout.minimumTarget, height: AyahToolbarLayout.minimumTarget)
                         .contentShape(Rectangle())
                 }
@@ -77,7 +77,6 @@ struct AyahToolbar: View {
         .background(
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(.ultraThickMaterial)
-                .environment(\.colorScheme, .dark)
         )
         .moreGlass(.dark, cornerRadius: 26)
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -104,7 +103,7 @@ struct AyahToolbar: View {
                 AyahToolbarButtonLabel(
                     title: button.title(isBookmarked: isBookmarked, playTitle: playTitle),
                     systemImage: button.systemImage(isBookmarked: isBookmarked),
-                    iconTint: button == .bookmark && isBookmarked ? MorePalette.gold : .white
+                    iconTint: button == .bookmark && isBookmarked ? MorePalette.gold : FSColor.text
                 )
             }
             .buttonStyle(PressScaleButtonStyle())
@@ -137,7 +136,7 @@ struct AyahToolbar: View {
             AyahToolbarButtonLabel(
                 title: AyahToolbarButton.more.title(isBookmarked: isBookmarked, playTitle: playTitle),
                 systemImage: AyahToolbarButton.more.systemImage(isBookmarked: isBookmarked),
-                iconTint: .white
+                iconTint: FSColor.text
             )
         }
         .menuOrder(.fixed)
@@ -210,7 +209,7 @@ private struct AyahToolbarButtonLabel: View {
                 .accessibilityHidden(true)
             Text(verbatim: title)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)

@@ -8,7 +8,7 @@ final class DayViewUITests: XCTestCase {
     @MainActor
     func testDayViewScreenshots() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "dhuhr"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr"]
         app.launch()
 
         let open = app.buttons["openDayView"]

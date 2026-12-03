@@ -17,7 +17,7 @@ struct NowPlayingBar: View {
                         HStack(spacing: 8) {
                             Text(verbatim: item.chapterName)
                                 .font(.headline.weight(.bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(FSColor.text)
                                 .lineLimit(1)
                             if player.isWaitingForListener {
                                 ListenYourTurnBadge(identifier: "nowPlayingYourTurn")
@@ -58,7 +58,6 @@ struct NowPlayingBar: View {
         .background(
             RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
                 .fill(.ultraThickMaterial)
-                .environment(\.colorScheme, .dark)
         )
         .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .contain)

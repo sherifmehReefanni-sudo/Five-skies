@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One compact card on Today, in the current skin: "Continue: Al-Baqara, ayah 45", for whichever of
 /// reading or listening was last. Tapping opens the reader there. Shows nothing when there is
-/// nothing to continue. Carries its own padding like `DayCardsView`, so place it without any.
+/// nothing to continue. Carries its own padding like `TodayDayCards`, so place it without any.
 /// With `-FSFixedPhase` it shows nothing, unless `-FSContinueSample` asks for a sample entry.
 /// No timer of its own: it follows `now`, which Today already refreshes.
 struct ContinueCard: View {

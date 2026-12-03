@@ -1,6 +1,6 @@
 import XCTest
 
-/// Plan N1, N5 and N6 on the "Adhan and alerts" screen, opened from the gear on Today
+/// Plan N1, N5 and N6 on the "Adhan and alerts" screen, opened from the gear on Today, then "Prayer and alerts"
 /// (that screen holds the calculation method row). Fixed clock, Makkah fallback place.
 final class NewToIslamUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -10,12 +10,17 @@ final class NewToIslamUITests: XCTestCase {
     @MainActor
     func testNewToIslamSettingsAndMatchYourMosque() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha"]
         app.launch()
 
         let gear = app.buttons["Settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 20), "Settings button did not appear")
         gear.tap()
+
+        // The gear opens the one settings screen; prayer and alerts is its first row.
+        let prayerRow = app.buttons["settingsHomePrayer"]
+        XCTAssertTrue(prayerRow.waitForExistence(timeout: 10), "The settings screen did not appear")
+        prayerRow.tap()
         XCTAssertTrue(
             app.staticTexts["Adhan and alerts"].waitForExistence(timeout: 10),
             "Settings screen did not appear"

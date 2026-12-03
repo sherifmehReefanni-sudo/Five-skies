@@ -34,7 +34,7 @@ struct QuranGoToSheet: View {
                 field
                 results(parsed)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -45,7 +45,7 @@ struct QuranGoToSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 .padding(.bottom, 8)
-                .background(MorePalette.ink.opacity(0.7).ignoresSafeArea())
+                .background(FSColor.ground.opacity(0.7).ignoresSafeArea())
         }
         .quranSkyBackground()
         .sensoryFeedback(.selection, trigger: goCount)
@@ -65,7 +65,7 @@ struct QuranGoToSheet: View {
             TextField(
                 "Go to",
                 text: $text,
-                prompt: Text(QuranGoTo.hint).foregroundStyle(Color.white.opacity(0.6))
+                prompt: Text(QuranGoTo.hint).foregroundStyle(FSColor.secondary)
             )
             .font(.body.weight(.semibold))
             .textInputAutocapitalization(.never)
@@ -135,7 +135,7 @@ struct QuranGoToSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title)
                         .font(.headline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                     if !detail.isEmpty {
                         Text(verbatim: detail)
                             .font(.caption.weight(.semibold))

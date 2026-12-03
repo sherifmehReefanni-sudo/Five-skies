@@ -21,7 +21,7 @@ struct ReadingSettingsSheet: View {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Reading")
                     .font(.title2.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("readingSheetTitle")
 
@@ -59,8 +59,8 @@ struct ReadingSettingsSheet: View {
             .padding(.top, 24)
             .padding(.bottom, 28)
         }
-        .foregroundStyle(.white)
-        .background(MorePalette.ink.ignoresSafeArea())
+        .foregroundStyle(FSColor.text)
+        .background(FSColor.ground.ignoresSafeArea())
         .onAppear {
             onlyCompactVoice = LiveMeaningSpeaker.hasOnlyCompactEnglishVoice()
         }
@@ -148,7 +148,7 @@ struct ReadingSettingsSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Show meaning")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Text("The translation under each ayah")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
@@ -169,7 +169,7 @@ struct ReadingSettingsSheet: View {
             HStack(spacing: 8) {
                 Text("Translation")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Spacer()
                 Text(verbatim: currentTranslationName)
                     .font(.subheadline.weight(.semibold))
@@ -227,7 +227,7 @@ struct ReadingSettingsSheet: View {
                         .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .strokeBorder(
-                                    isSelected ? MorePalette.gold : Color.white.opacity(0.25),
+                                    isSelected ? MorePalette.gold : FSColor.hairline,
                                     lineWidth: isSelected ? 2 : 1
                                 )
                         )
@@ -241,7 +241,7 @@ struct ReadingSettingsSheet: View {
                 }
                 Text(verbatim: option.title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isSelected ? .white : MorePalette.secondaryText)
+                    .foregroundStyle(isSelected ? FSColor.text : MorePalette.secondaryText)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())

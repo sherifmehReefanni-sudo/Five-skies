@@ -18,7 +18,7 @@ final class WidgetGalleryUITests: XCTestCase {
     @MainActor
     private func capture(page: String?, section: String, name: String) {
         let app = XCUIApplication()
-        var arguments = ["-FSFixedPhase", "maghrib", "-FSWidgetGallery"]
+        var arguments = ["-FSSkin", "iznik", "-FSFixedPhase", "maghrib", "-FSWidgetGallery"]
         if let page = page {
             arguments += ["-FSWidgetGalleryPage", page]
         }

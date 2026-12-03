@@ -26,6 +26,7 @@ struct DayView: View {
         return TimelineView(.periodic(from: clock.now(), by: 60)) { _ in
             screen(now: clock.now(), configured: configured)
         }
+        // This sheet is drawn on the living sky, so it keeps the dark scheme and the Mihrab tones in both skins.
         .preferredColorScheme(.dark)
         .onAppear {
             revealed = true
@@ -78,7 +79,7 @@ struct DayView: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.onSky)
         }
     }
 
@@ -109,8 +110,8 @@ struct DayView: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .bold))
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(MorePalette.ink.opacity(0.45)))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
+                        .background(Circle().fill(FSColor.ground.opacity(0.45)))
+                        .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.28), lineWidth: 1))
                 }
                 .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
                 .accessibilityLabel("Close")
@@ -191,8 +192,8 @@ struct DayView: View {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.1)))
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                .background(Circle().fill(FSColor.onSky.opacity(0.1)))
+                .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.22), lineWidth: 1))
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
         .accessibilityLabel(Text(label))
@@ -309,7 +310,7 @@ struct DayView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("dayIshaEndNote")
             Rectangle()
-                .fill(Color.white.opacity(0.14))
+                .fill(FSColor.onSky.opacity(0.14))
                 .frame(height: 1)
                 .accessibilityHidden(true)
             Stepper(value: $settings.hijriAdjustment, in: AppSettings.hijriAdjustmentRange) {
@@ -385,7 +386,7 @@ private struct DayTimeRowView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.75)
-        .foregroundStyle(isCurrent ? MorePalette.ink : Color.white)
+        .foregroundStyle(isCurrent ? MorePalette.ink : FSColor.onSky)
         .padding(.horizontal, 12)
         .padding(.vertical, isProminent ? 10 : 8)
         .frame(maxWidth: .infinity, minHeight: isProminent ? 54 : 46, alignment: .leading)
@@ -412,7 +413,7 @@ private struct DayTimeRowView: View {
             shape.fill(MorePalette.goldGradient)
                 .shadow(color: MorePalette.gold.opacity(0.35), radius: 10, y: 4)
         } else {
-            shape.fill(Color.white.opacity(0.06))
+            shape.fill(FSColor.onSky.opacity(0.06))
         }
     }
 }

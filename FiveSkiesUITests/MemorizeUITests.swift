@@ -10,7 +10,7 @@ final class MemorizeUITests: XCTestCase {
     @MainActor
     func testYourTurnHidesTheAyahAndPeekShowsIt() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "isha", "-FSMemorizeTurn", "1:2"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSMemorizeTurn", "1:2"]
         app.launch()
 
         let quranTab = app.tabBars.buttons["Quran"]

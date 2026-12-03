@@ -11,8 +11,8 @@ struct MemorizeView: View {
 
     var body: some View {
         content
-            .quranSkyBackground()
-            .foregroundStyle(.white)
+            .background(FSColor.ground.ignoresSafeArea())
+            .foregroundStyle(FSColor.text)
             .navigationTitle("Memorize")
             .navigationBarTitleDisplayMode(.inline)
     }
@@ -23,10 +23,10 @@ struct MemorizeView: View {
         case .loading:
             VStack(spacing: 12) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(FSColor.text)
                 Text("Loading the Quran")
                     .font(.headline)
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
@@ -37,7 +37,7 @@ struct MemorizeView: View {
                     .font(.headline.weight(.heavy))
                 Text(verbatim: message)
                     .font(.subheadline)
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             .multilineTextAlignment(.center)
             .padding(24)
@@ -60,7 +60,7 @@ struct MemorizeView: View {
                 MoreScreenTitle(text: "Memorize", identifier: "memorizeTitle")
                 Text("Choose a surah, then the ayahs to practise.")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .quranListRow()
@@ -68,7 +68,7 @@ struct MemorizeView: View {
             if suras.isEmpty {
                 Text("No surahs match your search.")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 24)
                     .quranListRow()
@@ -107,10 +107,10 @@ private struct MemorizeSuraRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: sura.transliteratedName)
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                 Text(verbatim: "\(sura.englishName) · \(sura.ayahCount) ayahs")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
@@ -121,7 +121,7 @@ private struct MemorizeSuraRow: View {
             }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
@@ -155,7 +155,7 @@ struct MemorizeSetupView: View {
                         .accessibilityIdentifier("memorizeSetupTitle")
                     Text(verbatim: "\(sura.englishName) · \(sura.ayahCount) ayahs")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -174,7 +174,7 @@ struct MemorizeSetupView: View {
                     .accessibilityIdentifier("memorizeTo")
                     Text(verbatim: "\(progress.knownCount(in: refs)) of \(refs.count) marked known")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                 }
                 .padding(18)
                 .moreGlass(.dark, cornerRadius: 24)
@@ -192,12 +192,12 @@ struct MemorizeSetupView: View {
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityIdentifier("memorizeStart")
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             guard !didSetDefaults else { return }

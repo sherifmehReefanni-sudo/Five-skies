@@ -54,7 +54,7 @@ struct CommonWordDetailSheet: View {
                 if provider != nil {
                     Text(CommonWordsText.creditLine)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("commonWordCredit")
                 }
@@ -63,8 +63,8 @@ struct CommonWordDetailSheet: View {
             .padding(.top, 24)
             .padding(.bottom, 28)
         }
-        .foregroundStyle(.white)
-        .quranSkyBackground()
+        .foregroundStyle(FSColor.text)
+        .background(FSColor.ground.ignoresSafeArea())
         .accessibilityIdentifier("commonWordDetail")
         .task(id: attempt) {
             await loadMeaning()
@@ -81,7 +81,7 @@ struct CommonWordDetailSheet: View {
             MoreCaption(text: "Common word")
             Text(verbatim: entry.form)
                 .font(QuranPalette.arabicFont(size: arabicSize))
-                .foregroundStyle(QuranPalette.arabicText)
+                .foregroundStyle(FSColor.arabic)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .environment(\.layoutDirection, .rightToLeft)
@@ -104,11 +104,11 @@ struct CommonWordDetailSheet: View {
             }
             Text(verbatim: countLine)
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .accessibilityIdentifier("commonWordCount")
             Text(verbatim: rankLine)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
         }
     }
 
@@ -142,10 +142,10 @@ struct CommonWordDetailSheet: View {
             case .loading:
                 HStack(spacing: 12) {
                     ProgressView()
-                        .tint(.white)
+                        .tint(FSColor.text)
                     Text("Loading the meaning")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,20 +161,20 @@ struct CommonWordDetailSheet: View {
                         if let transliteration {
                             Text(verbatim: transliteration)
                                 .font(.body.italic())
-                                .foregroundStyle(QuranPalette.gold)
+                                .foregroundStyle(FSColor.accentSmallText)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("commonWordTransliteration")
                         }
                         if let meaning {
                             Text(verbatim: meaning)
                                 .font(.title3.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(FSColor.text)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("commonWordMeaning")
                         }
                         Text("Meaning of the word in this ayah")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,7 +186,7 @@ struct CommonWordDetailSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(message)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         attempt += 1
@@ -216,7 +216,7 @@ struct CommonWordDetailSheet: View {
             MoreCaption(text: "First appears in")
             Text(verbatim: CommonWordsText.example(suraName: suraName, occurrence: occurrence))
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .accessibilityIdentifier("commonWordExample")
             if let ayah = data.ayah(occurrence.ref) {
                 // FABLE R1: the example ayah whole, with its aids.
@@ -249,11 +249,11 @@ struct CommonWordDetailSheet: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 .accessibilityHidden(true)
             Text(text)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

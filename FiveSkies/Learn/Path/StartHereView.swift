@@ -26,7 +26,7 @@ struct StartHereView: View {
                 MoreScreenTitle(text: "Start here", identifier: "startHereTitle")
                 Text("Short surahs in a gentle order, starting with Al-Faatiha.")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
 
@@ -49,16 +49,16 @@ struct StartHereView: View {
 
                 Text(StartHerePath.teacherNote)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
                     .accessibilityIdentifier("pathTeacherNote")
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("startHere")
     }
@@ -100,10 +100,10 @@ private struct StartHereStepCard: View {
                 Text(verbatim: String(step.position))
                     .font(.headline.weight(.black))
                     .monospacedDigit()
-                    .foregroundStyle(isNext ? MorePalette.ink : Color.white)
+                    .foregroundStyle(isNext ? MorePalette.ink : FSColor.text)
                     .frame(width: 36, height: 36)
                     .background(
-                        Circle().fill(isNext ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(Color.white.opacity(0.14)))
+                        Circle().fill(isNext ? AnyShapeStyle(MorePalette.goldGradient) : AnyShapeStyle(FSColor.panel))
                     )
                     .accessibilityHidden(true)
 
@@ -126,17 +126,17 @@ private struct StartHereStepCard: View {
                         if step.isComplete {
                             Image(systemName: "checkmark.seal.fill")
                                 .font(.title3)
-                                .foregroundStyle(QuranPalette.gold)
+                                .foregroundStyle(FSColor.accentSmallText)
                                 .accessibilityLabel("All known")
                                 .accessibilityIdentifier("pathSeal-\(step.sura.number)")
                         }
                     }
                     Text(verbatim: "\(step.sura.englishName) · \(step.sura.ayahCount) ayahs")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                     Text(verbatim: StartHerePath.progressText(known: step.known, ayahCount: step.sura.ayahCount))
                         .font(.caption.weight(.heavy))
-                        .foregroundStyle(step.known > 0 ? MorePalette.mint : MorePalette.secondaryText)
+                        .foregroundStyle(step.known > 0 ? MorePalette.mint : FSColor.secondary)
                         .accessibilityIdentifier("pathProgress-\(step.sura.number)")
                 }
             }
@@ -156,7 +156,7 @@ private struct StartHereStepCard: View {
                 Button(action: onRead) {
                     Label("Read", systemImage: "book")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(StartHereButtonFill(filled: false))
                 }
@@ -186,8 +186,8 @@ private struct StartHereButtonFill: View {
         if filled {
             shape.fill(MorePalette.goldGradient)
         } else {
-            shape.fill(Color.white.opacity(0.1))
-                .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+            shape.fill(FSColor.panel)
+                .overlay(shape.strokeBorder(FSColor.hairline, lineWidth: 1))
         }
     }
 }

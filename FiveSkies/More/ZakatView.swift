@@ -13,7 +13,7 @@ struct ZakatView: View {
                 resultCard
                 notes
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -46,7 +46,7 @@ struct ZakatView: View {
                 }
                 .frame(minHeight: 52)
                 if field != ZakatField.allCases.last {
-                    Divider().overlay(Color.white.opacity(0.12))
+                    Divider().overlay(FSColor.hairline)
                 }
             }
         }
@@ -78,7 +78,7 @@ struct ZakatView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
-                .strokeBorder(Color.white, lineWidth: 1)
+                .strokeBorder(MorePalette.goldLight, lineWidth: 1)
         )
         .shadow(color: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
         .accessibilityElement(children: .combine)

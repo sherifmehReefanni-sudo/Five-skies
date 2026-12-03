@@ -56,17 +56,31 @@ extension PlaceKind {
         "Nothing found nearby"
     }
 
+    /// The page behind the screen: the night tones in Mihrab, the light ground in Iznik.
     var sky: LinearGradient {
+        let lightGround = FSSkin.iznik.palette.ground
+        let lightPanel = FSSkin.iznik.palette.panel
         let colors: [Color]
         switch self {
         case .mosques:
-            colors = [Color(hex: 0x071433), Color(hex: 0x1F4C7A), Color(hex: 0x3A3F8F), Color(hex: 0x2A1638)]
+            colors = [
+                MoreTone.color(dark: 0x071433, light: lightGround),
+                MoreTone.color(dark: 0x1F4C7A, light: lightPanel),
+                MoreTone.color(dark: 0x3A3F8F, light: lightPanel),
+                MoreTone.color(dark: 0x2A1638, light: lightGround)
+            ]
         case .halal:
-            colors = [Color(hex: 0x0B1030), Color(hex: 0x3A2F7A), Color(hex: 0x7A3F6B), Color(hex: 0x2A1638)]
+            colors = [
+                MoreTone.color(dark: 0x0B1030, light: lightGround),
+                MoreTone.color(dark: 0x3A2F7A, light: lightPanel),
+                MoreTone.color(dark: 0x7A3F6B, light: lightPanel),
+                MoreTone.color(dark: 0x2A1638, light: lightGround)
+            ]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
 
+    /// The stand-in for the map: a coloured panel in both skins, with a light glyph on it.
     var panelGradient: LinearGradient {
         let colors: [Color]
         switch self {
@@ -174,7 +188,7 @@ struct PlacesScreen: View {
                     .padding(.horizontal, 4)
                     .accessibilityIdentifier("placesNote")
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -251,7 +265,7 @@ struct PlacesScreen: View {
         .frame(height: 220)
         .frame(maxWidth: .infinity)
         .clipShape(panelShape)
-        .overlay(panelShape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+        .overlay(panelShape.strokeBorder(FSColor.hairline, lineWidth: 1))
         .accessibilityIdentifier("placesMap")
     }
 
@@ -261,13 +275,13 @@ struct PlacesScreen: View {
         switch kind {
         case .mosques:
             MosqueGlyph()
-                .fill(Color.white.opacity(0.85))
+                .fill(FSColor.onSky.opacity(0.85))
                 .frame(width: 64, height: 64)
                 .accessibilityHidden(true)
         case .halal:
             Image(systemName: kind.symbol)
                 .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(FSColor.onSky.opacity(0.85))
         }
     }
 
@@ -310,7 +324,7 @@ struct PlacesScreen: View {
         HStack(spacing: 12) {
             if showsProgress {
                 ProgressView()
-                    .tint(.white)
+                    .tint(MorePalette.primaryText)
             }
             Text(text)
                 .font(.headline)
@@ -383,7 +397,7 @@ struct PlacesScreen: View {
             ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
                 if index > 0 {
                     Divider()
-                        .overlay(Color.white.opacity(0.2))
+                        .overlay(FSColor.hairline)
                         .padding(.leading, 16)
                 }
                 row(place, index: index)

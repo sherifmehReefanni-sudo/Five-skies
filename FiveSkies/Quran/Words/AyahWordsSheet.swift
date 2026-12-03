@@ -60,7 +60,7 @@ struct AyahWordsSheet: View {
             .padding(.top, 24)
             .padding(.bottom, 28)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(FSColor.text)
         .quranSkyBackground()
         .accessibilityIdentifier("wordsSheet")
         .task(id: attempt) {
@@ -77,7 +77,7 @@ struct AyahWordsSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Word by word")
                 .font(.title2.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("wordsTitle")
             Text(verbatim: title)
@@ -98,7 +98,7 @@ struct AyahWordsSheet: View {
             case .loading:
                 HStack(spacing: 12) {
                     ProgressView()
-                        .tint(.white)
+                        .tint(FSColor.accent)
                     Text("Loading words")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -112,7 +112,7 @@ struct AyahWordsSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(message)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         attempt += 1
@@ -159,7 +159,7 @@ struct AyahWordsSheet: View {
                 .accessibilityHidden(true)
             Text(text)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -231,7 +231,7 @@ private struct AyahWordRowView: View {
                 if let meaning = row.meaning {
                     Text(verbatim: meaning)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

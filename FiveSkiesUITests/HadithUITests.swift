@@ -10,7 +10,7 @@ final class HadithUITests: XCTestCase {
     @MainActor
     private func launchToHadithHome() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "dhuhr", "-FSFakeHadith"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr", "-FSFakeHadith"]
         app.launch()
 
         let learnTab = app.tabBars.buttons["Learn"]
@@ -84,7 +84,7 @@ final class HadithUITests: XCTestCase {
     @MainActor
     func testDuasAndAdhkar() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSFixedPhase", "dhuhr", "-FSFakeHadith"]
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr", "-FSFakeHadith"]
         app.launch()
 
         let learnTab = app.tabBars.buttons["Learn"]
@@ -93,6 +93,11 @@ final class HadithUITests: XCTestCase {
 
         let openAdhkar = element(app, "learnOpenAdhkar")
         XCTAssertTrue(openAdhkar.waitForExistence(timeout: 20), "The Duas and adhkar card did not appear")
+        // The caption says these are daily remembrances, unlike "Duas from the Quran".
+        let caption = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Daily remembrances from Hisn al-Muslim"))
+            .firstMatch
+        XCTAssertTrue(caption.exists, "The Duas and adhkar caption is missing")
         bringOnScreen(app, openAdhkar)
         openAdhkar.tap()
 

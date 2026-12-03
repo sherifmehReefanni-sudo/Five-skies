@@ -19,7 +19,7 @@ struct TipJarView: View {
                 content
                     .riseIn(revealed: revealed, delay: 0.05)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(MorePalette.primaryText)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
@@ -39,7 +39,7 @@ struct TipJarView: View {
         case .loading:
             HStack(spacing: 12) {
                 ProgressView()
-                    .tint(.white)
+                    .tint(MorePalette.primaryText)
                 Text("Loading")
                     .font(.headline)
                 Spacer(minLength: 0)

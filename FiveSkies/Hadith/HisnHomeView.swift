@@ -26,7 +26,7 @@ struct HisnHomeView: View {
                 MoreScreenTitle(text: title, identifier: "hisnTitle")
                 if let intro = shortIntro {
                     HadithMarkupText(html: intro, font: .subheadline, lineSpacing: 4)
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .accessibilityIdentifier("hisnShortIntro")
                 }
 
@@ -50,11 +50,11 @@ struct HisnHomeView: View {
                 HadithSourceLink(url: HadithLinks.site, identifier: "hisnHomeCredit")
                     .padding(.top, 8)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hisnHome")
         .navigationDestination(item: $target) { destination in
@@ -110,7 +110,7 @@ struct HisnHomeView: View {
                 if shown.isEmpty {
                     Text(HisnCopy.noMatches)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .accessibilityIdentifier("hisnFilterEmpty")
                 }
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, chapter in
@@ -124,14 +124,14 @@ struct HisnHomeView: View {
         HStack(spacing: 10) {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.body.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
             TextField(HisnCopy.filterPlaceholder, text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FSColor.text)
                 .accessibilityIdentifier("hisnFilter")
         }
         .padding(.horizontal, 14)
@@ -162,7 +162,7 @@ struct HisnHomeView: View {
         if saved.isEmpty {
             Text(HisnCopy.savedEmpty)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityIdentifier("hisnSavedEmpty")
         } else {
             ForEach(Array(saved.enumerated()), id: \.element.id) { index, bookmark in
@@ -259,12 +259,12 @@ struct HisnIntroductionView: View {
 
                 HadithSourceLink(url: HadithLinks.site, identifier: "hisnIntroductionCredit")
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 28)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hisnIntroductionScreen")
         .task(id: request) {
@@ -286,7 +286,7 @@ struct HisnIntroductionView: View {
         VStack(alignment: .leading, spacing: 16) {
             if let english {
                 HadithMarkupText(html: english)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .moreGlass(.dark, cornerRadius: 20)
@@ -294,7 +294,7 @@ struct HisnIntroductionView: View {
             }
             if let arabic {
                 HadithMarkupText(html: arabic, font: .system(size: arabicSize), lineSpacing: 10, rightToLeft: true)
-                    .foregroundStyle(QuranPalette.arabicText)
+                    .foregroundStyle(FSColor.arabic)
                     .quranSpeechLanguage("ar")
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -338,7 +338,7 @@ struct HisnCardSubtitle: View {
     var body: some View {
         Text(verbatim: title ?? HisnCopy.cardFallback)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(MorePalette.secondaryText)
+            .foregroundStyle(FSColor.secondary)
             .task {
                 await load()
             }

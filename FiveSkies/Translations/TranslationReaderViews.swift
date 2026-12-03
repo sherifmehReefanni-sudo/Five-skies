@@ -102,7 +102,7 @@ struct TransliterationToggleRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Transliteration")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(FSColor.text)
                     Text(verbatim: sourceLine)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -170,7 +170,7 @@ struct TransliterationToggleRow: View {
             HStack(spacing: 8) {
                 Text(verbatim: text)
                     .font(.caption)
-                    .foregroundStyle(Color(hex: 0xFFB4A8))
+                    .foregroundStyle(FSColor.error)
                 Button("Retry") {
                     retry()
                 }
@@ -192,10 +192,10 @@ struct TransliterationToggleRow: View {
                         Image(systemName: "trash")
                             .font(.subheadline.weight(.bold))
                             .frame(width: 34, height: 34)
-                            .background(Circle().fill(Color.white.opacity(0.1)))
+                            .background(Circle().fill(FSColor.emphasisFill))
                     }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(Color(hex: 0xFFB4A8))
+                    .foregroundStyle(FSColor.error)
                     .accessibilityLabel(Text("Remove transliteration from this iPhone"))
                     .accessibilityIdentifier("transliterationRemove")
                 }

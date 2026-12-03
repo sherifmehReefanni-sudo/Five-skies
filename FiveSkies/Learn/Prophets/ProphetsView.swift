@@ -13,7 +13,7 @@ struct ProphetsView: View {
                 MoreScreenTitle(text: ProphetsManifest.title, identifier: "prophetsTitle")
                 Text(ProphetsManifest.intro)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
 
@@ -29,11 +29,11 @@ struct ProphetsView: View {
 
                 ProphetsFooter()
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("prophets")
     }
@@ -47,17 +47,17 @@ private struct ProphetRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: entry.displayName)
                     .font(.headline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: ProphetsManifest.passageCountText(entry.passages.count))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
@@ -82,7 +82,7 @@ struct ProphetDetailView: View {
                 MoreScreenTitle(text: entry.displayName, identifier: "prophetTitle-\(index)")
                 Text(verbatim: ProphetsManifest.passageCountText(entry.passages.count))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .padding(.bottom, 4)
 
                 AyahAidsNotice()
@@ -102,11 +102,11 @@ struct ProphetDetailView: View {
                 AyahAidsCredits()
                 ProphetsFooter()
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .quranSkyBackground()
+        .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("prophet-\(index)")
     }
@@ -131,7 +131,7 @@ private struct ProphetPassageCard: View {
                 Spacer(minLength: 8)
                 Text(verbatim: ProphetsManifest.ayahCountText(range.refs.count))
                     .font(.caption.weight(.heavy))
-                    .foregroundStyle(QuranPalette.gold)
+                    .foregroundStyle(FSColor.accentSmallText)
             }
 
             if let firstAyah {
@@ -142,7 +142,7 @@ private struct ProphetPassageCard: View {
             Button(action: onRead) {
                 Label("Read", systemImage: "book")
                     .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FSColor.text)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .moreGlass(.light, cornerRadius: 18)
             }
@@ -162,7 +162,7 @@ private struct ProphetsFooter: View {
     var body: some View {
         Text(ProphetsManifest.footer)
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(MorePalette.secondaryText)
+            .foregroundStyle(FSColor.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 4)
             .accessibilityIdentifier("prophetsFooter")
