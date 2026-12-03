@@ -60,18 +60,29 @@ struct SurahReaderView: View {
                 ProgressView()
                     .tint(FSColor.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .quranSkyBackground()
+                    .quranReaderBackground()
             }
         }
         .navigationTitle(quran.sura(suraNumber)?.transliteratedName ?? "Quran")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // The same name as the navigation title, drawn in the skin's display font.
+            ToolbarItem(placement: .principal) {
+                Text(verbatim: quran.sura(suraNumber)?.transliteratedName ?? "Quran")
+                    .fsDisplayFont(size: 22, relativeTo: .title3)
+                    .foregroundStyle(FSColor.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showsTextSize = true
                 } label: {
                     Text("Aa")
                         .font(.headline.weight(.heavy))
+                        .foregroundStyle(FSColor.accent)
                 }
                 .accessibilityLabel("Reading settings")
                 .accessibilityIdentifier("readerTextSize")
@@ -102,9 +113,9 @@ struct SurahReaderView: View {
         let basmala = ayahs.first?.basmala
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 8) {
                     header(sura)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, 8)
 
                     if let basmala {
                         Text(verbatim: basmala)
@@ -187,7 +198,7 @@ struct SurahReaderView: View {
                 .padding(.bottom, 6)
             }
         }
-        .quranSkyBackground()
+        .quranReaderBackground()
         .foregroundStyle(FSColor.text)
         .ayahToolbar(item: $toolbarItem) { item in
             let ref = AyahRef(sura: item.sura, aya: item.ayah)
@@ -284,7 +295,7 @@ struct SurahReaderView: View {
                     if symbol == "chevron.right" { Image(systemName: symbol) }
                 }
                 .font(.caption.weight(.heavy))
-                .foregroundStyle(QuranPalette.gold)
+                .foregroundStyle(FSColor.accentSmallText)
                 Text(verbatim: name)
                     .font(.headline.weight(.bold))
                     .lineLimit(1)
@@ -302,35 +313,25 @@ struct SurahReaderView: View {
     // MARK: - Header
 
     private func header(_ sura: Sura) -> some View {
-        VStack(spacing: 6) {
-            MoreCaption(text: "Surah \(sura.number) · \(sura.revelation.title)")
-            Text(verbatim: sura.arabicName)
-                .font(QuranPalette.arabicFont(size: 40))
-                .foregroundStyle(QuranPalette.cream)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .shadow(color: FSColor.ground.opacity(0.45), radius: 12, y: 4)
-                .quranSpeechLanguage("ar")
-            Text(verbatim: sura.transliteratedName)
-                .font(.title2.weight(.heavy))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("readerTitle")
-            Text(verbatim: "\(sura.englishName) · \(sura.ayahCount) ayahs")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+        VStack(spacing: 12) {
+            ReaderSurahTitlePanel(
+                caption: "Surah \(sura.number) · \(sura.revelation.title)",
+                arabicName: sura.arabicName,
+                name: sura.transliteratedName,
+                detail: "\(sura.englishName) · \(sura.ayahCount) ayahs"
+            )
             if listen?.offersPlayback == true {
                 Button {
                     playFromRequest = 1
                 } label: {
                     Label("Play", systemImage: "play.fill")
                         .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(MorePalette.ink)
+                        .foregroundStyle(FSColor.onAccent)
                         .padding(.horizontal, 18)
                         .frame(minHeight: 40)
-                        .background(Capsule().fill(MorePalette.goldGradient))
+                        .background(Capsule().fill(FSColor.accent))
                 }
                 .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
-                .padding(.top, 8)
                 .accessibilityLabel("Play this surah")
                 .accessibilityIdentifier("readerHeaderPlay")
             }
@@ -343,18 +344,24 @@ struct SurahReaderView: View {
                     )
                 } label: {
                     HadithTafsirEntryLabel()
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+                                .fill(FSColor.panel)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+                                .strokeBorder(FSColor.hairline, lineWidth: 1)
+                        )
                 }
                 .buttonStyle(PressScaleButtonStyle())
-                .padding(.top, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("readerSurahHadith")
             }
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 18)
         .frame(maxWidth: .infinity)
-        .moreGlass(.light, cornerRadius: 30)
     }
 
     // MARK: - Ayah rows
@@ -369,46 +376,60 @@ struct SurahReaderView: View {
         // Memorize hides the Arabic with opacity only: same string, same drawing path.
         let isHidden = hiddenAyah == ayah.number && peekedAyah != ayah.number
         let isKnown = progress.isKnown(ayah.ref)
+        // The ayah whose toolbar is open gets a soft band, like the ayah being recited.
+        let isSelected = toolbarItem == AyahToolbarItem(sura: ayah.sura, ayah: ayah.number)
         return Button {
             let tapped = AyahToolbarItem(sura: ayah.sura, ayah: ayah.number)
             toolbarItem = toolbarItem == tapped ? nil : tapped
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                FollowAlongAyahText(ayah: ayah, followAlong: followAlong, size: size)
-                    .opacity(isHidden ? 0 : 1)
-
-                // FABLE R1: the shared aids view, the same one every Learn screen uses.
-                AyahAidsView(sura: ayah.sura, ayah: ayah.number)
-                    .opacity(isHidden ? 0 : 1)
-
-                HStack(spacing: 8) {
-                    ForEach(captions, id: \.self) { caption in
-                        Text(verbatim: caption)
-                            .font(.caption2.weight(.heavy))
-                            .foregroundStyle(QuranPalette.gold)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(FSColor.emphasisFill))
-                    }
-                    Spacer(minLength: 4)
-                    if isKnown {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.footnote)
-                            .foregroundStyle(QuranPalette.gold)
-                            .accessibilityLabel("Known")
-                    }
-                    if isBookmarked {
-                        Image(systemName: "bookmark.fill")
-                            .font(.footnote)
-                            .foregroundStyle(QuranPalette.gold)
-                    }
-                    AyahNumberMarker(number: ayah.number)
+            VStack(alignment: .leading, spacing: 0) {
+                if ayah.number > 1 {
+                    ReaderAyahDivider()
+                        .padding(.bottom, 4)
                 }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 12) {
+                        AyahNumberMarker(number: ayah.number)
+                            .padding(.top, size * 0.45)
+                        FollowAlongAyahText(ayah: ayah, followAlong: followAlong, size: size)
+                            .opacity(isHidden ? 0 : 1)
+                    }
+
+                    // FABLE R1: the shared aids view, the same one every Learn screen uses.
+                    AyahAidsView(sura: ayah.sura, ayah: ayah.number)
+                        .opacity(isHidden ? 0 : 1)
+
+                    if !captions.isEmpty || isKnown || isBookmarked {
+                        HStack(spacing: 6) {
+                            ForEach(captions, id: \.self) { caption in
+                                Text(verbatim: caption)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(FSColor.accentSmallText)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
+                            }
+                            Spacer(minLength: 4)
+                            if isKnown {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.footnote)
+                                    .foregroundStyle(FSColor.accentSmallText)
+                                    .accessibilityLabel("Known")
+                            }
+                            if isBookmarked {
+                                Image(systemName: "bookmark.fill")
+                                    .font(.footnote)
+                                    .foregroundStyle(FSColor.accentSmallText)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: isHidden ? 180 : nil, alignment: .topLeading)
+                .background(ReaderAyahBand(ayah: ayah, followAlong: followAlong, isSelected: isSelected))
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: isHidden ? 180 : nil, alignment: .topLeading)
-            .moreGlass(.dark, cornerRadius: 24)
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(isHidden)
@@ -588,6 +609,33 @@ private struct FollowAlongAyahText: View {
     }
 }
 
+/// The soft band behind the whole ayah row: shown for the ayah being recited and for the ayah
+/// whose toolbar is open. It asks the same question as `FollowAlongAyahText` (which ayah is
+/// current) and draws one filled shape; it never touches the text. No animation (W8).
+private struct ReaderAyahBand: View {
+    let ayah: Ayah
+    let followAlong: SurahFollowAlong?
+    let isSelected: Bool
+
+    @EnvironmentObject private var player: ListenPlayer
+
+    var body: some View {
+        let highlight = FollowAlongFrozenFrame.highlight(for: ayah, followAlong: followAlong)
+            ?? FollowAlongState.highlight(
+                readerChapter: ayah.sura,
+                playingChapter: player.item?.chapter,
+                currentAyah: player.currentAyah,
+                currentWord: player.currentWord,
+                followAlong: followAlong
+            )
+        let isCurrent = highlight?.ayah == ayah.number
+        return RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(FSColor.emphasisFill.opacity(isSelected || isCurrent ? 1 : 0))
+            .transaction { $0.animation = nil }
+            .accessibilityHidden(true)
+    }
+}
+
 /// Rebuilds the follow-along ranges when the player's timings change. Draws nothing.
 private struct FollowAlongTimingsWatcher: View {
     let chapter: Int
@@ -760,11 +808,11 @@ private struct ReaderFollowPill: View {
         } label: {
             Label("Follow", systemImage: "waveform")
                 .font(.subheadline.weight(.heavy))
-                .foregroundStyle(MorePalette.ink)
+                .foregroundStyle(FSColor.onAccent)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
-                .background(Capsule().fill(MorePalette.goldGradient))
-                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                .background(Capsule().fill(FSColor.accent))
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 .contentShape(Capsule())
         }
         .buttonStyle(PressScaleButtonStyle())

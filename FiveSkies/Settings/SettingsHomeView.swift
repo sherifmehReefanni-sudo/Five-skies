@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// The one settings screen. The gear on Today opens it as a sheet (`isSheet: true`) and the
-/// Settings tile in You pushes it. It only links to the two existing screens:
-/// prayer and alerts (`SettingsView`) and app, privacy and backup (`AppPreferencesView`).
-/// `place` is passed on to `SettingsView` for "Match your mosque".
+/// Settings tile in You pushes it. It links to the two existing screens, prayer and alerts
+/// (`SettingsView`) and app, privacy and backup (`AppPreferencesView`), and under the second one
+/// to the owner's "Draft content" switch.
+/// `place` is passed on to `SettingsView`, which also finds the device place itself
+/// (`SettingsPlace`), so "Match your mosque" is the same from Today and from You.
 struct SettingsHomeView: View {
     private let place: Place?
     private let isSheet: Bool
@@ -53,6 +55,19 @@ struct SettingsHomeView: View {
                     .buttonStyle(PressScaleButtonStyle())
                     .accessibilityIdentifier(section.identifier)
                 }
+
+                // The owner's switch for unreviewed stories, on the app side, one tap from here.
+                NavigationLink {
+                    StoriesDraftSettingsView(showsDone: false)
+                } label: {
+                    linkRow(
+                        symbol: SettingsHomeDraftRow.symbol,
+                        title: SettingsHomeDraftRow.title,
+                        caption: SettingsHomeDraftRow.caption
+                    )
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .accessibilityIdentifier(SettingsHomeDraftRow.identifier)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -74,17 +89,21 @@ struct SettingsHomeView: View {
     }
 
     private func row(for section: SettingsHomeSection) -> some View {
+        linkRow(symbol: section.symbol, title: section.title, caption: section.caption)
+    }
+
+    private func linkRow(symbol: String, title: String, caption: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: section.symbol)
+            Image(systemName: symbol)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(FSColor.accent)
                 .frame(width: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(section.title)
+                Text(title)
                     .font(.headline.weight(.heavy))
                     .foregroundStyle(FSColor.text)
-                Text(section.caption)
+                Text(caption)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.secondary)
             }
@@ -145,6 +164,14 @@ enum SettingsHomeSection: String, CaseIterable, Identifiable {
         case .app: return "settingsHomeApp"
         }
     }
+}
+
+/// The "Draft content" row on the settings home, under "App, privacy and backup".
+enum SettingsHomeDraftRow {
+    static let identifier = "draftContentLink"
+    static let title = "Draft content"
+    static let caption = "Stories a scholar has not reviewed yet. For the owner."
+    static let symbol = "doc.text.magnifyingglass"
 }
 
 /// A large screen title in the current skin's display font, for screens on the skin ground.

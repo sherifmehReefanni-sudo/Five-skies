@@ -37,6 +37,12 @@ extension View {
         modifier(QuranReadingBackgroundModifier())
     }
 
+    /// The surah reader's page: the same saved choice as `quranSkyBackground`. Sky adds a very
+    /// faint star lattice over the gradient; plain stays one flat colour with nothing behind the text.
+    func quranReaderBackground() -> some View {
+        modifier(QuranReaderBackgroundModifier())
+    }
+
     /// Tells VoiceOver which language the text below is in.
     /// SwiftUI has no direct speech language modifier, so this sets the locale, which VoiceOver follows.
     func quranSpeechLanguage(_ identifier: String) -> some View {
@@ -63,6 +69,24 @@ private struct QuranReadingBackgroundModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.background(QuranBackgroundFill(background: choice).ignoresSafeArea())
+    }
+}
+
+/// The reader's own background. Follows the saved reading background like the modifier above.
+private struct QuranReaderBackgroundModifier: ViewModifier {
+    @AppStorage(ReadingPreferences.backgroundKey) private var choice: QuranBackground = ReadingPreferences.defaultBackground
+
+    func body(content: Content) -> some View {
+        content.background(
+            ZStack {
+                QuranBackgroundFill(background: choice)
+                if choice == .sky {
+                    // One Canvas pass for the whole page, not one per ayah.
+                    FSStarPattern(color: FSColor.accentSmallText.opacity(0.06))
+                }
+            }
+            .ignoresSafeArea()
+        )
     }
 }
 
@@ -127,19 +151,20 @@ struct SuraNumberBadge: View {
     }
 }
 
-/// The small round ayah number marker shown after each ayah, in Latin digits.
+/// The ayah number marker, in Latin digits: the number as text inside a thin gold ring (Mihrab)
+/// or a rosette (Iznik). The ornament is `ReaderMarkerOrnament`, whose shape is built once.
 struct AyahNumberMarker: View {
     let number: Int
 
     var body: some View {
         Text(verbatim: String(number))
             .font(.system(size: 12, weight: .heavy))
-            .foregroundStyle(QuranPalette.gold)
+            .foregroundStyle(FSColor.accentSmallText)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(width: 30, height: 30)
-            .background(Circle().fill(FSColor.panel))
-            .overlay(Circle().strokeBorder(QuranPalette.gold.opacity(0.8), lineWidth: 1.2))
+            .frame(width: 21)
+            .frame(width: ReaderOrnament.markerSize, height: ReaderOrnament.markerSize)
+            .background(ReaderMarkerOrnament())
             .accessibilityHidden(true)
     }
 }

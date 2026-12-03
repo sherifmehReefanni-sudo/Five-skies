@@ -9,11 +9,10 @@ struct MoreTabView: View {
 
     init() {}
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
-    ]
+    /// Three tiles a row, or two when three would leave one tile alone on the last row.
+    private func columns(for group: MoreGroup) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: group.columnCount)
+    }
 
     var body: some View {
         NavigationStack {
@@ -49,7 +48,7 @@ struct MoreTabView: View {
                 .padding(.horizontal, 4)
                 .accessibilityIdentifier("moreGroup-\(group.rawValue)")
 
-            LazyVGrid(columns: columns, spacing: 10) {
+            LazyVGrid(columns: columns(for: group), spacing: 10) {
                 ForEach(group.tiles) { tool in
                     tile(for: tool)
                         .riseIn(
@@ -146,6 +145,20 @@ enum MoreGroup: String, CaseIterable, Identifiable {
         case .tools: return [.zakat, .mosques, .halal, .themes]
         case .app: return [.preferences, .glossary, .sources]
         }
+    }
+
+    /// How many tiles go on a row in this group.
+    var columnCount: Int {
+        MoreGroup.columnCount(forTileCount: tiles.count)
+    }
+
+    /// Three a row. When that would leave a single tile on the last row and the tiles pair up
+    /// evenly (four tiles, for example), two a row instead.
+    static func columnCount(forTileCount count: Int) -> Int {
+        if count % 3 == 1 && count % 2 == 0 {
+            return 2
+        }
+        return 3
     }
 
     /// The tip row sits under the App tiles.

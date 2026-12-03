@@ -1,10 +1,11 @@
+import CoreLocation
 import SwiftUI
 import UIKit
 
 /// The "Adhan and alerts" screen: New to Islam, per prayer alerts, reminders, the night alarm,
 /// and calculation settings. Reads AppSettings and NotificationScheduler from the environment.
-/// `place` is where Today shows times for; nil (still locating) means the Makkah fallback.
-/// It is used only for the times on "Match your mosque".
+/// `place` is where Today shows times for, when Today opened this screen. The place used for
+/// "Match your mosque" comes from `SettingsPlace.resolve`, so it is the same from Today and from You.
 /// `SettingsHomeView` pushes it with `isPushed: true`: then it uses the stack it is in and its
 /// header button goes back. On its own it brings its own stack and the button closes it.
 struct SettingsView: View {
@@ -13,12 +14,24 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    private let place: Place
+    // Today's LocationProvider is not shared, so this screen owns one, like Ramadan and Qibla.
+    // It is started only when location is already allowed, so settings never shows the prompt.
+    @StateObject private var location: LocationProvider
+
+    private let passedPlace: Place?
     private let isPushed: Bool
+    private let launch: LaunchOptions
 
     init(place: Place? = nil, isPushed: Bool = false) {
-        self.place = place ?? Place.makkahFallback
+        self.passedPlace = place
         self.isPushed = isPushed
+        launch = LaunchOptions()
+        _location = StateObject(wrappedValue: LocationProvider())
+    }
+
+    /// Where "Match your mosque" shows times for.
+    private var place: Place {
+        SettingsPlace.resolve(passed: passedPlace, coordinate: location.coordinate)
     }
 
     var body: some View {
@@ -129,8 +142,6 @@ struct SettingsView: View {
                         footnote("On iOS 26 this uses a real alarm. On earlier versions it is a notification and follows your Focus settings.")
                         adhanLabLink
                             .padding(.top, 12)
-                        draftContentLink
-                            .padding(.top, 12)
                     }
 
                     sectionTitle("Calculation")
@@ -184,6 +195,10 @@ struct SettingsView: View {
         .foregroundStyle(FSColor.text)
         .onAppear {
             scheduler.requestAuthorizationIfNeeded(preferences: settings.alertPreferences)
+            let status = location.authorizationStatus
+            if launch.requestsLocation, status == .authorizedWhenInUse || status == .authorizedAlways {
+                location.start()
+            }
         }
         .onChange(of: settings.alertModes) { _, _ in
             scheduler.requestAuthorizationIfNeeded(preferences: settings.alertPreferences)
@@ -274,30 +289,6 @@ struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("matchMosqueLink")
-    }
-
-    /// Opens the draft content switch (stories not yet reviewed by a scholar).
-    private var draftContentLink: some View {
-        SettingsCard {
-            NavigationLink {
-                StoriesDraftSettingsView(showsDone: false)
-            } label: {
-                HStack(spacing: 12) {
-                    Text("Draft content")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(FSColor.text)
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(FSColor.secondary)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 50)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("draftContentLink")
-        }
     }
 
     /// Opens the adhan sound test (AdhanLabView), a test screen for the owner.
@@ -513,6 +504,21 @@ struct SettingsView: View {
 
     private static func reminderLabel(_ minutes: Int) -> String {
         minutes == 0 ? "Off" : "\(minutes) min"
+    }
+}
+
+/// The one rule for which place the prayer settings use, whichever screen opened them.
+enum SettingsPlace {
+    /// A real place passed in by Today wins. Without one, the device coordinate is used.
+    /// With neither, it is the labelled Makkah fallback.
+    static func resolve(passed: Place?, coordinate: Coordinate?) -> Place {
+        if let passed, !passed.isFallback {
+            return passed
+        }
+        if let coordinate {
+            return Place.device(coordinate)
+        }
+        return Place.makkahFallback
     }
 }
 
