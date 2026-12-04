@@ -42,6 +42,11 @@ struct AppPreferencesView: View {
                     .padding(.top, 8)
                 IntroSettingsRow()
 
+                Text("Listening")
+                    .fsSectionHeader()
+                    .padding(.top, 8)
+                NarrationVoiceSettingsRow()
+
                 Text("Talk to us")
                     .fsSectionHeader()
                     .padding(.top, 8)

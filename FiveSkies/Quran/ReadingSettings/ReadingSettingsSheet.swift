@@ -38,19 +38,6 @@ struct ReadingSettingsSheet: View {
                     TransliterationToggleRow()
                 }
 
-                if onlyCompactVoice {
-                    section("Device voice") {
-                        Text(ListenMeaningText.betterVoiceHint)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .moreGlass(.dark, cornerRadius: 20)
-                            .accessibilityIdentifier("readingVoiceHint")
-                    }
-                }
-
                 section("Background") {
                     backgroundCard
                 }

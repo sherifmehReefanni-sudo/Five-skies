@@ -28,12 +28,9 @@ private func placeholderSegments(_ count: Int) -> [NarrationSegment] {
 }
 
 final class NarrationVoiceTests: XCTestCase {
-    func testQualityOrderAndLabels() {
+    func testQualityOrder() {
         XCTAssertTrue(NarrationVoiceQuality.basic < .enhanced)
         XCTAssertTrue(NarrationVoiceQuality.enhanced < .premium)
-        XCTAssertEqual(NarrationVoiceQuality.basic.label, "Basic")
-        XCTAssertEqual(NarrationVoiceQuality.enhanced.label, "Enhanced")
-        XCTAssertEqual(NarrationVoiceQuality.premium.label, "Premium")
     }
 
     func testOrderedPutsPremiumFirstThenEnhancedThenBasic() {
@@ -58,110 +55,193 @@ final class NarrationVoiceTests: XCTestCase {
         XCTAssertEqual(ordered.map(\.identifier), ["w.gb", "x.gb", "z.us", "y.au"])
     }
 
-    func testBestWithoutASavedChoiceIsTheFirstOfTheOrder() {
+    func testBestIsTheFirstOfTheOrder() {
         let voices = [
             voice("a.basic", "en-US", .basic),
             voice("b.premium", "en-IE", .premium),
             voice("c.enhanced", "en-US", .enhanced),
         ]
-        let best = NarrationVoiceRanking.best(voices, saved: nil, preferred: ["en-US"])
+        let best = NarrationVoiceRanking.best(voices, preferred: ["en-US"])
         XCTAssertEqual(best?.identifier, "b.premium")
         XCTAssertEqual(best, NarrationVoiceRanking.ordered(voices, preferred: ["en-US"]).first)
     }
 
-    func testBestPrefersTheSavedChoiceEvenWhenItIsBasic() {
-        let voices = [voice("a.basic", "en-US", .basic), voice("b.premium", "en-US", .premium)]
-        XCTAssertEqual(NarrationVoiceRanking.best(voices, saved: "a.basic", preferred: [])?.identifier, "a.basic")
-    }
-
-    func testBestIgnoresASavedChoiceThatIsGoneEmptyOrNotEnglish() {
+    func testBestLeavesOutVoicesThatAreNotEnglish() {
         let voices = [
             voice("a.basic", "en-US", .basic),
             voice("b.enhanced", "en-US", .enhanced),
             voice("c.french", "fr-FR", .premium),
         ]
-        XCTAssertEqual(NarrationVoiceRanking.best(voices, saved: "removed.voice", preferred: [])?.identifier, "b.enhanced")
-        XCTAssertEqual(NarrationVoiceRanking.best(voices, saved: "", preferred: [])?.identifier, "b.enhanced")
-        XCTAssertEqual(NarrationVoiceRanking.best(voices, saved: "c.french", preferred: [])?.identifier, "b.enhanced")
+        XCTAssertEqual(NarrationVoiceRanking.best(voices, preferred: [])?.identifier, "b.enhanced")
     }
 
     func testBestIsNilWithoutAnEnglishVoice() {
-        XCTAssertNil(NarrationVoiceRanking.best([], saved: nil, preferred: ["en-US"]))
-        XCTAssertNil(NarrationVoiceRanking.best([voice("c.french", "fr-FR", .premium)], saved: nil, preferred: []))
+        XCTAssertNil(NarrationVoiceRanking.best([], preferred: ["en-US"]))
+        XCTAssertNil(NarrationVoiceRanking.best([voice("c.french", "fr-FR", .premium)], preferred: []))
     }
 
-    func testBasicOnlyLooksAtEnglishVoices() {
-        XCTAssertTrue(NarrationVoiceRanking.bestIsBasicOnly([voice("a", "en-US", .basic), voice("f", "fr-FR", .premium)]))
-        XCTAssertFalse(NarrationVoiceRanking.bestIsBasicOnly([voice("a", "en-US", .basic), voice("b", "en-GB", .enhanced)]))
-        XCTAssertFalse(NarrationVoiceRanking.bestIsBasicOnly([voice("b", "en-GB", .premium)]))
-        XCTAssertFalse(NarrationVoiceRanking.bestIsBasicOnly([]), "No English voice: the better voice tip does not fit")
-        XCTAssertNil(NarrationVoiceRanking.bestQuality([voice("f", "fr-FR", .premium)]))
-    }
+    // MARK: - The stored voice: a voice chosen in an older build becomes the Five Skies voice
 
-    func testSavedIdentifierRoundTrip() {
-        let suiteName = "NarrationVoiceTests"
+    private func freshDefaults(_ suiteName: String) -> UserDefaults {
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
-        XCTAssertNil(NarrationVoice.savedIdentifier(in: defaults))
-        NarrationVoice.save("a.voice", in: defaults)
-        XCTAssertEqual(NarrationVoice.savedIdentifier(in: defaults), "a.voice")
-        NarrationVoice.save(nil, in: defaults)
-        XCTAssertNil(NarrationVoice.savedIdentifier(in: defaults))
-        defaults.removePersistentDomain(forName: suiteName)
+        return defaults
     }
 
-    // MARK: - The better voice tip
+    func testASavedAppleVoiceIsMigratedToTheFiveSkiesVoice() {
+        let suiteName = "NarrationVoiceTests.migration"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
-    func testMenuNameFollowsTheIOSVersion() {
-        XCTAssertEqual(NarrationVoiceHelp.speechMenuName(majorVersion: 17), "Spoken Content")
-        XCTAssertEqual(NarrationVoiceHelp.speechMenuName(majorVersion: 18), "Spoken Content")
-        XCTAssertEqual(NarrationVoiceHelp.speechMenuName(majorVersion: 26), "Read & Speak")
-        XCTAssertEqual(NarrationVoiceHelp.otherSpeechMenuName(majorVersion: 26), "Spoken Content")
-        XCTAssertEqual(NarrationVoiceHelp.otherSpeechMenuName(majorVersion: 18), "Read & Speak")
+        defaults.set("com.apple.voice.enhanced.en-US.Example", forKey: NarrationVoice.savedKey)
+        XCTAssertTrue(NarrationVoice.migrateSavedChoice(in: defaults))
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+        XCTAssertFalse(NarrationVoice.migrateSavedChoice(in: defaults), "Nothing left to rewrite")
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
     }
 
-    func testStepsNameBothMenusAndBothQualities() {
-        for version in [17, 18, 26] {
-            let steps = NarrationVoiceHelp.steps(majorVersion: version)
-            let all = steps.joined(separator: " ")
-            XCTAssertEqual(steps.count, 6)
-            XCTAssertTrue(all.contains("Accessibility"))
-            XCTAssertTrue(all.contains("Spoken Content"))
-            XCTAssertTrue(all.contains("Read & Speak"))
-            XCTAssertTrue(all.contains("Voices"))
-            XCTAssertTrue(all.contains("English"))
-            XCTAssertTrue(all.contains("Enhanced"))
-            XCTAssertTrue(all.contains("Premium"))
-            XCTAssertTrue(all.contains("Check again"))
-        }
+    func testNothingStoredStaysNothingStoredAndTheVoiceIsStillTheFiveSkiesVoice() {
+        let suiteName = "NarrationVoiceTests.empty"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(NarrationVoice.migrateSavedChoice(in: defaults))
+        XCTAssertNil(defaults.object(forKey: NarrationVoice.savedKey))
+        XCTAssertEqual(NarrationVoice.savedIdentifier(in: defaults), StudioVoice.voiceIdentifier)
+        XCTAssertNil(defaults.object(forKey: NarrationVoice.savedKey), "Reading writes nothing when nothing was stored")
     }
 
-    func testCopyHasNoLongDashes() {
+    func testOddStoredValuesAreReadWithoutACrash() {
+        let suiteName = "NarrationVoiceTests.odd"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set("", forKey: NarrationVoice.savedKey)
+        XCTAssertEqual(NarrationVoice.savedIdentifier(in: defaults), StudioVoice.voiceIdentifier)
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+
+        defaults.set(42, forKey: NarrationVoice.savedKey)
+        XCTAssertEqual(NarrationVoice.savedIdentifier(in: defaults), StudioVoice.voiceIdentifier)
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+
+        defaults.set(Data([1, 2, 3]), forKey: NarrationVoice.savedKey)
+        XCTAssertEqual(NarrationVoice.savedIdentifier(in: defaults), StudioVoice.voiceIdentifier)
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+    }
+
+    func testTheStoredFiveSkiesVoiceIsLeftAlone() {
+        let suiteName = "NarrationVoiceTests.studio"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(StudioVoice.voiceIdentifier, forKey: NarrationVoice.savedKey)
+        XCTAssertFalse(NarrationVoice.migrateSavedChoice(in: defaults))
+        XCTAssertEqual(NarrationVoice.savedIdentifier(in: defaults), StudioVoice.voiceIdentifier)
+    }
+
+    @MainActor
+    func testTheNarratorMigratesWhenItStartsAndWhenVoicesAreReadAgain() {
+        let suiteName = "NarrationVoiceTests.player"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set("a.basic", forKey: NarrationVoice.savedKey)
+        let engine = SilentNarrationEngine()
+        let player = NarrationPlayer(
+            engine: engine,
+            defaults: defaults,
+            voiceSource: { [voice("a.basic", "en-US", .basic), voice("b.enhanced", "en-US", .enhanced)] },
+            preferredLanguages: { ["en-US"] }
+        )
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+        // The old choice no longer steers the iPhone voice: the best one reads.
+        player.play(source: "one", segments: placeholderSegments(1))
+        XCTAssertEqual(engine.spoken.last?.voiceIdentifier, "b.enhanced")
+
+        // A backup made by an older build is restored while the app runs.
+        defaults.set("a.basic", forKey: NarrationVoice.savedKey)
+        player.refreshVoices()
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+    }
+
+    // MARK: - The one-time offer to download the voice
+
+    func testTheOfferNeedsTheVoiceInTheBuildNotDownloadedAndNotSeen() {
+        XCTAssertTrue(NarrationVoiceOffer.shouldOffer(isOffered: true, state: .notInstalled, seen: false))
+        XCTAssertFalse(NarrationVoiceOffer.shouldOffer(isOffered: false, state: .notInstalled, seen: false))
+        XCTAssertFalse(NarrationVoiceOffer.shouldOffer(isOffered: true, state: .notInstalled, seen: true))
+        XCTAssertFalse(NarrationVoiceOffer.shouldOffer(isOffered: true, state: .downloading(progress: 0.2), seen: false))
+        XCTAssertFalse(NarrationVoiceOffer.shouldOffer(isOffered: true, state: .ready, seen: false))
+        XCTAssertFalse(NarrationVoiceOffer.shouldOffer(isOffered: true, state: .failed(message: "x"), seen: false))
+    }
+
+    func testTheOfferIsMadeOnceAndNotAgainAfterNotNow() {
+        let suiteName = "NarrationVoiceTests.offer"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(NarrationVoiceOffer.wasSeen(in: defaults))
+        XCTAssertTrue(NarrationVoiceOffer.take(isOffered: true, state: .notInstalled, defaults: defaults))
+        XCTAssertTrue(NarrationVoiceOffer.wasSeen(in: defaults))
+        // "Not now" (or a swipe) leaves the voice not downloaded: no second offer.
+        XCTAssertFalse(NarrationVoiceOffer.take(isOffered: true, state: .notInstalled, defaults: defaults))
+        XCTAssertFalse(NarrationVoiceOffer.take(isOffered: true, state: .notInstalled, defaults: defaults))
+    }
+
+    func testAnOfferThatIsNotDueDoesNotUseUpTheOneOffer() {
+        let suiteName = "NarrationVoiceTests.offerNotDue"
+        let defaults = freshDefaults(suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertFalse(NarrationVoiceOffer.take(isOffered: false, state: .notInstalled, defaults: defaults))
+        XCTAssertFalse(NarrationVoiceOffer.take(isOffered: true, state: .ready, defaults: defaults))
+        XCTAssertFalse(NarrationVoiceOffer.take(isOffered: true, state: .downloading(progress: 0.5), defaults: defaults))
+        XCTAssertFalse(NarrationVoiceOffer.wasSeen(in: defaults))
+        // The voice was deleted later: the offer is still there, once.
+        XCTAssertTrue(NarrationVoiceOffer.take(isOffered: true, state: .notInstalled, defaults: defaults))
+    }
+
+    // MARK: - The line shown while the iPhone's voice reads
+
+    func testTheFallbackLineShowsUntilTheVoiceIsReadyOrWhenItCannotRun() {
+        // Not downloaded, downloading or failed: the store says "not ready".
+        XCTAssertTrue(NarrationFallback.showsLine(isOffered: true, isReady: false, fellBack: false))
+        // Downloaded and reading.
+        XCTAssertFalse(NarrationFallback.showsLine(isOffered: true, isReady: true, fellBack: false))
+        // Downloaded, but the iPhone voice had to take over.
+        XCTAssertTrue(NarrationFallback.showsLine(isOffered: true, isReady: true, fellBack: true))
+        // A build without the voice: the iPhone voice reads and nothing is promised.
+        XCTAssertFalse(NarrationFallback.showsLine(isOffered: false, isReady: false, fellBack: false))
+        XCTAssertFalse(NarrationFallback.showsLine(isOffered: false, isReady: true, fellBack: true))
+    }
+
+    func testTheGetTheVoiceLinkShowsOnlyWhenThereIsSomethingToGet() {
+        XCTAssertTrue(NarrationFallback.showsGetLink(state: .notInstalled))
+        XCTAssertTrue(NarrationFallback.showsGetLink(state: .failed(message: "x")))
+        XCTAssertFalse(NarrationFallback.showsGetLink(state: .downloading(progress: 0.3)))
+        XCTAssertFalse(NarrationFallback.showsGetLink(state: .ready))
+    }
+
+    func testCopyHasNoLongDashesAndSaysWhatWasAskedFor() {
         let copy = [
-            NarrationVoiceHelp.title, NarrationVoiceHelp.cardDetail, NarrationVoiceHelp.intro,
-            NarrationVoiceHelp.settingsNote, NarrationVoiceHelp.stillBasic, NarrationVoiceHelp.betterReady,
-            NarrationVoiceHelp.noVoice, NarrationPlayer.sampleSentence, NarrationPlayer.noVoiceMessage,
-        ] + NarrationVoiceHelp.steps(majorVersion: 18) + NarrationVoiceHelp.steps(majorVersion: 26)
+            NarrationVoiceOffer.title, NarrationVoiceOffer.lead, NarrationVoiceOffer.untilReady,
+            NarrationVoiceOffer.download, NarrationVoiceOffer.notNow, NarrationVoiceOffer.sizeLine(megabytes: 200),
+            NarrationFallback.line, NarrationFallback.getVoice,
+            NarrationPlayer.sampleSentence, NarrationPlayer.noVoiceMessage,
+        ]
         for line in copy {
+            XCTAssertFalse(line.isEmpty)
             XCTAssertFalse(line.unicodeScalars.contains { $0.value == 0x2014 || $0.value == 0x2013 }, line)
         }
-        XCTAssertEqual(NarrationVoiceHelp.title, "Get a more natural voice (free)")
-        XCTAssertTrue(NarrationVoiceHelp.settingsNote.contains("only open the Five Skies page"))
-    }
-
-    func testCardShowsOnlyForBasicAndNotDismissed() {
-        XCTAssertTrue(NarrationVoiceHelp.showsCard(bestIsBasicOnly: true, dismissed: false))
-        XCTAssertFalse(NarrationVoiceHelp.showsCard(bestIsBasicOnly: true, dismissed: true))
-        XCTAssertFalse(NarrationVoiceHelp.showsCard(bestIsBasicOnly: false, dismissed: false))
-    }
-
-    func testCheckResult() {
-        XCTAssertEqual(NarrationVoiceHelp.checkResult([]), NarrationVoiceHelp.noVoice)
-        XCTAssertEqual(NarrationVoiceHelp.checkResult([voice("a", "en-US", .basic)]), NarrationVoiceHelp.stillBasic)
+        XCTAssertEqual(NarrationVoiceOffer.title, "Download the Five Skies voice")
+        XCTAssertEqual(NarrationVoiceOffer.download, "Download")
+        XCTAssertEqual(NarrationVoiceOffer.notNow, "Not now")
+        XCTAssertTrue(NarrationVoiceOffer.sizeLine(megabytes: 200).contains("200 MB"))
         XCTAssertEqual(
-            NarrationVoiceHelp.checkResult([voice("a", "en-US", .basic), voice("b", "en-US", .enhanced)]),
-            NarrationVoiceHelp.betterReady
+            NarrationFallback.line,
+            "Reading with your iPhone's voice until the Five Skies voice is ready."
         )
+        XCTAssertEqual(NarrationFallback.getVoice, "Get the voice")
     }
 }
 
@@ -341,22 +421,14 @@ final class NarrationPlayerTests: XCTestCase {
     }
 
     @MainActor
-    func testItSpeaksWithTheBestVoiceAndThenTheSavedOne() {
+    func testWithoutTheFiveSkiesVoiceItSpeaksWithTheBestIPhoneVoice() {
         let h = makeHarness()
-        XCTAssertEqual(h.player.currentVoice?.identifier, "b.enhanced")
-        XCTAssertFalse(h.player.bestVoiceIsBasicOnly)
+        XCTAssertEqual(h.player.fallbackVoice?.identifier, "b.enhanced")
+        XCTAssertFalse(h.player.usesStudioVoice)
+        XCTAssertFalse(h.player.studioHasFallenBack)
         h.player.play(source: "one", segments: placeholderSegments(2))
         XCTAssertEqual(h.engine.spoken.last?.voiceIdentifier, "b.enhanced")
-
-        h.player.selectVoice("a.basic")
-        XCTAssertEqual(h.player.savedVoiceID, "a.basic")
-        XCTAssertEqual(NarrationVoice.savedIdentifier(in: h.defaults), "a.basic")
-        XCTAssertEqual(h.engine.spoken.count, 2, "The current segment is read again with the new voice")
-        XCTAssertEqual(h.engine.spoken.last?.voiceIdentifier, "a.basic")
-        XCTAssertEqual(h.engine.spoken.last?.segment.id, "segment-0")
-
-        h.player.selectVoice(nil)
-        XCTAssertNil(h.player.savedVoiceID)
+        h.engine.finish()
         XCTAssertEqual(h.engine.spoken.last?.voiceIdentifier, "b.enhanced")
     }
 
@@ -470,7 +542,7 @@ final class NarrationPlayerTests: XCTestCase {
         h.player.play(source: "one", segments: placeholderSegments(2))
         XCTAssertEqual(h.player.state, .idle)
         XCTAssertEqual(h.player.notice, NarrationPlayer.noVoiceMessage)
-        XCTAssertNil(h.player.currentVoice)
+        XCTAssertNil(h.player.fallbackVoice)
     }
 
     @MainActor
@@ -550,11 +622,10 @@ final class NarrationPlayerTests: XCTestCase {
             voiceSource: { installed },
             preferredLanguages: { ["en-US"] }
         )
-        XCTAssertTrue(player.bestVoiceIsBasicOnly)
+        XCTAssertEqual(player.fallbackVoice?.identifier, "a.basic")
         installed.append(voice("b.premium", "en-US", .premium))
         player.refreshVoices()
-        XCTAssertFalse(player.bestVoiceIsBasicOnly)
-        XCTAssertEqual(player.currentVoice?.identifier, "b.premium")
+        XCTAssertEqual(player.fallbackVoice?.identifier, "b.premium")
         XCTAssertEqual(player.voices.map(\.identifier), ["b.premium", "a.basic"])
     }
 

@@ -390,7 +390,7 @@ struct ListenPlayModesSection: View {
                 identifier: "playerReadMeaning"
             )
             .accessibilityHint(Text(meaningHint(timingsAvailable: available)))
-            ListenMeaningVoiceRow()
+            ListenMeaningVoiceRow(readsMeaning: player.modes.readsMeaning)
             if !available {
                 HStack(spacing: 10) {
                     Image(systemName: "info.circle")
@@ -523,35 +523,43 @@ struct ListenPlayModesSection: View {
     }
 }
 
-/// One line under "Read the meaning after each ayah": which voice reads it, and a button that
-/// opens the app's one voice picker (`NarrationVoicePickerView`), where the studio voice can
-/// be downloaded and chosen.
+/// One line under "Read the meaning after each ayah": "Voice: Five Skies voice" with its state,
+/// and a button that opens the app's one Voice screen (`NarrationVoiceSheet`), where the voice
+/// can be downloaded, tried or deleted. The first time the meaning is turned on while the voice
+/// is not downloaded, the one-time download offer is shown.
 private struct ListenMeaningVoiceRow: View {
+    /// The switch above this row.
+    let readsMeaning: Bool
+
     @ObservedObject private var narration = NarrationPlayer.shared
-    /// Watched so the line changes when the studio voice finishes downloading or is deleted.
+    /// Watched so the line changes while the voice downloads, and when it is ready or deleted.
     @ObservedObject private var studio = StudioVoiceStore.shared
-    @State private var showsVoices = false
+    @State private var showsVoice = false
+    @State private var showsVoiceOffer = false
+
+    init(readsMeaning: Bool) {
+        self.readsMeaning = readsMeaning
+    }
 
     private var status: String {
-        ListenMeaningText.voiceStatus(
-            usesStudio: StudioVoice.isChosenAndReady(saved: narration.savedVoiceID, isReady: studio.isReady),
-            appleVoiceName: narration.currentVoice?.name
-        )
+        StudioVoice.playerRow(isBuiltIn: StudioVoiceSupport.isBuiltIn, state: studio.state)
     }
 
     var body: some View {
         Button {
             narration.refreshVoices()
-            showsVoices = true
+            showsVoice = true
         } label: {
             HStack(spacing: 8) {
                 Text(verbatim: status)
                     .font(.footnote.weight(.semibold))
+                    .monospacedDigit()
                     .foregroundStyle(MorePalette.secondaryText)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                Text(verbatim: "Change")
+                Text(verbatim: "Open")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(MorePalette.gold)
             }
@@ -563,11 +571,20 @@ private struct ListenMeaningVoiceRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: status))
-        .accessibilityHint(Text(verbatim: "Opens the list of voices"))
+        .accessibilityHint(Text(verbatim: "Opens the Voice screen"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("playerMeaningVoice")
-        .sheet(isPresented: $showsVoices) {
-            NarrationVoicePickerView()
+        .sheet(isPresented: $showsVoice) {
+            NarrationVoiceSheet()
+        }
+        .sheet(isPresented: $showsVoiceOffer) {
+            NarrationVoiceOfferSheet()
+        }
+        .onChange(of: readsMeaning) { _, isOn in
+            guard isOn else { return }
+            if NarrationVoiceOffer.take(isOffered: StudioVoiceSupport.isOffered, state: studio.state) {
+                showsVoiceOffer = true
+            }
         }
     }
 }

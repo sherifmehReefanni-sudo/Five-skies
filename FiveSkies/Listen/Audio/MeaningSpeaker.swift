@@ -3,7 +3,7 @@ import Foundation
 
 /// Reads an ayah's English meaning aloud between ayahs (docs/LEARN_LISTEN_PLAN.md section 6:
 /// an English computer voice for English text only, never for any Arabic, Quran or dua).
-/// `LiveMeaningSpeaker` reads with the studio voice when it is chosen and downloaded, otherwise
+/// `LiveMeaningSpeaker` reads with the Five Skies voice when it is downloaded, otherwise
 /// with AVSpeechSynthesizer; `SimulatedMeaningSpeaker` is silent and is used in unit tests and
 /// under `-FSFakeListen`, so tests and screenshots never speak.
 @MainActor
@@ -95,13 +95,6 @@ enum ListenMeaningText {
     /// Path from Apple's iPhone support page "Adjust voice and speed for VoiceOver and Speak Screen".
     static let betterVoiceHint = "For a more natural voice, download an Enhanced or Premium English voice in Settings > Accessibility > Spoken Content > Voices."
 
-    /// The one status line in the player's options: which voice reads the meaning.
-    static func voiceStatus(usesStudio: Bool, appleVoiceName: String?) -> String {
-        if usesStudio { return "Voice: \(StudioVoice.name)" }
-        if let name = appleVoiceName, !name.isEmpty { return "Voice: \(name)" }
-        return "Voice: none installed"
-    }
-
     /// How long the studio voice may take for `text` (making the sound and playing it) before
     /// the Apple voice takes over, so a stuck model can never stall the recitation.
     /// Generous: about three times a slow reading, plus 20 seconds.
@@ -115,9 +108,9 @@ enum ListenMeaningText {
     }
 }
 
-/// The voice of the Quran meaning reader. It reads with the studio voice when the listener chose
-/// it and it is downloaded (the same rule as `NarrationPlayer`), and with the Apple voice
-/// otherwise, or when the studio voice is still loading or fails.
+/// The voice of the Quran meaning reader. It reads with the Five Skies voice when it is
+/// downloaded (the same rule as `NarrationPlayer`), and with the best Apple voice
+/// otherwise, or when the Five Skies voice is still loading or fails. Nobody chooses the Apple voice.
 /// It uses the app's audio session (`.playback`, `.spokenAudio`, set by `LiveListenSystem`) and
 /// never changes or releases it, so it keeps reading with the screen locked, like the recitation.
 @MainActor
@@ -167,13 +160,9 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
 
     /// The best English voice installed (premium, then enhanced, then default), preferring the
     /// listener's own English dialects. Novelty and Personal Voice voices are left out.
-    /// Nil when the device has no English voice.
+    /// Nil when the device has no English voice. No stored choice: there is no Apple voice picker.
     static func englishVoice() -> AVSpeechSynthesisVoice? {
         let voices = installedEnglishVoices()
-        if let saved = NarrationVoice.savedIdentifier(),
-           let chosen = voices.first(where: { $0.identifier == saved }) {
-            return chosen
-        }
         let candidates = voices.map(Self.candidate)
         guard let best = ListenMeaningText.bestVoice(candidates, preferred: Locale.preferredLanguages) else {
             return nil

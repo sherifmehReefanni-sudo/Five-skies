@@ -237,6 +237,9 @@ final class SilentNarrationEngine: NarrationSpeechEngine {
 
 /// The one narrator for the app: reads a list of segments in order, in English, on the device.
 /// Stories, hadith and adhkar screens all use `NarrationPlayer.shared`.
+/// It reads with the Five Skies voice. While that voice is not downloaded, or cannot run, the
+/// best English voice of the iPhone reads instead: nobody chooses that voice, and the screen
+/// says so in one line (`NarrationFallback`).
 /// It never plays over the Quran recitation: starting narration pauses the recitation, and the
 /// recitation starting stops narration (see `attach(recitation:)`).
 /// No lock screen controls: when the app goes to the background narration pauses.
@@ -276,11 +279,16 @@ final class NarrationPlayer: ObservableObject {
             synthesizer: StudioVoiceSupport.sharedSynthesizer,
             isInstalled: { StudioVoiceStore.shared.isReady }
         )
+        let switcher = StudioVoiceSwitchEngine(apple: LiveNarrationEngine(), studio: studio)
         let player = NarrationPlayer(
-            engine: StudioVoiceSwitchEngine(apple: LiveNarrationEngine(), studio: studio),
+            engine: switcher,
             studioIsReady: { StudioVoiceStore.shared.isReady },
+            studioFellBack: { [weak switcher] in switcher?.isUsingFallback ?? false },
             observesSystem: true
         )
+        switcher.onFallbackChanged = { [weak player] in
+            player?.fallbackChanged()
+        }
         store.onInstalled = { [weak player] in
             player?.studioVoiceInstalled()
         }
@@ -298,10 +306,9 @@ final class NarrationPlayer: ObservableObject {
     /// The segment being read (or paused on).
     @Published private(set) var index = 0
     @Published private(set) var speed: NarrationSpeed
-    /// Installed English voices, best first.
+    /// Installed English iPhone voices, best first. Only the first one is ever used, as the
+    /// voice that reads when the Five Skies voice cannot. They are never shown as choices.
     @Published private(set) var voices: [NarrationVoiceDescriptor] = []
-    /// The listener's saved choice. Nil means "best available".
-    @Published private(set) var savedVoiceID: String?
     /// The voice whose sample is playing, if any.
     @Published private(set) var samplingVoiceID: String?
     /// A short line for the listener when narration could not start.
@@ -311,9 +318,11 @@ final class NarrationPlayer: ObservableObject {
     private let defaults: UserDefaults
     private let voiceSource: () -> [NarrationVoiceDescriptor]
     private let preferredLanguages: () -> [String]
-    /// True when the optional studio voice is downloaded and can read. Always false in tests
+    /// True when the Five Skies voice is downloaded and can read. Always false in tests
     /// that do not pass it.
     private let studioIsReady: () -> Bool
+    /// True while the iPhone voice reads something the Five Skies voice was asked to read.
+    private let studioFellBack: () -> Bool
 
     /// Set when the current segment must be read again from its start on resume
     /// (after an interruption, a sample, or a speed or voice change while paused).
@@ -330,6 +339,7 @@ final class NarrationPlayer: ObservableObject {
         voiceSource: @escaping () -> [NarrationVoiceDescriptor] = { NarrationVoice.installed() },
         preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages },
         studioIsReady: @escaping () -> Bool = { false },
+        studioFellBack: @escaping () -> Bool = { false },
         observesSystem: Bool = false
     ) {
         self.engine = engine
@@ -337,8 +347,10 @@ final class NarrationPlayer: ObservableObject {
         self.voiceSource = voiceSource
         self.preferredLanguages = preferredLanguages
         self.studioIsReady = studioIsReady
+        self.studioFellBack = studioFellBack
         self.speed = NarrationSpeed.saved(in: defaults)
-        self.savedVoiceID = NarrationVoice.savedIdentifier(in: defaults)
+        // A voice chosen in an older build becomes the Five Skies voice, silently.
+        NarrationVoice.migrateSavedChoice(in: defaults)
         self.voices = NarrationVoiceRanking.ordered(voiceSource(), preferred: preferredLanguages())
         engine.onFinish = { [weak self] in
             self?.segmentFinished()
@@ -368,26 +380,27 @@ final class NarrationPlayer: ObservableObject {
         return "\(min(index + 1, segments.count)) of \(segments.count)"
     }
 
-    /// The voice narration speaks with now, or nil when no English voice is installed.
-    var currentVoice: NarrationVoiceDescriptor? {
-        NarrationVoiceRanking.best(voices, saved: savedVoiceID, preferred: preferredLanguages())
+    /// The iPhone voice that reads when the Five Skies voice cannot, or nil when no English
+    /// voice is installed.
+    var fallbackVoice: NarrationVoiceDescriptor? {
+        NarrationVoiceRanking.best(voices, preferred: preferredLanguages())
     }
 
-    /// True when the best English voice on the phone is only the basic one.
-    /// False while the studio voice is the one reading: the tip about Apple's voices would not fit.
-    var bestVoiceIsBasicOnly: Bool {
-        !usesStudioVoice && NarrationVoiceRanking.bestIsBasicOnly(voices)
-    }
-
-    /// True when the listener chose the studio voice and it is downloaded.
+    /// True when the Five Skies voice is downloaded, so it is the one asked to read.
     var usesStudioVoice: Bool {
-        StudioVoice.isChosenAndReady(saved: savedVoiceID, isReady: studioIsReady())
+        StudioVoice.isChosenAndReady(saved: StudioVoice.voiceIdentifier, isReady: studioIsReady())
     }
 
-    /// What `engine.speak` is asked to read with: the studio voice when chosen and ready,
-    /// otherwise the Apple voice as before.
+    /// True while the iPhone voice reads something the Five Skies voice was asked to read
+    /// (it failed, or it cannot run right now).
+    var studioHasFallenBack: Bool {
+        studioFellBack()
+    }
+
+    /// What `engine.speak` is asked to read with: the Five Skies voice when it is downloaded,
+    /// otherwise the best iPhone voice.
     private var speakingVoiceID: String? {
-        usesStudioVoice ? StudioVoice.voiceIdentifier : currentVoice?.identifier
+        usesStudioVoice ? StudioVoice.voiceIdentifier : fallbackVoice?.identifier
     }
 
     // MARK: - Transport
@@ -486,19 +499,12 @@ final class NarrationPlayer: ObservableObject {
 
     // MARK: - Voices
 
-    /// Reads the installed voices again (after the listener downloads one in Settings).
+    /// Reads the installed iPhone voices again (the set can change while the app is away).
+    /// A voice value restored from an old backup is migrated here too.
     func refreshVoices() {
         let fresh = NarrationVoiceRanking.ordered(voiceSource(), preferred: preferredLanguages())
         if fresh != voices { voices = fresh }
-        let saved = NarrationVoice.savedIdentifier(in: defaults)
-        if saved != savedVoiceID { savedVoiceID = saved }
-    }
-
-    /// Saves the listener's voice. Nil goes back to "best available".
-    func selectVoice(_ identifier: String?) {
-        NarrationVoice.save(identifier, in: defaults)
-        savedVoiceID = NarrationVoice.savedIdentifier(in: defaults)
-        restartCurrentSegment()
+        NarrationVoice.migrateSavedChoice(in: defaults)
     }
 
     /// Speaks the neutral sample sentence in one voice. Narration under way is paused first.
@@ -529,19 +535,26 @@ final class NarrationPlayer: ObservableObject {
 
     // MARK: - Studio voice
 
-    /// The studio voice finished downloading: the listener asked for it, so it becomes the voice.
+    /// The Five Skies voice finished downloading: it reads from the next part on. The part
+    /// being read is not started again, so nothing is heard twice.
     func studioVoiceInstalled() {
-        selectVoice(StudioVoice.voiceIdentifier)
+        objectWillChange.send()
     }
 
-    /// The studio voice files were deleted: go back to the best Apple voice.
+    /// The Five Skies voice files were deleted: the iPhone voice reads the current part again
+    /// from its start and goes on from there.
     func studioVoiceRemoved() {
         if NarrationVoice.isStudio(samplingVoiceID) {
             stopSample()
         }
-        if NarrationVoice.isStudio(savedVoiceID) {
-            selectVoice(nil)
-        }
+        objectWillChange.send()
+        restartCurrentSegment()
+    }
+
+    /// The engine began or stopped reading with the iPhone voice in place of the Five Skies
+    /// voice: the screens show or hide their one line about it.
+    func fallbackChanged() {
+        objectWillChange.send()
     }
 
     // MARK: - Quran recitation

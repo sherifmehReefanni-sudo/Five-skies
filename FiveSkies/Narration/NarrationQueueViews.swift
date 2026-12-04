@@ -10,6 +10,8 @@ struct NarrationQueueButton: View {
     let action: () -> Void
 
     @ObservedObject private var queue = NarrationQueue.shared
+    /// The one-time offer to download the Five Skies voice. The list starts when it closes.
+    @State private var showsVoiceOffer = false
 
     init(title: String, queueID: String, identifier: String = "narrationPlayAll", action: @escaping () -> Void) {
         self.title = title
@@ -21,7 +23,16 @@ struct NarrationQueueButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !queue.isActive(for: queueID) {
-                Button(action: action) {
+                Button {
+                    if NarrationVoiceOffer.take(
+                        isOffered: StudioVoiceSupport.isOffered,
+                        state: StudioVoiceStore.shared.state
+                    ) {
+                        showsVoiceOffer = true
+                    } else {
+                        action()
+                    }
+                } label: {
                     Label(title, systemImage: "play.circle.fill")
                         .font(.subheadline.weight(.heavy))
                         .foregroundStyle(FSColor.accentSmallText)
@@ -44,6 +55,12 @@ struct NarrationQueueButton: View {
             }
         }
         .background(NarrationQueueRecitationLink())
+        .sheet(isPresented: $showsVoiceOffer, onDismiss: {
+            // Download, Not now or a swipe: the list starts either way.
+            action()
+        }) {
+            NarrationVoiceOfferSheet()
+        }
     }
 }
 
@@ -164,6 +181,8 @@ struct NarrationQueueBar: View {
                     queue.stop()
                 }
             }
+
+            NarrationFallbackLine()
         }
         .padding(.horizontal, 8)
         .padding(.bottom, 4)

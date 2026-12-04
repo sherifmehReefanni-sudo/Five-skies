@@ -28,13 +28,19 @@ protocol StudioVoiceSpeechEngine: NarrationSpeechEngine {
 /// Where the studio voice comes from on this build.
 enum StudioVoiceSupport {
     /// True when the app was built with the FluidAudio package. Without it the app still builds
-    /// and runs, the studio voice row is hidden and the Apple voice reads everything.
+    /// and runs, the Voice screen says the voice is not available and the Apple voice reads everything.
     static var isBuiltIn: Bool {
         #if canImport(FluidAudio)
         return true
         #else
         return false
         #endif
+    }
+
+    /// True when the voice may be offered and the "iPhone's voice" line may show: the voice is
+    /// built in and this is not a silent test or screenshot run (`-FSFakeListen`).
+    static var isOffered: Bool {
+        isBuiltIn && !ListenLaunch.usesFakes()
     }
 
     /// The model runner for the files in `directory`, or nil on a build without the package.
@@ -467,6 +473,10 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
     private var studioSpeed: NarrationSpeed = .normal
     /// How many times the Apple voice had to take over. For tests.
     private(set) var fallbackCount = 0
+    /// True while the Apple voice reads a segment the studio voice was asked to read.
+    private(set) var isUsingFallback = false
+    /// Called when `isUsingFallback` changes, so the screen can show or hide its one line.
+    var onFallbackChanged: (@MainActor () -> Void)?
 
     init(apple: NarrationSpeechEngine, studio: StudioVoiceSpeechEngine) {
         self.apple = apple
@@ -492,17 +502,26 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
         studioSegment = nil
         guard voiceIdentifier == StudioVoice.voiceIdentifier else {
             speaker = .apple
+            setUsingFallback(false)
             return apple.speak(segment, voiceIdentifier: voiceIdentifier, speed: speed)
         }
         if studio.speak(segment, voiceIdentifier: voiceIdentifier, speed: speed) {
             speaker = .studio
             studioSegment = segment
             studioSpeed = speed
+            setUsingFallback(false)
             return true
         }
         // Not ready: the Apple voice reads with its own best voice.
         speaker = .apple
+        setUsingFallback(true)
         return apple.speak(segment, voiceIdentifier: nil, speed: speed)
+    }
+
+    private func setUsingFallback(_ value: Bool) {
+        guard value != isUsingFallback else { return }
+        isUsingFallback = value
+        onFallbackChanged?()
     }
 
     func pause() {
@@ -540,6 +559,7 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
         studioSegment = nil
         speaker = .apple
         fallbackCount += 1
+        setUsingFallback(true)
         if !apple.speak(segment, voiceIdentifier: nil, speed: studioSpeed) {
             // No Apple voice either: move on instead of waiting for ever.
             onFinish?()

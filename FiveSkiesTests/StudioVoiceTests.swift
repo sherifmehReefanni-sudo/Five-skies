@@ -482,21 +482,36 @@ final class StudioVoiceSoundTests: XCTestCase {
     }
 
     func testCopyIsPlainAndNamesTheSize() {
-        XCTAssertEqual(StudioVoice.rowTitle(megabytes: 200), "Studio voice (free, about 200 MB download)")
+        XCTAssertEqual(StudioVoice.name, "Five Skies voice")
+        XCTAssertEqual(StudioVoice.sizeLabel(megabytes: 200), "About 200 MB. Free.")
         XCTAssertTrue(StudioVoice.cellularMessage(megabytes: 200).contains("200 MB"))
+        XCTAssertEqual(StudioVoice.stateLabel(.notInstalled), "Not downloaded")
+        XCTAssertEqual(StudioVoice.stateLabel(.downloading(progress: 0.426)), "Downloading 42%")
+        XCTAssertEqual(StudioVoice.stateLabel(.ready), "Ready")
+        XCTAssertEqual(StudioVoice.stateLabel(.failed(message: "x")), StudioVoice.failedState)
+        XCTAssertEqual(
+            StudioVoice.playerRow(isBuiltIn: true, state: .ready),
+            "Voice: Five Skies voice \u{00B7} Ready"
+        )
+        XCTAssertEqual(
+            StudioVoice.playerRow(isBuiltIn: true, state: .notInstalled),
+            "Voice: Five Skies voice \u{00B7} Not downloaded"
+        )
+        XCTAssertEqual(StudioVoice.playerRow(isBuiltIn: false, state: .notInstalled), "Voice: iPhone voice")
         XCTAssertEqual(StudioVoice.progressLabel(0.426), "Downloading 42%")
         XCTAssertEqual(StudioVoice.percent(1), 99)
         XCTAssertEqual(StudioVoice.percent(-1), 0)
         XCTAssertEqual(StudioVoice.percent(.nan), 0)
 
         let copy = [
-            StudioVoice.name, StudioVoice.detail, StudioVoice.readyDetail, StudioVoice.chosenDetail,
+            StudioVoice.name, StudioVoice.detail, StudioVoice.notDownloaded, StudioVoice.ready,
+            StudioVoice.failedState, StudioVoice.untilReady, StudioVoice.unavailable, StudioVoice.iPhoneVoice,
             StudioVoice.downloadLabel, StudioVoice.retryLabel, StudioVoice.cancelLabel, StudioVoice.deleteLabel,
             StudioVoice.sampleLabel, StudioVoice.stopSampleLabel, StudioVoice.cellularTitle,
-            StudioVoice.cellularConfirm, StudioVoice.deleteTitle, StudioVoice.deleteMessage, StudioVoice.helpLead,
+            StudioVoice.cellularConfirm, StudioVoice.deleteTitle, StudioVoice.deleteMessage,
             StudioVoice.licenceNote, StudioVoice.licenceLinkLabel, StudioVoice.failedDownload,
             StudioVoice.failedChecksum, StudioVoice.failedStorage,
-            StudioVoice.rowTitle(megabytes: 200), StudioVoice.cellularMessage(megabytes: 200),
+            StudioVoice.sizeLabel(megabytes: 200), StudioVoice.cellularMessage(megabytes: 200),
         ]
         let banned = ["delve", "leverage", "robust", "seamless", "crucial", "pivotal", "elevate", "unlock", "journey", "showcase"]
         for line in copy {
@@ -509,6 +524,13 @@ final class StudioVoiceSoundTests: XCTestCase {
         // The licence asks that listeners are told the voice is machine made.
         XCTAssertTrue(StudioVoice.licenceNote.contains("computer voice"))
         XCTAssertTrue(StudioVoice.licenceNote.contains("OpenRAIL-M"))
+        // The notice and its link must stay word for word (owner's licence condition).
+        XCTAssertEqual(
+            StudioVoice.licenceNote,
+            "Voice model: Supertonic 3 by Supertone, under the OpenRAIL-M licence. It is a computer voice. It must not be used to harm, deceive or impersonate anyone."
+        )
+        XCTAssertEqual(StudioVoice.licenceLinkLabel, "Read the licence")
+        XCTAssertTrue(StudioVoiceManifest.licenceURL.hasSuffix("/LICENSE"))
     }
 
     func testSpeedAndPauses() {
@@ -965,18 +987,12 @@ final class StudioVoicePlayerTests: XCTestCase {
     }
 
     @MainActor
-    func testTheChosenStudioVoiceReadsAndTheTipIsHidden() {
+    func testTheDownloadedVoiceReadsWithoutBeingChosen() {
         let h = makeHarness(ready: { true })
-        XCTAssertTrue(h.player.bestVoiceIsBasicOnly)
-        XCTAssertFalse(h.player.usesStudioVoice)
-
-        h.player.studioVoiceInstalled()
-        XCTAssertEqual(h.player.savedVoiceID, StudioVoice.voiceIdentifier)
-        XCTAssertEqual(h.defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
         XCTAssertTrue(h.player.usesStudioVoice)
-        XCTAssertFalse(h.player.bestVoiceIsBasicOnly)
-        // The Apple voice code still finds its own best voice behind the studio choice.
-        XCTAssertEqual(h.player.currentVoice?.identifier, "a.basic")
+        XCTAssertFalse(h.player.studioHasFallenBack)
+        // The iPhone voice is still found, as the safety net.
+        XCTAssertEqual(h.player.fallbackVoice?.identifier, "a.basic")
 
         h.player.play(source: "one", segments: segments())
         XCTAssertEqual(h.studio.spoken.map(\.id), ["segment-0"])
@@ -989,11 +1005,32 @@ final class StudioVoicePlayerTests: XCTestCase {
     }
 
     @MainActor
-    func testChosenButNotDownloadedMeansTheAppleVoiceReads() {
+    func testASavedAppleVoiceNoLongerKeepsTheFiveSkiesVoiceFromReading() {
+        let defaults = UserDefaults(suiteName: Self.suiteName)!
+        defaults.removePersistentDomain(forName: Self.suiteName)
+        defaults.set("a.basic", forKey: NarrationVoice.savedKey)
+        let apple = SilentNarrationEngine()
+        let studio = FakeStudioEngine()
+        let player = NarrationPlayer(
+            engine: StudioVoiceSwitchEngine(apple: apple, studio: studio),
+            defaults: defaults,
+            voiceSource: {
+                [NarrationVoiceDescriptor(identifier: "a.basic", name: "Voice A", language: "en-US", quality: .basic)]
+            },
+            preferredLanguages: { ["en-US"] },
+            studioIsReady: { true }
+        )
+        XCTAssertEqual(defaults.string(forKey: NarrationVoice.savedKey), StudioVoice.voiceIdentifier)
+        player.play(source: "one", segments: segments())
+        XCTAssertEqual(studio.spoken.map(\.id), ["segment-0"])
+        XCTAssertTrue(apple.spoken.isEmpty)
+        defaults.removePersistentDomain(forName: Self.suiteName)
+    }
+
+    @MainActor
+    func testNotDownloadedMeansTheIPhoneVoiceReads() {
         let h = makeHarness(ready: { false })
-        h.player.selectVoice(StudioVoice.voiceIdentifier)
         XCTAssertFalse(h.player.usesStudioVoice)
-        XCTAssertTrue(h.player.bestVoiceIsBasicOnly)
 
         h.player.play(source: "one", segments: segments())
         XCTAssertTrue(h.studio.spoken.isEmpty)
@@ -1001,9 +1038,24 @@ final class StudioVoicePlayerTests: XCTestCase {
     }
 
     @MainActor
+    func testTheVoiceTakesOverFromTheNextPartWhenItsDownloadEnds() {
+        var ready = false
+        let h = makeHarness(ready: { ready })
+        h.player.play(source: "one", segments: segments())
+        XCTAssertEqual(h.apple.spoken.map(\.segment.id), ["segment-0"])
+
+        ready = true
+        h.player.studioVoiceInstalled()
+        XCTAssertEqual(h.apple.spoken.count, 1, "The part being read is not started again")
+        XCTAssertTrue(h.studio.spoken.isEmpty)
+
+        h.apple.finish()
+        XCTAssertEqual(h.studio.spoken.map(\.id), ["segment-1"])
+    }
+
+    @MainActor
     func testAFailureWhileReadingFallsBackAndTheStoryGoesOn() {
         let h = makeHarness(ready: { true })
-        h.player.selectVoice(StudioVoice.voiceIdentifier)
         h.player.play(source: "one", segments: segments())
         h.studio.fail()
 
@@ -1016,14 +1068,50 @@ final class StudioVoicePlayerTests: XCTestCase {
     }
 
     @MainActor
-    func testDeletingTheStudioVoiceGoesBackToTheAppleVoice() {
-        let h = makeHarness(ready: { true })
-        h.player.selectVoice(StudioVoice.voiceIdentifier)
+    func testTheSwitchEngineSaysWhenTheIPhoneVoiceHadToTakeOver() {
+        let apple = SilentNarrationEngine()
+        let studio = FakeStudioEngine()
+        let switcher = StudioVoiceSwitchEngine(apple: apple, studio: studio)
+        var changes = 0
+        switcher.onFallbackChanged = { changes += 1 }
+        let segment = NarrationSegment(id: "a", text: "A placeholder sentence for the voice.")
+
+        XCTAssertFalse(switcher.isUsingFallback)
+        XCTAssertTrue(switcher.speak(segment, voiceIdentifier: StudioVoice.voiceIdentifier, speed: .normal))
+        XCTAssertFalse(switcher.isUsingFallback)
+        XCTAssertEqual(changes, 0)
+
+        // The voice fails part way: the iPhone voice reads the same part.
+        studio.fail()
+        XCTAssertTrue(switcher.isUsingFallback)
+        XCTAssertEqual(changes, 1)
+
+        // The voice reads the next part itself again.
+        XCTAssertTrue(switcher.speak(segment, voiceIdentifier: StudioVoice.voiceIdentifier, speed: .normal))
+        XCTAssertFalse(switcher.isUsingFallback)
+        XCTAssertEqual(changes, 2)
+
+        // The voice cannot start at all (for example it stepped aside after repeated errors).
+        studio.hasVoice = false
+        XCTAssertTrue(switcher.speak(segment, voiceIdentifier: StudioVoice.voiceIdentifier, speed: .normal))
+        XCTAssertTrue(switcher.isUsingFallback)
+        XCTAssertEqual(changes, 3)
+
+        // Asked for the iPhone voice outright (the voice is not downloaded): not a takeover.
+        XCTAssertTrue(switcher.speak(segment, voiceIdentifier: "a.basic", speed: .normal))
+        XCTAssertFalse(switcher.isUsingFallback)
+        XCTAssertEqual(changes, 4)
+    }
+
+    @MainActor
+    func testDeletingTheVoiceGoesBackToTheIPhoneVoice() {
+        var ready = true
+        let h = makeHarness(ready: { ready })
         h.player.play(source: "one", segments: segments())
         XCTAssertEqual(h.studio.spoken.count, 1)
 
+        ready = false
         h.player.studioVoiceRemoved()
-        XCTAssertNil(h.player.savedVoiceID)
         XCTAssertFalse(h.player.usesStudioVoice)
         XCTAssertEqual(h.player.state, .playing)
         XCTAssertEqual(h.apple.spoken.map(\.segment.id), ["segment-0"])

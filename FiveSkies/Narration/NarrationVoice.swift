@@ -11,17 +11,9 @@ enum NarrationVoiceQuality: Int, Comparable, CaseIterable, Sendable {
     static func < (left: NarrationVoiceQuality, right: NarrationVoiceQuality) -> Bool {
         left.rawValue < right.rawValue
     }
-
-    var label: String {
-        switch self {
-        case .basic: return "Basic"
-        case .enhanced: return "Enhanced"
-        case .premium: return "Premium"
-        }
-    }
 }
 
-/// One installed voice, reduced to what the choice and the picker need (pure, for tests).
+/// One installed iPhone voice, reduced to what the ranking needs (pure, for tests).
 struct NarrationVoiceDescriptor: Equatable, Identifiable, Sendable {
     let identifier: String
     let name: String
@@ -39,7 +31,9 @@ struct NarrationVoiceDescriptor: Equatable, Identifiable, Sendable {
     }
 }
 
-/// Picks and orders English voices. Pure functions.
+/// Picks and orders the iPhone's English voices. Pure functions.
+/// Since Dec 3, 2026 nobody chooses one of these: the Five Skies voice is the app's voice, and
+/// the best voice found here only reads while that voice is not ready or cannot run.
 /// The order is the one `ListenMeaningText.bestVoice` already uses for the Quran meaning
 /// (premium, then enhanced, then basic; then the listener's own English dialects; then American
 /// English; then any English), so every part of the app speaks with the same voice.
@@ -61,17 +55,10 @@ enum NarrationVoiceRanking {
             }
     }
 
-    /// The voice to speak with: the saved choice while it is still installed and English,
-    /// otherwise the best installed one. Nil when there is no English voice.
-    static func best(
-        _ voices: [NarrationVoiceDescriptor],
-        saved: String?,
-        preferred: [String]
-    ) -> NarrationVoiceDescriptor? {
+    /// The iPhone voice that reads when the Five Skies voice cannot: the best installed
+    /// English one. Nil when there is no English voice.
+    static func best(_ voices: [NarrationVoiceDescriptor], preferred: [String]) -> NarrationVoiceDescriptor? {
         let english = voices.filter { ListenMeaningText.isEnglish($0.language) }
-        if let saved, !saved.isEmpty, let chosen = english.first(where: { $0.identifier == saved }) {
-            return chosen
-        }
         let candidates = english.map {
             ListenMeaningText.VoiceCandidate(identifier: $0.identifier, language: $0.language, qualityRank: $0.quality.rawValue)
         }
@@ -79,25 +66,16 @@ enum NarrationVoiceRanking {
         return english.first { $0.identifier == pick.identifier }
     }
 
-    /// The highest quality among the installed English voices, or nil when there is none.
-    static func bestQuality(_ voices: [NarrationVoiceDescriptor]) -> NarrationVoiceQuality? {
-        voices.filter { ListenMeaningText.isEnglish($0.language) }.map(\.quality).max()
-    }
-
-    /// True when the phone has an English voice but nothing better than the basic one.
-    /// False when there is no English voice at all: the tip about a better voice would not fit.
-    static func bestIsBasicOnly(_ voices: [NarrationVoiceDescriptor]) -> Bool {
-        bestQuality(voices) == .basic
-    }
-
     private static func normalized(_ code: String) -> String {
         code.lowercased().replacingOccurrences(of: "_", with: "-")
     }
 }
 
-/// The voices installed on this iPhone and the listener's saved choice.
+/// The iPhone's own voices (the safety net) and the stored voice value.
 enum NarrationVoice {
-    /// UserDefaults key for the chosen voice identifier. Absent means "best available".
+    /// UserDefaults key for the voice. The only value the app writes now is
+    /// `StudioVoice.voiceIdentifier`. Older builds stored an Apple voice identifier here, and a
+    /// restored backup may still bring one: `migrateSavedChoice` rewrites it.
     static let savedKey = "narration.voiceIdentifier"
 
     /// Installed English voices. Novelty and Personal Voice voices are left out, as in `LiveMeaningSpeaker`.
@@ -126,83 +104,78 @@ enum NarrationVoice {
         )
     }
 
+    /// Rewrites a stored Apple voice identifier (from a build that had a voice picker) to the
+    /// Five Skies voice. Nothing stored stays nothing stored. Any stored value is read safely:
+    /// one that is not a string is rewritten too. True when something was rewritten.
+    @discardableResult
+    static func migrateSavedChoice(in defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: savedKey) != nil else { return false }
+        if defaults.string(forKey: savedKey) == StudioVoice.voiceIdentifier { return false }
+        defaults.set(StudioVoice.voiceIdentifier, forKey: savedKey)
+        return true
+    }
+
+    /// The app's voice: always the Five Skies voice. An older stored value is migrated on the way.
     static func savedIdentifier(in defaults: UserDefaults = .standard) -> String? {
-        let value = defaults.string(forKey: savedKey)
-        return (value?.isEmpty ?? true) ? nil : value
+        migrateSavedChoice(in: defaults)
+        return StudioVoice.voiceIdentifier
     }
 
-    static func save(_ identifier: String?, in defaults: UserDefaults = .standard) {
-        if let identifier, !identifier.isEmpty {
-            defaults.set(identifier, forKey: savedKey)
-        } else {
-            defaults.removeObject(forKey: savedKey)
-        }
-    }
-
-    /// True when `identifier` is the app's own studio voice and not an Apple voice.
+    /// True when `identifier` is the app's own voice and not an Apple voice.
     static func isStudio(_ identifier: String?) -> Bool {
         identifier == StudioVoice.voiceIdentifier
     }
+}
 
-    /// The voice narration uses right now, or nil when no English voice is installed.
-    static func current(defaults: UserDefaults = .standard) -> NarrationVoiceDescriptor? {
-        NarrationVoiceRanking.best(installed(), saved: savedIdentifier(in: defaults), preferred: Locale.preferredLanguages)
+/// The offer to download the Five Skies voice, made once: the first time a person taps a Listen
+/// button, or turns on the meaning in the Quran player, while the voice is not downloaded.
+/// After that the voice is offered only on the Voice screen and by the "Get the voice" link.
+enum NarrationVoiceOffer {
+    /// UserDefaults key: the offer was shown (and answered with Download, Not now, or a swipe).
+    static let seenKey = "narration.voiceOfferSeen"
+    static let title = "Download the Five Skies voice"
+    static let lead = "A natural voice that reads on this iPhone. Nothing is sent anywhere."
+    static let untilReady = "Until it is ready, your iPhone's voice reads."
+    static let download = "Download"
+    static let notNow = "Not now"
+
+    static func sizeLine(megabytes: Int) -> String {
+        "About \(megabytes) MB. Free."
     }
 
-    /// "English (United States)" for "en-US", in the phone's language. Falls back to the code.
-    static func languageName(_ code: String) -> String {
-        Locale.current.localizedString(forIdentifier: code) ?? code
+    /// The rule. `isOffered`: this build has the voice and is not a test run.
+    static func shouldOffer(isOffered: Bool, state: StudioVoiceState, seen: Bool) -> Bool {
+        isOffered && state == .notInstalled && !seen
+    }
+
+    static func wasSeen(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: seenKey)
+    }
+
+    /// True when the offer should be shown now. Saying yes marks it as seen, so it is true once.
+    static func take(isOffered: Bool, state: StudioVoiceState, defaults: UserDefaults = .standard) -> Bool {
+        guard shouldOffer(isOffered: isOffered, state: state, seen: wasSeen(in: defaults)) else { return false }
+        defaults.set(true, forKey: seenKey)
+        return true
     }
 }
 
-/// The tip about Apple's free better voices: copy and rules. Pure.
-/// Menu names: "Spoken Content" is on Apple's support page "Adjust voice and speed for VoiceOver and
-/// Speak Screen" (iOS 17 and 18). "Read & Speak" on iOS 26 comes from Apple developer forum posts
-/// and AbilityNet's iOS 26 guide, not from an Apple support page: UNCONFIRMED, check on a phone.
-enum NarrationVoiceHelp {
-    /// UserDefaults key: the listener closed the tip card.
-    static let dismissedKey = "narration.voiceHelpDismissed"
-    static let title = "Get a more natural voice (free)"
-    static let cardDetail = "You are hearing the basic iPhone voice. Apple has better ones to download."
-    static let intro = "Apple gives every iPhone better English voices at no cost. They are marked Enhanced or Premium. You download one once in the Settings app and Five Skies uses it by itself."
-    static let settingsNote = "The button below can only open the Five Skies page in Settings. Apple does not let an app open the voices page. From there, tap Settings at the top left to go back, then follow the steps."
-    static let openSettings = "Open the Settings app"
-    static let checkAgain = "Check again"
-    static let stillBasic = "Still the basic voice. A download can take a minute. Then tap Check again."
-    static let betterReady = "A better voice is ready. Five Skies will use it."
-    static let noVoice = "No English voice is installed on this iPhone. Follow the steps to add one."
+/// The one quiet line shown while the iPhone's voice reads in place of the Five Skies voice.
+enum NarrationFallback {
+    static let line = "Reading with your iPhone's voice until the Five Skies voice is ready."
+    static let getVoice = "Get the voice"
 
-    /// The first iOS version that names the menu "Read & Speak".
-    static let renamedInMajorVersion = 26
-
-    static func speechMenuName(majorVersion: Int) -> String {
-        majorVersion >= renamedInMajorVersion ? "Read & Speak" : "Spoken Content"
+    /// `isOffered`: this build has the voice. `isReady`: it is downloaded. `fellBack`: it was
+    /// asked to read and the iPhone voice had to take over (an error, or it cannot run now).
+    static func showsLine(isOffered: Bool, isReady: Bool, fellBack: Bool) -> Bool {
+        isOffered && (!isReady || fellBack)
     }
 
-    /// The other name for the same menu, for people whose iPhone shows it differently.
-    static func otherSpeechMenuName(majorVersion: Int) -> String {
-        majorVersion >= renamedInMajorVersion ? "Spoken Content" : "Read & Speak"
-    }
-
-    static func steps(majorVersion: Int) -> [String] {
-        let menu = speechMenuName(majorVersion: majorVersion)
-        let other = otherSpeechMenuName(majorVersion: majorVersion)
-        return [
-            "Open the Settings app.",
-            "Tap Accessibility.",
-            "Tap \(menu). On some iPhones it is called \(other).",
-            "Tap Voices, then English.",
-            "Tap a voice, then download the one marked Enhanced or Premium. Use Wi-Fi: a voice can be 100 MB or more.",
-            "Come back to Five Skies and tap Check again.",
-        ]
-    }
-
-    static func showsCard(bestIsBasicOnly: Bool, dismissed: Bool) -> Bool {
-        bestIsBasicOnly && !dismissed
-    }
-
-    static func checkResult(_ voices: [NarrationVoiceDescriptor]) -> String {
-        guard let quality = NarrationVoiceRanking.bestQuality(voices) else { return noVoice }
-        return quality == .basic ? stillBasic : betterReady
+    /// The link beside the line: only when there is something to get (not while downloading).
+    static func showsGetLink(state: StudioVoiceState) -> Bool {
+        switch state {
+        case .notInstalled, .failed: return true
+        case .downloading, .ready: return false
+        }
     }
 }

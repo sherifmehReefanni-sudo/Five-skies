@@ -382,12 +382,22 @@ final class MeaningSpeakerStudioTests: XCTestCase {
 
     // MARK: - Decision rule
 
-    func testTheStudioVoiceIsUsedOnlyWhenChosenAndReady() {
-        XCTAssertTrue(StudioVoice.isChosenAndReady(saved: StudioVoice.voiceIdentifier, isReady: true))
-        XCTAssertFalse(StudioVoice.isChosenAndReady(saved: StudioVoice.voiceIdentifier, isReady: false))
-        XCTAssertFalse(StudioVoice.isChosenAndReady(saved: "com.example.voice", isReady: true))
-        XCTAssertFalse(StudioVoice.isChosenAndReady(saved: nil, isReady: true))
-        XCTAssertFalse(StudioVoice.isChosenAndReady(saved: nil, isReady: false))
+    func testTheVoiceIsUsedWheneverItIsDownloaded() {
+        let suite = "MeaningSpeakerStudioTests.saved"
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            XCTFail("No defaults")
+            return
+        }
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // What the meaning reader passes: the stored voice, which is always the Five Skies voice,
+        // also when nothing is stored and when an older build stored an Apple voice.
+        XCTAssertTrue(StudioVoice.isChosenAndReady(saved: NarrationVoice.savedIdentifier(in: defaults), isReady: true))
+        XCTAssertFalse(StudioVoice.isChosenAndReady(saved: NarrationVoice.savedIdentifier(in: defaults), isReady: false))
+        defaults.set("com.example.voice", forKey: NarrationVoice.savedKey)
+        XCTAssertTrue(StudioVoice.isChosenAndReady(saved: NarrationVoice.savedIdentifier(in: defaults), isReady: true))
+        XCTAssertFalse(StudioVoice.isChosenAndReady(saved: NarrationVoice.savedIdentifier(in: defaults), isReady: false))
     }
 
     @MainActor
@@ -409,38 +419,15 @@ final class MeaningSpeakerStudioTests: XCTestCase {
             studioIsReady: { ready }
         )
         XCTAssertFalse(player.usesStudioVoice)
-        player.selectVoice(StudioVoice.voiceIdentifier)
         XCTAssertEqual(
             player.usesStudioVoice,
-            StudioVoice.isChosenAndReady(saved: player.savedVoiceID, isReady: ready)
+            StudioVoice.isChosenAndReady(saved: NarrationVoice.savedIdentifier(in: defaults), isReady: ready)
         )
-        XCTAssertFalse(player.usesStudioVoice)
         ready = true
         XCTAssertTrue(player.usesStudioVoice)
         XCTAssertEqual(
             player.usesStudioVoice,
-            StudioVoice.isChosenAndReady(saved: player.savedVoiceID, isReady: ready)
-        )
-    }
-
-    // MARK: - Status line
-
-    func testTheStatusLineNamesTheVoice() {
-        XCTAssertEqual(
-            ListenMeaningText.voiceStatus(usesStudio: true, appleVoiceName: "Example"),
-            "Voice: Studio voice"
-        )
-        XCTAssertEqual(
-            ListenMeaningText.voiceStatus(usesStudio: false, appleVoiceName: "Example"),
-            "Voice: Example"
-        )
-        XCTAssertEqual(
-            ListenMeaningText.voiceStatus(usesStudio: false, appleVoiceName: nil),
-            "Voice: none installed"
-        )
-        XCTAssertEqual(
-            ListenMeaningText.voiceStatus(usesStudio: false, appleVoiceName: ""),
-            "Voice: none installed"
+            StudioVoice.isChosenAndReady(saved: NarrationVoice.savedIdentifier(in: defaults), isReady: ready)
         )
     }
 

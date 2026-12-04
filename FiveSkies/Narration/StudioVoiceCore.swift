@@ -1,7 +1,9 @@
 import CryptoKit
 import Foundation
 
-/// The studio voice: an optional, free neural English voice that runs on the iPhone.
+/// The Five Skies voice (called the studio voice in code): a free neural English voice that runs
+/// on the iPhone. It is the one voice of the app. It is an optional download, so until it is
+/// there, and whenever it cannot run, the iPhone's own voice reads instead (never as a choice).
 /// Model: Supertonic 3 by Supertone (weights under the BigScience OpenRAIL-M licence), in the
 /// Core ML build published by FluidInference, run through the FluidAudio package (Apache-2.0).
 /// No phonemizer and no GPL part: the model reads Unicode characters directly.
@@ -9,8 +11,8 @@ import Foundation
 ///
 /// This file is the pure part (no network, no audio, no UI), so it is covered by unit tests.
 enum StudioVoice {
-    /// The value saved under `NarrationVoice.savedKey` when the listener chooses the studio voice.
-    /// It is never an Apple voice identifier, so the Apple voice code falls back to its best voice.
+    /// The only value kept under `NarrationVoice.savedKey`.
+    /// It is never an Apple voice identifier, so the Apple voice code uses its best voice.
     static let voiceIdentifier = "fiveskies.studio.supertonic3.m5"
 
     /// The model's output rate (`tts.json`, `ae.sample_rate`, in the pinned files).
@@ -28,10 +30,14 @@ enum StudioVoice {
 
     // MARK: Copy (plain words, no em dashes)
 
-    static let name = "Studio voice"
+    static let name = "Five Skies voice"
     static let detail = "A natural computer voice that runs on this iPhone. Nothing is sent anywhere."
-    static let readyDetail = "Downloaded. Tap to read with it."
-    static let chosenDetail = "Downloaded. Five Skies reads with it."
+    static let notDownloaded = "Not downloaded"
+    static let ready = "Ready"
+    static let failedState = "Download did not finish"
+    static let untilReady = "Until it is downloaded, your iPhone's voice reads."
+    static let unavailable = "The Five Skies voice is not available in this build. Your iPhone's voice reads instead."
+    static let iPhoneVoice = "iPhone voice"
     static let downloadLabel = "Download"
     static let retryLabel = "Try again"
     static let cancelLabel = "Cancel"
@@ -40,21 +46,38 @@ enum StudioVoice {
     static let stopSampleLabel = "Stop sample"
     static let cellularTitle = "You are not on Wi-Fi"
     static let cellularConfirm = "Download with mobile data"
-    static let deleteTitle = "Delete the studio voice?"
-    static let deleteMessage = "This frees the space on your iPhone. You can download it again at any time."
-    static let helpLead = "Or download the Five Skies studio voice. It needs no steps in Settings."
+    static let deleteTitle = "Delete the Five Skies voice?"
+    static let deleteMessage = "This frees the space on your iPhone. Your iPhone's voice reads until you download it again."
     static let licenceNote = "Voice model: Supertonic 3 by Supertone, under the OpenRAIL-M licence. It is a computer voice. It must not be used to harm, deceive or impersonate anyone."
     static let licenceLinkLabel = "Read the licence"
     static let failedDownload = "The download did not finish. Check your connection and try again."
     static let failedChecksum = "A downloaded file did not match. Try again."
     static let failedStorage = "The voice could not be saved. Check the free space on your iPhone."
 
-    static func rowTitle(megabytes: Int) -> String {
-        "\(name) (free, about \(megabytes) MB download)"
+    /// "About 200 MB. Free." for the Voice screen.
+    static func sizeLabel(megabytes: Int) -> String {
+        "About \(megabytes) MB. Free."
     }
 
     static func cellularMessage(megabytes: Int) -> String {
-        "The studio voice is about \(megabytes) MB. Download it with mobile data?"
+        "The Five Skies voice is about \(megabytes) MB. Download it with mobile data?"
+    }
+
+    /// The voice's state in a few words: "Not downloaded", "Downloading 42%", "Ready".
+    static func stateLabel(_ state: StudioVoiceState) -> String {
+        switch state {
+        case .notInstalled: return notDownloaded
+        case .downloading(let progress): return progressLabel(progress)
+        case .ready: return ready
+        case .failed: return failedState
+        }
+    }
+
+    /// The line in the Quran player's options: "Voice: Five Skies voice", then its state.
+    /// On a build without the voice engine it names the iPhone voice.
+    static func playerRow(isBuiltIn: Bool, state: StudioVoiceState) -> String {
+        guard isBuiltIn else { return "Voice: \(iPhoneVoice)" }
+        return "Voice: \(name) \u{00B7} \(stateLabel(state))"
     }
 
     static func progressLabel(_ progress: Double) -> String {
@@ -79,8 +102,9 @@ enum StudioVoice {
         }
     }
 
-    /// The one rule for "read with the studio voice": the listener chose it and its files are
-    /// downloaded. Used by `NarrationPlayer` and by the Quran meaning reader.
+    /// The one rule for "read with the Five Skies voice": its files are downloaded. `saved` is
+    /// what `NarrationVoice.savedIdentifier` returns, which is always this voice now.
+    /// Used by `NarrationPlayer` and by the Quran meaning reader.
     static func isChosenAndReady(saved: String?, isReady: Bool) -> Bool {
         NarrationVoice.isStudio(saved) && isReady
     }
