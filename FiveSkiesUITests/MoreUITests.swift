@@ -134,15 +134,23 @@ final class MoreUITests: XCTestCase {
 }
 
 extension XCUIApplication {
-    /// Brings a row of a long screen where it can be tapped: up first, then back down for one that
-    /// is above. The tab bar covers the foot of the screen, so a row under it does not count.
+    /// Brings a row of a tab's own long screen where a tap reaches it: whole, and clear of the bars.
+    /// `isHittable` alone is not enough, a row half under the tab bar can say yes. It goes the way the
+    /// row lies, so a row above works as well. Not for sheets: they cover the tab bar, and a swipe
+    /// down closes them.
     @MainActor
-    func scrollUntilHittable(_ element: XCUIElement, swipes limit: Int = 6) {
-        for _ in 0..<limit where !element.isHittable {
-            swipeUp(velocity: .slow)
-        }
-        for _ in 0..<(limit * 2) where !element.isHittable {
-            swipeDown(velocity: .slow)
+    func scrollUntilHittable(_ element: XCUIElement, swipes limit: Int = 12) {
+        let bar = tabBars.firstMatch
+        for _ in 0..<limit {
+            let foot = bar.exists ? bar.frame.minY : frame.maxY
+            let row = element.exists ? element.frame : CGRect.zero
+            if element.exists, row.maxY <= foot, element.isHittable { return }
+            // A lazy list builds a row only near the screen; one that is not there yet lies further down.
+            if !element.exists || row.midY > frame.midY {
+                swipeUp(velocity: .slow)
+            } else {
+                swipeDown(velocity: .slow)
+            }
         }
     }
 }

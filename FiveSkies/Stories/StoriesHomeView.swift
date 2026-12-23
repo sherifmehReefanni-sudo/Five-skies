@@ -97,7 +97,7 @@ struct StoriesHomeView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .moreGlass(.dark, cornerRadius: 20)
+            .moreGlass(.dark, cornerRadius: FSRadius.medium)
             .accessibilityIdentifier("storiesEmpty")
     }
 
@@ -206,8 +206,8 @@ private struct StoryRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 22)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
     }
 
     private var statusText: String {

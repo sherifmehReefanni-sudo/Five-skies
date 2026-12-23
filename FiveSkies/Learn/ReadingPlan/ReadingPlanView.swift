@@ -154,7 +154,7 @@ struct ReadingPlanView: View {
                 .padding(.bottom, 14)
                 .accessibilityIdentifier("planMinutesPicker")
             }
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
 
             Button {
                 choose(.juzPerWeek(1))
@@ -192,7 +192,7 @@ struct ReadingPlanView: View {
                 .padding(.bottom, 14)
                 .accessibilityIdentifier("planPacePicker")
             }
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
 
             VStack(alignment: .leading, spacing: 8) {
                 Button {
@@ -219,7 +219,7 @@ struct ReadingPlanView: View {
                 .padding(.bottom, 12)
                 .accessibilityIdentifier("planEndDatePicker")
             }
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
 
             speedCard
 
@@ -378,7 +378,7 @@ struct ReadingPlanView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planCard")
     }
@@ -511,7 +511,7 @@ struct ReadingPlanView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planCard")
     }
@@ -645,10 +645,10 @@ private struct ReadingPlanChoiceLabel: View {
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .background {
             if hasGlass {
-                Color.clear.moreGlass(.light, cornerRadius: 22)
+                Color.clear.moreGlass(.light, cornerRadius: FSRadius.medium)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
     }
 }
 

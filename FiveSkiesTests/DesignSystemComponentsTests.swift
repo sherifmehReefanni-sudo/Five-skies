@@ -31,11 +31,9 @@ final class DesignSystemComponentsTests: XCTestCase {
     func testMarksAndDoneWordsReadOnPanelAndGround() {
         for skin in FSSkin.allCases {
             let palette = skin.palette
-            for surface in [palette.panel, palette.ground] {
-                XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.success, surface), 3, skin.rawValue)
-                // FSColor.done is the small text accent.
+            for surface in [palette.panel, palette.ground, palette.emphasisFill] {
                 XCTAssertGreaterThanOrEqual(
-                    FSContrast.ratio(palette.accentSmallText, surface), FSContrast.minimumForText, skin.rawValue
+                    FSContrast.ratio(palette.done, surface), FSContrast.minimumForText, skin.rawValue
                 )
             }
             // A pressed row keeps its words readable.
@@ -45,6 +43,17 @@ final class DesignSystemComponentsTests: XCTestCase {
                 )
             }
         }
+    }
+
+    /// Today's ring on a done day, "Fast" beside "All five": each needs its own colour.
+    func testDoneIsNeverTheAccent() {
+        for skin in FSSkin.allCases {
+            XCTAssertNotEqual(skin.palette.done, skin.palette.accent, skin.rawValue)
+            XCTAssertGreaterThanOrEqual(FSContrast.ratio(skin.palette.done, skin.palette.accent), 1.2, skin.rawValue)
+        }
+        // On a sky the light done colour is used in both skins, over the dark chips of Today.
+        let chip = FSContrast.blend(0x120B1F, over: 0xFFFFFF, opacity: 0.55)
+        XCTAssertGreaterThanOrEqual(FSContrast.ratio(FSSkin.mihrab.palette.done, chip), 3)
     }
 
     // MARK: - Progress
@@ -68,12 +77,18 @@ final class DesignSystemComponentsTests: XCTestCase {
     // MARK: - Title
 
     func testTheBarShowsTheNameOnlyAfterTheTitleHasScrolledAway() {
+        func isPast(_ offset: CGFloat, height: CGFloat = 50) -> Bool {
+            FSScreenTitleRule.isPast(offset: offset, topInset: 103, titleHeight: height)
+        }
         // At rest the offset is minus the inset.
-        XCTAssertFalse(FSScreenTitleRule.isPast(offset: -103, topInset: 103))
-        XCTAssertFalse(FSScreenTitleRule.isPast(offset: -80, topInset: 103))
-        XCTAssertTrue(FSScreenTitleRule.isPast(offset: 0, topInset: 103))
+        XCTAssertFalse(isPast(-103))
+        XCTAssertFalse(isPast(-80))
+        XCTAssertTrue(isPast(-40))
+        // A title of two lines keeps the bar empty until its second line is gone.
+        XCTAssertFalse(isPast(-40, height: 100))
+        XCTAssertTrue(isPast(0, height: 100))
         // Pulled down.
-        XCTAssertFalse(FSScreenTitleRule.isPast(offset: -200, topInset: 103))
+        XCTAssertFalse(isPast(-200))
     }
 
     // MARK: - Status bar
@@ -92,17 +107,37 @@ final class DesignSystemComponentsTests: XCTestCase {
         XCTAssertFalse(FSStatusBarRule.skyIsBehindClock(bottom: -20, foot: 0))
     }
 
-    @MainActor
-    func testTheDeskKeepsEachRequestApart() {
-        let desk = FSStatusBarDesk()
+    func testEachRequestIsKeptApart() {
+        var requests = FSStatusBarRequests()
         let first = UUID()
         let second = UUID()
-        desk.set(first, asksForLight: true)
-        desk.set(second, asksForLight: true)
-        desk.set(first, asksForLight: false)
-        XCTAssertEqual(desk.asking, [second])
-        desk.set(second, asksForLight: false)
-        XCTAssertTrue(desk.asking.isEmpty)
+        requests.set(first, asksForLight: true)
+        requests.set(second, asksForLight: true)
+        requests.set(first, asksForLight: false)
+        XCTAssertTrue(requests.wantsLight)
+        requests.set(second, asksForLight: false)
+        XCTAssertFalse(requests.wantsLight)
+    }
+
+    func testALightPageOverASkyHoldsTheLightBarBack() {
+        var requests = FSStatusBarRequests()
+        let today = UUID()
+        let page = UUID()
+        requests.set(today, asksForLight: true)
+        requests.set(page, blocks: true)
+        XCTAssertFalse(requests.wantsLight)
+        requests.set(page, blocks: false)
+        XCTAssertTrue(requests.wantsLight, "Today still has its sky once the page is gone")
+    }
+
+    @MainActor
+    func testTheDeskForgetsTheScreensOfASceneThatWentAway() {
+        let center = NotificationCenter()
+        let desk = FSStatusBarDesk(center: center)
+        desk.set(UUID(), asksForLight: true)
+        desk.set(UUID(), blocks: true)
+        center.post(name: UIScene.didDisconnectNotification, object: nil)
+        XCTAssertEqual(desk.requests, FSStatusBarRequests())
     }
 
     // MARK: - Art
@@ -168,7 +203,8 @@ final class DesignSystemComponentsTests: XCTestCase {
     }
 
     func testVoiceOverHearsTheMarkedPrayersInOrder() {
-        XCTAssertEqual(YouHeroText.spoken(marked: []), "None marked yet today")
-        XCTAssertEqual(YouHeroText.spoken(marked: [.isha, .fajr]), "Marked today: Fajr, Isha")
+        XCTAssertEqual(YouHeroText.spoken(marked: [], isPaused: false), "Your five prayers")
+        XCTAssertEqual(YouHeroText.spoken(marked: [], isPaused: true), "Your tracker is paused")
+        XCTAssertEqual(YouHeroText.spoken(marked: [.isha, .fajr], isPaused: false), "Marked today: Fajr, Isha")
     }
 }

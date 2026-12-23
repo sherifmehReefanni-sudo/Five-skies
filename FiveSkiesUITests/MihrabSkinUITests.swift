@@ -38,7 +38,7 @@ final class MihrabSkinUITests: XCTestCase {
         let openHadith = element(app, "learnOpenHadith")
         XCTAssertTrue(openHadith.waitForExistence(timeout: 20), "The Hadith card did not appear")
         attachScreenshot(named: "mihrab-learn")
-        bringOnScreen(app, openHadith)
+        app.scrollUntilHittable(openHadith)
         openHadith.tap()
         waitFor(app, "hadithHome", message: "Hadith home did not open")
         let collection = element(app, "hadithCollection-bukhari")
@@ -76,7 +76,7 @@ final class MihrabSkinUITests: XCTestCase {
         openTab(app, "Learn")
         let openAdhkar = element(app, "learnOpenAdhkar")
         XCTAssertTrue(openAdhkar.waitForExistence(timeout: 20), "The Duas and adhkar card did not appear")
-        bringOnScreen(app, openAdhkar)
+        app.scrollUntilHittable(openAdhkar)
         openAdhkar.tap()
         waitFor(app, "hisnHome", message: "Duas and adhkar did not open")
         waitFor(app, "hisnChapter-0", message: "The chapters did not load")
@@ -104,7 +104,7 @@ final class MihrabSkinUITests: XCTestCase {
         // Settings home, then prayer and alerts.
         let settingsTile = app.buttons["moreTile-preferences"]
         XCTAssertTrue(settingsTile.waitForExistence(timeout: 10), "Settings tile did not appear")
-        bringOnScreen(app, settingsTile)
+        app.scrollUntilHittable(settingsTile)
         settingsTile.tap()
         let prayerRow = app.buttons["settingsHomePrayer"]
         XCTAssertTrue(prayerRow.waitForExistence(timeout: 10), "The settings screen did not appear")
@@ -144,21 +144,11 @@ final class MihrabSkinUITests: XCTestCase {
         XCTAssertTrue(element(app, identifier).waitForExistence(timeout: timeout), message)
     }
 
-    /// Swipes up a few times until the element can be tapped.
-    @MainActor
-    private func bringOnScreen(_ app: XCUIApplication, _ target: XCUIElement) {
-        var swipes = 0
-        while !target.isHittable && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
-    }
-
     @MainActor
     private func openTool(_ app: XCUIApplication, tile identifier: String, title: String) {
         let tile = app.buttons[identifier]
         XCTAssertTrue(tile.waitForExistence(timeout: 15), "\(identifier) did not appear")
-        bringOnScreen(app, tile)
+        app.scrollUntilHittable(tile)
         tile.tap()
         waitFor(app, title, timeout: 15, message: "\(title) did not appear")
     }

@@ -109,6 +109,7 @@ struct ReadingCompletionView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .background(FSColor.ground.ignoresSafeArea())
+        .fsPageBehindStatusBar()
         .overlay(edgeOrnament.allowsHitTesting(false))
         .onAppear {
             if motionEnabled {

@@ -107,7 +107,7 @@ struct LearnReviewCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
     }
 
     // MARK: - Ayah
@@ -173,7 +173,7 @@ struct LearnReviewCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .animation(motionEnabled ? .easeInOut(duration: 0.2) : nil, value: isPeeking)
     }
 

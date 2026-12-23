@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// How tall the title of this screen is drawn, handed from the title to the bar. A plain object and
+/// not state: it is only read while scrolling, so a new height draws nothing again.
+final class FSTitleMeasure {
+    var height: CGFloat = FSScreenTitleRule.usualHeight
+}
+
+private struct FSTitleMeasureKey: EnvironmentKey {
+    static let defaultValue: FSTitleMeasure? = nil
+}
+
+extension EnvironmentValues {
+    fileprivate var fsTitleMeasure: FSTitleMeasure? {
+        get { self[FSTitleMeasureKey.self] }
+        set { self[FSTitleMeasureKey.self] = newValue }
+    }
+}
+
 /// The one title of a screen: the display font, the same size and place on every root and every
 /// pushed screen. It is the first thing in the scroll content. Pair it with `.fsScreenTitle(_:)` on
 /// the ScrollView, which keeps the name in the navigation bar once this has scrolled away.
@@ -9,6 +26,8 @@ struct FSScreenTitle: View {
     private let text: String
     private let line: String?
     private let identifier: String?
+
+    @Environment(\.fsTitleMeasure) private var measure
 
     /// `line` is one short sentence under the title, when the screen needs it.
     init(_ text: String, line: String? = nil, identifier: String? = nil) {
@@ -25,6 +44,11 @@ struct FSScreenTitle: View {
                 // Larger than this and a single long word would no longer fit the screen.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    measure?.height = height
+                }
                 .accessibilityAddTraits(.isHeader)
                 .fsIdentifier(identifier)
             if let line {
@@ -40,11 +64,13 @@ struct FSScreenTitle: View {
 
 /// Whether the bar shows the screen's name. Pure, so it is unit tested.
 enum FSScreenTitleRule {
-    /// How far the content scrolls before the title has gone under the bar.
-    static let revealDistance: CGFloat = 46
+    /// One line at the usual text size, until the title has been measured.
+    static let usualHeight: CGFloat = 50
 
-    static func isPast(offset: CGFloat, topInset: CGFloat) -> Bool {
-        offset + topInset > revealDistance
+    /// True once the last line of the title has gone under the bar, however many lines it has. The
+    /// few points below the letters do not count.
+    static func isPast(offset: CGFloat, topInset: CGFloat, titleHeight: CGFloat) -> Bool {
+        offset + topInset > titleHeight - 6
     }
 }
 
@@ -52,6 +78,7 @@ private struct FSScreenTitleBar: ViewModifier {
     let text: String
 
     @State private var isPast = false
+    @State private var measure = FSTitleMeasure()
     @Environment(\.motionEnabled) private var motionEnabled
 
     // Written out because the private @State above would make the memberwise init private.
@@ -60,9 +87,15 @@ private struct FSScreenTitleBar: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
+        let measure = self.measure
+        return content
+            .environment(\.fsTitleMeasure, measure)
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                FSScreenTitleRule.isPast(offset: geometry.contentOffset.y, topInset: geometry.contentInsets.top)
+                FSScreenTitleRule.isPast(
+                    offset: geometry.contentOffset.y,
+                    topInset: geometry.contentInsets.top,
+                    titleHeight: measure.height
+                )
             } action: { _, now in
                 isPast = now
             }

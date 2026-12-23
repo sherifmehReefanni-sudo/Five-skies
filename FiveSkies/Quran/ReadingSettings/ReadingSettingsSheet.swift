@@ -120,7 +120,7 @@ struct ReadingSettingsSheet: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
     }
 
     // MARK: - Meaning
@@ -140,7 +140,7 @@ struct ReadingSettingsSheet: View {
         .tint(MorePalette.gold)
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
         .accessibilityIdentifier("readingShowMeaningToggle")
     }
 
@@ -164,8 +164,8 @@ struct ReadingSettingsSheet: View {
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 14)
-            .moreGlass(.light, cornerRadius: 18)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
+            .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.98))
         .accessibilityLabel(Text("Translation"))
@@ -193,7 +193,7 @@ struct ReadingSettingsSheet: View {
             }
         }
         .padding(12)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
     }
 
     private func backgroundSwatch(_ option: QuranBackground) -> some View {

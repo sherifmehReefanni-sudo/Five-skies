@@ -59,13 +59,13 @@ struct FSCheck: View {
                 .strokeBorder(isOnHero ? FSColor.heroSecondary : FSColor.secondary, lineWidth: 1.5)
                 .opacity(isOn ? 0 : 1)
             Circle()
-                .fill(isOnHero ? FSColor.heroMark : FSColor.success)
+                .fill(isOnHero ? FSColor.heroMark : FSColor.done)
                 .scaleEffect(motionEnabled && !isOn ? 0.6 : 1)
                 .opacity(isOn ? 1 : 0)
             FSArt.Tick()
                 .trim(from: 0, to: motionEnabled && !isOn ? 0 : 1)
                 .stroke(
-                    isOnHero ? FSColor.onHeroMark : FSColor.onSuccess,
+                    isOnHero ? FSColor.onHeroMark : FSColor.onDone,
                     style: StrokeStyle(lineWidth: side * 0.1, lineCap: .round, lineJoin: .round)
                 )
                 .opacity(isOn ? 1 : 0)
@@ -115,7 +115,7 @@ struct FSProgressRing<Center: View>: View {
                 .inset(by: lineWidth / 2)
                 .trim(from: 0, to: share)
                 .stroke(
-                    isOnHero ? FSColor.heroMark : FSColor.success,
+                    isOnHero ? FSColor.heroMark : FSColor.done,
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))

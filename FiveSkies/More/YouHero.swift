@@ -26,9 +26,9 @@ enum YouHeroText {
     }
 
     /// What VoiceOver says for the five arches.
-    static func spoken(marked: Set<Prayer>) -> String {
+    static func spoken(marked: Set<Prayer>, isPaused: Bool) -> String {
         let names = Prayer.allCases.filter { marked.contains($0) }.map(\.displayName)
-        return names.isEmpty ? "None marked yet today" : "Marked today: " + names.joined(separator: ", ")
+        return names.isEmpty ? title(marked: 0, isPaused: isPaused) : "Marked today: " + names.joined(separator: ", ")
     }
 
     private static func spelled(_ count: Int) -> String {
@@ -54,7 +54,6 @@ struct YouHero: View {
     @State private var marked: Set<Prayer> = []
     @State private var isPaused = false
 
-    private let store = PrayedStore()
     private let pauses = PauseStore()
     private let placeMode = ContinueCardMode()
 
@@ -82,7 +81,7 @@ struct YouHero: View {
                 YouPrayerArches(marked: marked)
             }
             .buttonStyle(PressScaleButtonStyle(pressedScale: 0.98))
-            .accessibilityLabel(Text(verbatim: YouHeroText.spoken(marked: marked)))
+            .accessibilityLabel(Text(verbatim: YouHeroText.spoken(marked: marked, isPaused: isPaused)))
             .accessibilityHint(Text("Opens the prayer tracker"))
             .accessibilityIdentifier("youHeroPrayers")
         }
@@ -94,11 +93,20 @@ struct YouHero: View {
                 refresh()
             }
         }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            // Midnight, or another time zone, while this screen is showing.
+            refresh()
+        }
         .onBackupRestored(refresh)
     }
 
     private func refresh() {
         now = clock.now()
+        // Made here each time: it keeps the time zone it was made in, and the phone may have moved.
+        let store = PrayedStore()
         marked = store.prayers(on: now)
         let today = store.dayKey(for: now)
         isPaused = pauses.all().contains { $0.covers(today) }

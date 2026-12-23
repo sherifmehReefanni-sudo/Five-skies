@@ -480,7 +480,7 @@ private struct QiblaScreen: View {
 enum QiblaPalette {
     static let gold = Color(hex: 0xFBC56A)
     static let goldLight = Color(hex: 0xFFF1C9)
-    static let mint = Color(hex: 0x8FF0C8)
+    static let mint = FSColor.onSkyDone
     static let ink = Color(hex: 0x120B1F)
 }
 

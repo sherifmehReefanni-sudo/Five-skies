@@ -14,14 +14,28 @@ private struct FSPanelModifier: ViewModifier {
     }
 }
 
-/// The page behind a screen: the ground colour with a little of the panel colour at the top.
+/// The surface of a bar or control that floats over content and holds words: the solid panel, so what
+/// passes under it never shows through the letters, with a hairline and one soft shadow to lift it.
+/// For the few floating pieces only, never for a card or a row.
+private struct FSFloatingPanelModifier<S: Shape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .background(shape.fsFill(FSColor.panel, shadow: FSColor.floatingShadow, radius: 12, y: 4))
+            .overlay(shape.stroke(FSColor.hairline, lineWidth: 1).allowsHitTesting(false))
+    }
+}
+
+/// The page behind a screen: the ground colour. In Mihrab it starts a little lighter at the top; in
+/// Iznik it stays flat, because the lighter colour is the white of the cards.
 /// No pattern: ornament belongs on heroes and at edges, not behind reading text.
 private struct FSGroundModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             LinearGradient(
                 stops: [
-                    Gradient.Stop(color: FSColor.panel, location: 0),
+                    Gradient.Stop(color: FSColor.groundTop, location: 0),
                     Gradient.Stop(color: FSColor.ground, location: 0.35)
                 ],
                 startPoint: .top,
@@ -73,15 +87,6 @@ struct FSHairline: View {
     }
 }
 
-/// The earlier name of `FSGroupTitle`, kept until every screen has moved over. Same look.
-struct FSSectionHeader: View {
-    let title: String
-
-    var body: some View {
-        FSGroupTitle(title)
-    }
-}
-
 /// A filled capsule button in the skin's accent, with the press feel used across the app.
 struct FSAccentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -115,6 +120,14 @@ extension View {
         modifier(FSPanelModifier(cornerRadius: cornerRadius))
     }
 
+    /// A solid bar that floats over content, such as the play bar over the Quran list. A control
+    /// without running text can use `fsGlassControl` instead.
+    func fsFloatingPanel<S: Shape>(
+        in shape: S = RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
+    ) -> some View {
+        modifier(FSFloatingPanelModifier(shape: shape))
+    }
+
     /// The shared card: the skin's panel colour, a hairline edge and one of the three radii.
     func fsCard(padding: CGFloat = FSCardPadding.regular, cornerRadius: CGFloat = FSRadius.medium) -> some View {
         self
@@ -132,11 +145,6 @@ extension View {
     /// `FSGroupTitle` or `FSRowGroup(title:)`.
     func fsEyebrow() -> some View {
         modifier(FSEyebrowModifier())
-    }
-
-    /// The earlier use of `fsEyebrow` as a section title, kept until every screen has moved over.
-    func fsSectionHeader() -> some View {
-        fsEyebrow().accessibilityAddTraits(.isHeader)
     }
 
     /// The gentle entrance from the motion kit: fade in while rising 16 points.

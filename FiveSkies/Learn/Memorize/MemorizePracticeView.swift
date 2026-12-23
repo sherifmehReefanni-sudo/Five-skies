@@ -64,7 +64,7 @@ struct MemorizePracticeView: View {
                         .font(.headline)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .moreGlass(.dark, cornerRadius: 24)
+                        .moreGlass(.dark, cornerRadius: FSRadius.large)
                 }
 
                 summary
@@ -186,8 +186,8 @@ struct MemorizePracticeView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous))
         .onLongPressGesture(minimumDuration: 60, maximumDistance: 40, perform: {}, onPressingChanged: { pressing in
             // Peeks while held; a very long minimum keeps it pressed until the finger lifts.
             guard mode != .showAll else { return }
@@ -266,8 +266,8 @@ struct MemorizePracticeView: View {
             Label(title, systemImage: symbol)
                 .font(.subheadline.weight(.bold))
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .moreGlass(.light, cornerRadius: 22)
-                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .moreGlass(.light, cornerRadius: FSRadius.medium)
+                .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(!enabled)
@@ -291,7 +291,7 @@ struct MemorizePracticeView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .accessibilityElement(children: .combine)
     }
 }

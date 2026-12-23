@@ -208,16 +208,11 @@ final class MotionAccessTests: XCTestCase {
     }
 
     func testDayNumbersReadOnAPartlyMarkedDay() {
-        // The done colour (`FSColor.done`) in each skin.
-        let done: [FSSkin: UInt32] = [
-            .mihrab: FSSkin.mihrab.palette.accentSmallText,
-            .iznik: FSSkin.iznik.palette.accentSmallText
-        ]
         for skin in FSSkin.allCases {
             let palette = skin.palette
             for count in 1...4 {
                 let fill = FSContrast.blend(
-                    done[skin] ?? 0,
+                    palette.done,
                     over: palette.panel,
                     opacity: TrackerPalette.partFillOpacity(count: count)
                 )

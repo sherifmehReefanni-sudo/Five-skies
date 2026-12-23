@@ -171,12 +171,10 @@ struct LearnTabView: View {
     }
 
     private func groupHeader(_ group: LearnGroup) -> some View {
-        Text(group.title)
-            .fsSectionHeader()
+        FSGroupTitle(group.title, identifier: "learnGroup-\(group.rawValue)")
             .padding(.horizontal, 4)
             .padding(.top, 14)
             .padding(.bottom, 2)
-            .accessibilityIdentifier("learnGroup-\(group.rawValue)")
     }
 
     // MARK: - Cards

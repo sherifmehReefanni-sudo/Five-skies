@@ -81,7 +81,7 @@ struct SkinPreview: View {
                         .frame(width: 20, height: 5)
                     Circle()
                         .strokeBorder(skin.accent, lineWidth: 1)
-                        .background(Circle().fill(index == 0 ? skin.success : Color.clear))
+                        .background(Circle().fill(index == 0 ? skin.done : Color.clear))
                         .frame(width: 9, height: 9)
                 }
                 .padding(.horizontal, 8)

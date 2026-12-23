@@ -59,9 +59,11 @@ struct FSPalette: Equatable {
     let arabicText: UInt32
     /// Error and warning text.
     let error: UInt32
-    /// The fill of a done mark, and the glyph drawn on it.
-    let success: UInt32
-    let onSuccess: UInt32
+    /// The one colour for "done": marks, fills and small words. Never the accent, so a done day and
+    /// today can be told apart.
+    let done: UInt32
+    /// The tick or number drawn on a done fill.
+    let onDone: UInt32
 }
 
 extension FSSkin {
@@ -82,8 +84,8 @@ extension FSSkin {
                 hairlineOpacity: 0.28,
                 arabicText: 0xF4EFE3,
                 error: 0xFF9A8A,
-                success: 0xE3C27A,
-                onSuccess: 0x0A0F24
+                done: 0x8FF0C8,
+                onDone: 0x0A0F24
             )
         case .iznik:
             return FSPalette(
@@ -100,8 +102,8 @@ extension FSSkin {
                 hairlineOpacity: 1,
                 arabicText: 0x0F1B3D,
                 error: 0xB3261E,
-                success: 0x0B8A8A,
-                onSuccess: 0xFFFFFF
+                done: 0x076E6E,
+                onDone: 0xFFFFFF
             )
         }
     }
@@ -119,8 +121,8 @@ extension FSSkin {
     var hairline: Color { Color(hex: palette.hairline, opacity: palette.hairlineOpacity) }
     var arabicText: Color { Color(hex: palette.arabicText) }
     var error: Color { Color(hex: palette.error) }
-    var success: Color { Color(hex: palette.success) }
-    var onSuccess: Color { Color(hex: palette.onSuccess) }
+    var done: Color { Color(hex: palette.done) }
+    var onDone: Color { Color(hex: palette.onDone) }
 }
 
 /// The colours of a hero card. Worked out from the skin's own tokens, so a hero never brings in a

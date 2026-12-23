@@ -44,8 +44,7 @@ struct SettingsHomeView: View {
                     .padding(.horizontal, 4)
 
                 ForEach(SettingsHomeSection.allCases) { section in
-                    Text(section.header)
-                        .fsSectionHeader()
+                    FSGroupTitle(section.header)
                         .padding(.horizontal, 4)
                         .padding(.top, 12)
                     NavigationLink {

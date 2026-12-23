@@ -51,9 +51,9 @@ struct ThemesView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 24)
+                    .moreGlass(.dark, cornerRadius: FSRadius.large)
                     .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
                             .fill(FSColor.ground.opacity(0.92))
                     )
                     .padding(.top, 8)

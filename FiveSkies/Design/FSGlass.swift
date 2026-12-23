@@ -12,11 +12,7 @@ private struct FSGlassControl<S: Shape>: ViewModifier {
             // Reduce Transparency and Increase Contrast are handled by the system's glass.
             content.glassEffect(Glass.regular.interactive(isInteractive), in: shape)
         } else {
-            content
-                .background(
-                    shape.fsFill(FSColor.panel, shadow: FSSkin.mihrab.ground.opacity(0.18), radius: 8, y: 3)
-                )
-                .overlay(shape.stroke(FSColor.hairline, lineWidth: 1).allowsHitTesting(false))
+            content.fsFloatingPanel(in: shape)
         }
     }
 }

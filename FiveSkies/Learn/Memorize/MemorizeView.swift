@@ -101,8 +101,7 @@ struct MemorizeView: View {
                 )
                 .quranListRow()
 
-                Text("All surahs")
-                    .fsSectionHeader()
+                FSGroupTitle("All surahs")
                     .padding(.top, 8)
                     .quranListRow()
             }
@@ -191,8 +190,8 @@ private struct MemorizeSuraRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .moreGlass(.light, cornerRadius: 22)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
     }
 }
 
@@ -235,7 +234,7 @@ struct MemorizeSetupView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
     }
 
     var body: some View {
@@ -276,7 +275,7 @@ struct MemorizeSetupView: View {
                         .foregroundStyle(FSColor.secondary)
                 }
                 .padding(18)
-                .moreGlass(.dark, cornerRadius: 24)
+                .moreGlass(.dark, cornerRadius: FSRadius.large)
 
                 NavigationLink {
                     MemorizePracticeView(sura: sura, range: from...max(from, to), progress: progress)

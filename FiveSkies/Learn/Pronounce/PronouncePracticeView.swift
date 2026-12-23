@@ -119,7 +119,7 @@ struct PronouncePracticeView: View {
 
     private var recordCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FSSectionHeader(title: PronounceText.recordHeader)
+            FSGroupTitle(PronounceText.recordHeader)
             Button {
                 if recorder.phase == .recording {
                     recorder.stopRecording()
@@ -354,7 +354,7 @@ private struct PronounceListenCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FSSectionHeader(title: PronounceText.listenHeader)
+            FSGroupTitle(PronounceText.listenHeader)
 
             if session.hasWords {
                 PracticeChoiceRow(

@@ -118,7 +118,7 @@ struct TransliterationToggleRow: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("transliterationRow")
         .task {

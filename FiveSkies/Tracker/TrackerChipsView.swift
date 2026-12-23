@@ -45,7 +45,6 @@ struct TrackerChipsView: View {
     }
 
     // The chips sit on the Today sky, so their tints stay the light ones in both skins.
-    private static let skyMint = Color(hex: 0x8FF0C8)
     private static let skyPause = Color(hex: 0xB8C2FF)
 
     private var chips: some View {
@@ -62,7 +61,7 @@ struct TrackerChipsView: View {
         }
     }
 
-    private func chip(symbol: String, text: String, tint: Color = TrackerChipsView.skyMint) -> some View {
+    private func chip(symbol: String, text: String, tint: Color = FSColor.onSkyDone) -> some View {
         HStack(spacing: 5) {
             Image(systemName: symbol)
                 .font(.caption.weight(.bold))

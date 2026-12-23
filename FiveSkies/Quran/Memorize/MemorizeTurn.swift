@@ -99,7 +99,7 @@ struct MemorizeTurnCover: View {
                         .font(.subheadline.weight(.heavy))
                         .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .moreGlass(.light, cornerRadius: 18)
+                        .moreGlass(.light, cornerRadius: FSRadius.medium)
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityIdentifier("memorizePeek")

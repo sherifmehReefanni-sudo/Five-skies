@@ -69,8 +69,8 @@ final class DesignSystemTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.accent, palette.emphasisFill), 4.5, skin.rawValue)
             // Buttons: text on the accent fill.
             XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.onAccent, palette.accent), 4.5, skin.rawValue)
-            // The check mark on its fill is a graphic: 3 to 1 is the bar.
-            XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.onSuccess, palette.success), 3, skin.rawValue)
+            // Done days carry their number on the done fill, so it is held to the bar for text.
+            XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.onDone, palette.done), 4.5, skin.rawValue)
         }
     }
 

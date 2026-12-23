@@ -332,7 +332,7 @@ extension View {
             .padding(.trailing, 10)
             .padding(.vertical, 8)
             .frame(minHeight: 64)
-            .moreGlass(.light, cornerRadius: MoreMetrics.panelRadius)
+            .fsFloatingPanel()
     }
 }
 

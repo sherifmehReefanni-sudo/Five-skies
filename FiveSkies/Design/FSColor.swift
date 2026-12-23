@@ -25,11 +25,22 @@ enum FSColor {
     static let arabic = dynamic { $0.arabicText }
     /// Error and warning text.
     static let error = dynamic { $0.error }
-    /// The fill of a done mark (`FSCheck`, `FSProgressRing`), and the glyph drawn on it.
-    static let success = dynamic { $0.success }
-    static let onSuccess = dynamic { $0.onSuccess }
-    /// Small text and symbols that say "done": readable at caption size, unlike `success`.
-    static let done = dynamic { $0.accentSmallText }
+    /// Done: marks, fills and small words. `onDone` is the tick or number drawn on a done fill.
+    static let done = dynamic { $0.done }
+    static let onDone = dynamic { $0.onDone }
+    /// Done, drawn on a sky. A sky is dark in both skins, so this is always the light one.
+    static let onSkyDone = Color(hex: FSSkin.mihrab.palette.done)
+    /// The top of the page (`fsGround`): a little lighter than the ground in Mihrab, flat in Iznik.
+    static let groundTop = Color(UIColor { traits in
+        let palette = FSColor.palette(for: traits)
+        return UIColor(Color(hex: traits.userInterfaceStyle == .light ? palette.ground : palette.panel))
+    })
+    /// Under a bar that floats: ink on the light page, black on the night one.
+    static let floatingShadow = Color(UIColor { traits in
+        traits.userInterfaceStyle == .light
+            ? UIColor(FSSkin.iznik.text.opacity(0.2))
+            : UIColor(Color.black.opacity(0.6))
+    })
     /// Hairlines and card strokes.
     static let hairline = Color(UIColor { traits in
         let palette = FSColor.palette(for: traits)

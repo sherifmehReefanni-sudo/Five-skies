@@ -116,7 +116,7 @@ struct TafsirSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
     }
 
     private var picker: some View {
@@ -185,7 +185,7 @@ struct TafsirSheet: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("tafsirLoading")
             case .failed(let message):
@@ -209,14 +209,14 @@ struct TafsirSheet: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityIdentifier("tafsirError")
             case .loaded(let text):
                 TafsirParagraphs(paragraphs: TafsirPlainText.paragraphs(text), source: narrationSource)
                     .textSelection(.enabled)
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     .accessibilityIdentifier("tafsirText")
             }
         }
@@ -236,7 +236,7 @@ struct TafsirSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }

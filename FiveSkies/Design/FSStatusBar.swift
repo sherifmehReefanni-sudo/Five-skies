@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -6,7 +7,8 @@ import UIKit
 // The window follows the skin, so in Iznik the system draws the status bar dark, also over a night
 // sky, where it cannot be read. SwiftUI can only say otherwise from iOS 27 on
 // (`toolbarColorScheme(_:for: .statusBar)`). Before that, a clear window above the app asks for the
-// light style. It takes no touches, says nothing to VoiceOver, and exists only while a screen asks.
+// light style. It takes no touches, says nothing to VoiceOver, and exists only while a screen asks
+// and no light page lies on top.
 
 /// When the status bar has to be light. Pure, so it is unit tested.
 enum FSStatusBarRule {
@@ -36,31 +38,78 @@ extension EnvironmentValues {
     }
 }
 
-/// Keeps the clear window while at least one screen asks for the light style.
+/// Who wants what of the status bar. Pure, so it is unit tested.
+struct FSStatusBarRequests: Equatable {
+    /// Screens with a sky behind the clock.
+    private(set) var asking: Set<UUID> = []
+    /// Light pages that cover them. The screen underneath is not told that it is covered, so the page
+    /// has to say so itself.
+    private(set) var blocking: Set<UUID> = []
+
+    var wantsLight: Bool { !asking.isEmpty && blocking.isEmpty }
+
+    mutating func set(_ id: UUID, asksForLight: Bool) {
+        if asksForLight { asking.insert(id) } else { asking.remove(id) }
+    }
+
+    mutating func set(_ id: UUID, blocks: Bool) {
+        if blocks { blocking.insert(id) } else { blocking.remove(id) }
+    }
+
+    /// The scene is gone and its screens with it. New ones ask again under new names.
+    mutating func forgetAll() {
+        asking = []
+        blocking = []
+    }
+}
+
+/// Keeps the clear window in step with the requests, and with the scene: iOS may drop the scene in
+/// the background and connect a new one, and a window of the old scene is never seen again.
 @MainActor
 final class FSStatusBarDesk {
     static let shared = FSStatusBarDesk()
 
-    private(set) var asking: Set<UUID> = []
+    private(set) var requests = FSStatusBarRequests()
     private var window: UIWindow?
+    private var watches: Set<AnyCancellable> = []
+
+    init(center: NotificationCenter = .default) {
+        center.publisher(for: UIScene.didDisconnectNotification)
+            .sink { [weak self] note in
+                // Other scenes of the system, such as an external screen, are not ours.
+                if let scene = note.object as? UIScene, scene.session.role != .windowApplication { return }
+                self?.sceneWentAway()
+            }
+            .store(in: &watches)
+        // Also the second chance when no scene was there yet at the first request.
+        center.publisher(for: UIScene.didActivateNotification)
+            .sink { [weak self] _ in self?.update() }
+            .store(in: &watches)
+    }
 
     func set(_ id: UUID, asksForLight: Bool) {
-        if asksForLight {
-            asking.insert(id)
-        } else {
-            asking.remove(id)
-        }
+        requests.set(id, asksForLight: asksForLight)
+        update()
+    }
+
+    func set(_ id: UUID, blocks: Bool) {
+        requests.set(id, blocks: blocks)
+        update()
+    }
+
+    private func sceneWentAway() {
+        requests.forgetAll()
         update()
     }
 
     private func update() {
-        guard !asking.isEmpty else {
-            window?.isHidden = true
-            window = nil
+        guard requests.wantsLight else {
+            discard()
             return
         }
-        guard window == nil else { return }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let held = window?.windowScene, scenes.contains(held) { return }
+        discard()
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
             return
         }
@@ -73,6 +122,11 @@ final class FSStatusBarDesk {
         // Shown, never made key: the app's own window keeps the keyboard.
         clear.isHidden = false
         window = clear
+    }
+
+    private func discard() {
+        window?.isHidden = true
+        window = nil
     }
 }
 
@@ -135,6 +189,23 @@ private struct FSLightStatusBar: ViewModifier {
     }
 }
 
+private struct FSPageBehindStatusBar: ViewModifier {
+    @State private var id = UUID()
+
+    // Written out because the private @State above would make the memberwise init private.
+    init() {}
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                FSStatusBarDesk.shared.set(id, blocks: true)
+            }
+            .onDisappear {
+                FSStatusBarDesk.shared.set(id, blocks: false)
+            }
+    }
+}
+
 private struct FSSkyBehindStatusBar: ViewModifier {
     let foot: CGFloat
 
@@ -168,6 +239,12 @@ extension View {
     /// the clock, dark again once the page is. `foot` is the height at the bottom that is not sky.
     func fsSkyBehindStatusBar(foot: CGFloat = 0) -> some View {
         modifier(FSSkyBehindStatusBar(foot: foot))
+    }
+
+    /// On a full screen cover whose top is the page and not a sky: the status bar goes back to the
+    /// skin's own, also when the screen underneath has a sky.
+    func fsPageBehindStatusBar() -> some View {
+        modifier(FSPageBehindStatusBar())
     }
 
     /// While something light lies over the whole app (the opening moment), the screens below do not

@@ -48,7 +48,8 @@ struct HifzSummaryCard: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Your memorizing")
-                    .fsSectionHeader()
+                    .fsEyebrow()
+                    .accessibilityAddTraits(.isHeader)
                 line(summary.ayahsKnown == 1 ? "1 ayah known" : "\(summary.ayahsKnown) ayahs known")
                 line(summary.surahsCompleted == 1 ? "1 surah complete" : "\(summary.surahsCompleted) surahs complete")
                 line("\(summary.juzStarted) of \(max(summary.juzSizes.count, 30)) juz begun")
@@ -93,7 +94,7 @@ struct HifzProgressView: View {
 
                 HifzSummaryCard(summary: summary)
 
-                FSSectionHeader(title: "Juz")
+                FSGroupTitle("Juz")
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                     ForEach(Array(summary.juzSizes.enumerated()), id: \.offset) { position, size in
                         let known = summary.juzKnown.indices.contains(position) ? summary.juzKnown[position] : 0
@@ -111,7 +112,7 @@ struct HifzProgressView: View {
                 }
                 .accessibilityIdentifier("hifzJuzGrid")
 
-                FSSectionHeader(title: "Surahs")
+                FSGroupTitle("Surahs")
                 if started.isEmpty {
                     Text("Surahs you start will show here.")
                         .font(.subheadline.weight(.semibold))

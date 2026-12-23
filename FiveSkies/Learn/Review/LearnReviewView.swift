@@ -64,7 +64,7 @@ struct LearnReviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .moreGlass(.dark, cornerRadius: 24)
+                        .moreGlass(.dark, cornerRadius: FSRadius.large)
                         .accessibilityIdentifier("learnReviewEmpty")
                 } else {
                     ForEach(due, id: \.self) { ref in
@@ -106,8 +106,8 @@ struct LearnReviewView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .moreGlass(.light, cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
+            .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(Text(verbatim: reference))

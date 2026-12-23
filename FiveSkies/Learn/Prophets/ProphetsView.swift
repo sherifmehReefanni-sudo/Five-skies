@@ -64,8 +64,8 @@ private struct ProphetRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 22)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
     }
 }
 
@@ -158,7 +158,7 @@ private struct ProphetPassageCard: View {
                     .font(.subheadline.weight(.heavy))
                     .foregroundStyle(FSColor.text)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .moreGlass(.light, cornerRadius: 18)
+                    .moreGlass(.light, cornerRadius: FSRadius.medium)
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityLabel(Text(verbatim: "Read \(label)"))
@@ -174,7 +174,7 @@ private struct ProphetPassageCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("prophetPassageCard-\(passageIndex)")
     }

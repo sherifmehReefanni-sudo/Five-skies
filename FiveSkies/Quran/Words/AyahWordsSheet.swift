@@ -145,7 +145,7 @@ struct AyahWordsSheet: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("wordsLoading")
             case .failed(let message):
@@ -169,7 +169,7 @@ struct AyahWordsSheet: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityIdentifier("wordsError")
             case .loaded(rows: let rows, aligned: let aligned):
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -225,7 +225,7 @@ struct AyahWordsSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -348,9 +348,9 @@ private struct AyahWordRowView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         // A tap anywhere on the word says it. The play button stays for VoiceOver and for stopping.
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         .onTapGesture {
             if let url = row.audioURL {
                 onPlay(url)

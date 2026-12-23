@@ -120,7 +120,7 @@ struct WhatsNewView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 24)
+                    .moreGlass(.dark, cornerRadius: FSRadius.large)
                     .accessibilityElement(children: .combine)
                 }
 

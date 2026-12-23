@@ -263,7 +263,7 @@ struct StoryReaderView: View {
                 .font(.subheadline.weight(.heavy))
                 .foregroundStyle(FSColor.text)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .moreGlass(.light, cornerRadius: 18)
+                .moreGlass(.light, cornerRadius: FSRadius.medium)
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("storyMarkRead")

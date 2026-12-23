@@ -61,7 +61,7 @@ final class GoalsUITests: XCTestCase {
     private func openTool(_ app: XCUIApplication, tile identifier: String, title: String) {
         let tile = app.buttons[identifier]
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "\(identifier) did not appear")
-        scrollUntilHittable(tile, in: app)
+        app.scrollUntilHittable(tile)
         tile.tap()
         let heading = app.descendants(matching: .any)[title]
         XCTAssertTrue(heading.waitForExistence(timeout: 10), "\(title) did not appear")

@@ -30,33 +30,27 @@ struct AppPreferencesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 FSScreenTitle("Settings and backup", identifier: "preferencesTitle")
 
-                Text("Your name")
-                    .fsSectionHeader()
+                FSGroupTitle("Your name")
                     .padding(.top, 4)
                 nameCard
 
-                Text("Backup")
-                    .fsSectionHeader()
+                FSGroupTitle("Backup")
                     .padding(.top, 8)
                 backupCard
 
-                Text("Opening")
-                    .fsSectionHeader()
+                FSGroupTitle("Opening")
                     .padding(.top, 8)
                 IntroSettingsRow()
 
-                Text("Listening")
-                    .fsSectionHeader()
+                FSGroupTitle("Listening")
                     .padding(.top, 8)
                 NarrationVoiceSettingsRow()
 
-                Text("Talk to us")
-                    .fsSectionHeader()
+                FSGroupTitle("Talk to us")
                     .padding(.top, 8)
                 feedbackCard
 
-                Text("About")
-                    .fsSectionHeader()
+                FSGroupTitle("About")
                     .padding(.top, 8)
                 aboutCard
             }

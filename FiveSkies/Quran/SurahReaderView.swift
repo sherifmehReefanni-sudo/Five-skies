@@ -329,7 +329,7 @@ struct SurahReaderView: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 64)
-            .moreGlass(.dark, cornerRadius: 20)
+            .moreGlass(.dark, cornerRadius: FSRadius.medium)
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.97))
         .accessibilityElement(children: .combine)

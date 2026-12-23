@@ -212,7 +212,7 @@ struct GiveView: View {
 
     private func chosenSection(for list: GiveList) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            FSSectionHeader(title: GiveCopy.chosenHeader)
+            FSGroupTitle(GiveCopy.chosenHeader)
                 .padding(.horizontal, 4)
                 .padding(.top, 8)
 

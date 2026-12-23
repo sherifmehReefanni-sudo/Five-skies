@@ -140,7 +140,7 @@ struct HisnHomeView: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 44)
-        .moreGlass(.light, cornerRadius: 14)
+        .moreGlass(.light, cornerRadius: FSRadius.small)
         .padding(.top, 4)
     }
 
@@ -294,7 +294,7 @@ struct HisnIntroductionView: View {
                     .foregroundStyle(FSColor.text)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     .accessibilityIdentifier("hisnIntroductionEnglish")
             }
             if let arabic {
@@ -302,7 +302,7 @@ struct HisnIntroductionView: View {
                     .foregroundStyle(FSColor.arabic)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     .accessibilityIdentifier("hisnIntroductionArabic")
             }
         }

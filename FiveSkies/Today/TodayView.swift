@@ -844,13 +844,13 @@ private struct PrayerRow: View {
     private var checkCircle: some View {
         ZStack {
             Circle()
-                .fill(isPrayed ? skin.success : Color.clear)
+                .fill(isPrayed ? skin.done : Color.clear)
             Circle()
-                .strokeBorder(isPrayed ? skin.success : skin.accent, lineWidth: 1.5)
+                .strokeBorder(isPrayed ? skin.done : skin.accent, lineWidth: 1.5)
             if isPrayed {
                 Image(systemName: "checkmark")
                     .font(.system(size: 11, weight: .heavy))
-                    .foregroundStyle(skin.onSuccess)
+                    .foregroundStyle(skin.onDone)
                     .transition(.scale(scale: 0.3).combined(with: .opacity))
             }
         }
