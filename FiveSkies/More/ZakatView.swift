@@ -11,7 +11,7 @@ struct ZakatView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                MoreScreenTitle(text: "Zakat calculator", identifier: "zakatTitle")
+                FSScreenTitle("Zakat calculator", identifier: "zakatTitle")
                 form(title: "What you have", fields: ZakatField.assets)
                 form(title: "What you owe", fields: ZakatField.liabilities)
                 resultCard
@@ -21,13 +21,13 @@ struct ZakatView: View {
                     clearButton
                 }
             }
-            .foregroundStyle(MorePalette.primaryText)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
-        .moreSkyBackground(.zakat)
-        .navigationBarTitleDisplayMode(.inline)
+        .fsGround()
+        .fsScreenTitle("Zakat calculator")
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -50,9 +50,8 @@ struct ZakatView: View {
 
     private func form(title: String, fields: [ZakatField]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            MoreCaption(text: title)
+            FSGroupTitle(title)
                 .padding(.horizontal, 4)
-                .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(fields) { field in
                     FSAdaptiveStack(spacing: 10, stackedSpacing: 6) {
@@ -63,7 +62,7 @@ struct ZakatView: View {
                         HStack(spacing: 4) {
                             Text(verbatim: ZakatBreakdown.currencySymbol(locale: .current))
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(MorePalette.secondaryText)
+                                .foregroundStyle(FSColor.secondary)
                                 .accessibilityHidden(true)
                             TextField("0", text: binding(for: field))
                                 .keyboardType(.decimalPad)
@@ -77,12 +76,12 @@ struct ZakatView: View {
                         }
                         .padding(.horizontal, 10)
                         .background(
-                            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                            RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
                                 .fill(FSColor.emphasisFill.opacity(0.6))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
-                                .strokeBorder(focusedField == field ? MorePalette.gold : FSColor.hairline, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
+                                .strokeBorder(focusedField == field ? FSColor.accent : FSColor.hairline, lineWidth: 1)
                         )
                     }
                     .padding(.vertical, 6)
@@ -99,7 +98,7 @@ struct ZakatView: View {
             .padding(.leading, 16)
             .padding(.trailing, 12)
             .padding(.vertical, 4)
-            .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+            .fsPanel(cornerRadius: FSRadius.medium)
         }
     }
 
@@ -117,18 +116,14 @@ struct ZakatView: View {
                 .accessibilityIdentifier("zakatDue")
             Text("2.5% of net zakatable wealth")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.ink.opacity(0.72))
+                .foregroundStyle(FSColor.onAccent.opacity(0.86))
         }
-        .foregroundStyle(MorePalette.ink)
+        .foregroundStyle(FSColor.onAccent)
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
-                .fsFill(MorePalette.goldGradient, shadow: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
-                .strokeBorder(MorePalette.goldLight, lineWidth: 1)
+            RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
+                .fill(FSColor.accent)
         )
         .accessibilityElement(children: .combine)
     }
@@ -153,7 +148,7 @@ struct ZakatView: View {
             if net <= 0 && assets + values.debts > 0 {
                 Text("What you owe meets or passes what you have, so the estimate is zero.")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
                     .accessibilityIdentifier("zakatZeroNote")
@@ -161,14 +156,14 @@ struct ZakatView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+        .fsPanel(cornerRadius: FSRadius.medium)
     }
 
     private func breakdownRow(_ title: String, _ value: String, identifier: String, strong: Bool = false) -> some View {
         FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 12, stackedSpacing: 2) {
             Text(title)
                 .font(.subheadline.weight(strong ? .heavy : .semibold))
-                .foregroundStyle(strong ? MorePalette.primaryText : MorePalette.secondaryText)
+                .foregroundStyle(strong ? FSColor.text : FSColor.secondary)
             Spacer(minLength: 0)
             Text(verbatim: value)
                 .font(.subheadline.weight(strong ? .heavy : .bold))
@@ -188,14 +183,14 @@ struct ZakatView: View {
             Text("This is an estimate of 2.5% of net zakatable wealth. It does not check the nisab threshold yet.")
             Text("Ask a scholar about your situation.")
             Text("Nothing you type here is saved or sent anywhere.")
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
         }
         .font(.footnote.weight(.semibold))
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+        .fsPanel(cornerRadius: FSRadius.medium)
     }
 
     private var clearButton: some View {
@@ -206,8 +201,8 @@ struct ZakatView: View {
             Label("Clear all amounts", systemImage: "arrow.counterclockwise")
                 .font(.subheadline.weight(.heavy))
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
-                .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+                .fsPanel(cornerRadius: FSRadius.medium)
+                .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier("zakatClear")

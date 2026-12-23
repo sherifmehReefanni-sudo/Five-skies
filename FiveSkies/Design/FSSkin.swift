@@ -123,6 +123,48 @@ extension FSSkin {
     var onSuccess: Color { Color(hex: palette.onSuccess) }
 }
 
+/// The colours of a hero card. Worked out from the skin's own tokens, so a hero never brings in a
+/// colour of its own, and kept as values so tests can check contrast.
+struct FSHeroPalette: Equatable {
+    let top: UInt32
+    let bottom: UInt32
+    let text: UInt32
+    let secondary: UInt32
+    let mark: UInt32
+    let onMark: UInt32
+    let line: UInt32
+    let lineOpacity: Double
+}
+
+extension FSPalette {
+    /// Iznik: a cobalt field with white line work. Mihrab: night ink warmed by the gold, gold line work.
+    var hero: FSHeroPalette {
+        let isLight = FSContrast.luminance(ground) > 0.5
+        if isLight {
+            return FSHeroPalette(
+                top: accent,
+                bottom: FSContrast.blend(text, over: accent, opacity: 0.45),
+                text: onAccent,
+                secondary: FSContrast.blend(onAccent, over: accent, opacity: 0.88),
+                mark: onAccent,
+                onMark: accent,
+                line: onAccent,
+                lineOpacity: 0.19
+            )
+        }
+        return FSHeroPalette(
+            top: FSContrast.blend(accent, over: panel, opacity: 0.06),
+            bottom: panel,
+            text: text,
+            secondary: FSContrast.blend(text, over: secondary, opacity: 0.5),
+            mark: accent,
+            onMark: onAccent,
+            line: accent,
+            lineOpacity: 0.26
+        )
+    }
+}
+
 /// WCAG contrast maths on 0xRRGGBB values.
 enum FSContrast {
     /// Relative luminance, 0 for black to 1 for white.
@@ -157,6 +199,8 @@ enum FSContrast {
 
 /// One scale for corner radius, used by every converted card.
 enum FSRadius {
+    /// Marks smaller than a control: legend swatches and chart bars. Not for cards.
+    static let mark: CGFloat = 3
     /// Chips, small buttons, thumbnails.
     static let small: CGFloat = 12
     /// Cards and rows.

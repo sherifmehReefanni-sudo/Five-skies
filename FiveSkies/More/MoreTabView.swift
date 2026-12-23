@@ -1,129 +1,114 @@
 import SwiftUI
 
-/// The You tab (the earlier More tab, same screen and identifiers): every tool in the app in three
-/// short groups, with the tip row under App. Drawn on the skin ground.
+/// The You tab (the earlier More tab, same identifiers): one hero with today's prayers and the
+/// reading place, then every tool in the app as quiet rows in three short groups, and the tip row.
 struct MoreTabView: View {
     @State private var showsTipJar = false
-    /// Turns true on first appearance to play the tile entrance once.
+    @State private var showsGallery = false
+    /// The launch argument opens the gallery once, not again on the way back from it.
+    @State private var didOpenGallery = false
+    /// Turns true on first appearance to play the entrance once.
     @State private var revealed = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(FirstNameStore.storageKey) private var storedName: String = ""
+    @Environment(\.appClock) private var clock
+    @Namespace private var zoom
 
     init() {}
-
-    /// Three tiles a row, or two when three would leave one tile alone on the last row.
-    /// One a row at the accessibility text sizes, so no title is cut off.
-    private func columns(for group: MoreGroup) -> [GridItem] {
-        let count = typeSize.isAccessibilitySize ? 1 : group.columnCount
-        return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    ShellScreenTitle(text: "You", identifier: "moreTitle")
-                        .padding(.horizontal, 4)
-
+                VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        FSScreenTitle("You", line: greeting, identifier: "moreTitle")
+                            .padding(.horizontal, 4)
+                        YouHero(zoom: zoom)
+                    }
                     ForEach(MoreGroup.allCases) { group in
                         section(for: group)
                     }
+                    if OwnerMode.isOn {
+                        galleryRow
+                    }
                 }
+                .buttonStyle(FSRowButtonStyle())
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
                 .padding(.bottom, 24)
+                .riseIn(revealed: revealed, delay: 0, distance: 12, duration: 0.4)
             }
-            .background(FSColor.ground.ignoresSafeArea())
+            .fsGround()
+            .fsScreenTitle("You")
             .miniPlayer()
             .onAppear {
                 revealed = true
+                if FSGalleryLaunch.isRequested(), !didOpenGallery {
+                    didOpenGallery = true
+                    showsGallery = true
+                }
             }
-            .navigationTitle("You")
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showsGallery) {
+                FSGallery()
+            }
             .sheet(isPresented: $showsTipJar) {
                 TipJarView()
             }
         }
     }
 
+    /// "Good evening, Yusuf" when a name is stored on this iPhone, nothing otherwise.
+    private var greeting: String? {
+        GreetingText.make(firstName: storedName, now: clock.now(), timeZone: .current)
+    }
+
     private func section(for group: MoreGroup) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(group.title)
-                .fsSectionHeader()
-                .padding(.horizontal, 4)
-                .accessibilityIdentifier("moreGroup-\(group.rawValue)")
-
-            LazyVGrid(columns: columns(for: group), spacing: 10) {
-                ForEach(group.tiles) { tool in
-                    tile(for: tool)
-                        .riseIn(
-                            revealed: revealed,
-                            delay: 0.035 * Double(MoreGroup.position(of: tool)),
-                            distance: 12,
-                            duration: 0.4
-                        )
-                }
-            }
-
+        VStack(alignment: .leading, spacing: 16) {
+            rows(for: group)
             if group.showsSupportRow {
                 supportRow
             }
         }
     }
 
-    private func tile(for tool: MoreTool) -> some View {
-        NavigationLink {
-            tool.destination
-                .miniPlayer()
-        } label: {
-            MoreTile(tool: tool)
+    private func rows(for group: MoreGroup) -> some View {
+        FSRowGroup(group.title, identifier: "moreGroup-\(group.rawValue)") {
+            ForEach(group.tiles) { tool in
+                NavigationLink {
+                    tool.destination
+                        .miniPlayer()
+                } label: {
+                    FSRow(tool.title, symbol: tool.symbol)
+                }
+                .accessibilityLabel(Text(tool.title))
+                .accessibilityIdentifier("moreTile-\(tool.rawValue)")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(tool.title))
-        .accessibilityIdentifier("moreTile-\(tool.rawValue)")
     }
 
-    /// The row's button carries `supportRow`; the earlier `moreSupport` identifier stays on a
-    /// container around it.
+    /// Calm on purpose: a row like the others, last on the screen. The button carries `supportRow`;
+    /// the earlier `moreSupport` identifier stays on a container around it.
     private var supportRow: some View {
-        VStack(spacing: 0) {
-            supportButton
+        FSRowGroup {
+            Button {
+                showsTipJar = true
+            } label: {
+                FSRow("Support this app", symbol: "heart", line: "Free forever. No ads. Tips keep it running.")
+            }
+            .accessibilityIdentifier("supportRow")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("moreSupport")
     }
 
-    private var supportButton: some View {
-        Button {
-            showsTipJar = true
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Support this app")
-                        .font(.headline.weight(.heavy))
-                    Text("Free forever. No ads. Tips keep it running.")
-                        .font(.caption.weight(.semibold))
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.body.weight(.bold))
-                    .accessibilityHidden(true)
+    /// The owner's builds only (Xcode and TestFlight); App Store builds never show it.
+    private var galleryRow: some View {
+        FSRowGroup {
+            Button {
+                showsGallery = true
+            } label: {
+                FSRow("Components", symbol: "square.on.circle", line: "Every shared piece on one screen. For the owner.")
             }
-            .foregroundStyle(FSColor.onAccent)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .fill(FSColor.accent)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .strokeBorder(FSColor.hairline, lineWidth: 1)
-            )
+            .accessibilityIdentifier("moreGallery")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("supportRow")
     }
 }
 
@@ -143,7 +128,7 @@ enum MoreGroup: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The tiles in this group, in display order.
+    /// The tools in this group, in display order.
     var tiles: [MoreTool] {
         switch self {
         case .prayer: return [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih]
@@ -152,42 +137,23 @@ enum MoreGroup: String, CaseIterable, Identifiable {
         }
     }
 
-    /// How many tiles go on a row in this group.
-    var columnCount: Int {
-        MoreGroup.columnCount(forTileCount: tiles.count)
-    }
-
-    /// Three a row. When that would leave a single tile on the last row and the tiles pair up
-    /// evenly (four tiles, for example), two a row instead.
-    static func columnCount(forTileCount count: Int) -> Int {
-        if count % 3 == 1 && count % 2 == 0 {
-            return 2
-        }
-        return 3
-    }
-
-    /// The tip row sits under the App tiles.
+    /// The tip row sits under the App rows.
     var showsSupportRow: Bool {
         self == .app
     }
 
-    /// Every tile in the order it is shown on screen.
+    /// Every tool in the order it is shown on screen.
     static var orderedTools: [MoreTool] {
         allCases.flatMap { $0.tiles }
     }
 
-    /// The group a tile belongs to. Every tile is in exactly one (checked by DeclutterTests).
+    /// The group a tool belongs to. Every tool is in exactly one (checked by DeclutterTests).
     static func group(of tool: MoreTool) -> MoreGroup {
         allCases.first { $0.tiles.contains(tool) } ?? .app
     }
-
-    /// Where a tile comes on screen, counted from 0, for the entrance delay.
-    static func position(of tool: MoreTool) -> Int {
-        orderedTools.firstIndex(of: tool) ?? 0
-    }
 }
 
-/// Every tile on the You screen. Hadith, duas and stories open from Learn, so they have no tile.
+/// Every tool on the You screen. Hadith, duas and stories open from Learn, so they have no row here.
 enum MoreTool: String, CaseIterable, Identifiable {
     case tracker
     case goals
@@ -262,33 +228,5 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .glossary: GlossaryView()
         case .sources: SourcesView()
         }
-    }
-}
-
-private struct MoreTile: View {
-    let tool: MoreTool
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: tool.symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(FSColor.accent)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(FSColor.emphasisFill))
-                .accessibilityHidden(true)
-            Text(tool.title)
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(FSColor.text)
-                .multilineTextAlignment(.center)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
-                .minimumScaleFactor(0.8)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: 84)
-        .fsCard(padding: 0, cornerRadius: MoreMetrics.cardRadius)
-        .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
     }
 }

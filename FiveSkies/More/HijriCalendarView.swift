@@ -87,7 +87,7 @@ struct HijriCalendarView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                MoreScreenTitle(text: "Hijri calendar", identifier: "hijriTitle")
+                FSScreenTitle("Hijri calendar", identifier: "hijriTitle")
                 VStack(spacing: 10) {
                     header(titleDate: titleDate, monthStart: monthStart)
                     weekdayRow
@@ -111,7 +111,7 @@ struct HijriCalendarView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 14)
-                .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+                .fsPanel(cornerRadius: FSRadius.large)
 
                 detailCard(for: detailDate, rules: rules, isToday: math.gregorian.isDate(detailDate, inSameDayAs: now))
 
@@ -128,16 +128,16 @@ struct HijriCalendarView: View {
                     }
                 }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 8)
             }
-            .foregroundStyle(MorePalette.primaryText)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .moreSkyBackground(.calendar)
-        .navigationBarTitleDisplayMode(.inline)
+        .fsGround()
+        .fsScreenTitle("Hijri calendar")
         .sensoryFeedback(.selection, trigger: monthOffset)
     }
 
@@ -162,7 +162,7 @@ struct HijriCalendarView: View {
                         .accessibilityIdentifier("hijriMonthTitle")
                     Text(math.gregorianMonthTitle(for: monthStart))
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .foregroundStyle(FSColor.secondary)
                         .accessibilityIdentifier("gregorianMonthTitle")
                 }
                 .frame(maxWidth: .infinity)
@@ -225,7 +225,7 @@ struct HijriCalendarView: View {
                     .font(.caption.weight(.heavy))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -240,7 +240,7 @@ struct HijriCalendarView: View {
         let isRamadan = HijriNotableDays.isRamadan(cell.date, rules: rules)
         // Ramadan days are tinted as a whole month, so only the other days get a dot.
         let showsDot = cards.contains { $0.kind != .ramadan }
-        let shape = RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
         return Button {
             selectedDate = cell.date
         } label: {
@@ -251,17 +251,17 @@ struct HijriCalendarView: View {
                     .font(.caption2.weight(.semibold))
                     .opacity(0.75)
                 Circle()
-                    .fill(isToday ? MorePalette.ink : MorePalette.gold)
+                    .fill(isToday ? FSColor.onAccent : FSColor.accent)
                     .frame(width: 4, height: 4)
                     .opacity(showsDot ? 1 : 0)
                     .padding(.top, 1)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(isToday ? MorePalette.ink : MorePalette.primaryText)
+            .foregroundStyle(isToday ? FSColor.onAccent : FSColor.text)
             .frame(width: 40, height: 46)
             .background(dayBackground(shape, isToday: isToday, isRamadan: isRamadan))
-            .overlay(shape.strokeBorder(MorePalette.gold, lineWidth: isSelected && !isToday ? 1.5 : 0))
+            .overlay(shape.strokeBorder(FSColor.accent, lineWidth: isSelected && !isToday ? 1.5 : 0))
             .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(Rectangle())
         }
@@ -276,7 +276,7 @@ struct HijriCalendarView: View {
     @ViewBuilder
     private func dayBackground(_ shape: RoundedRectangle, isToday: Bool, isRamadan: Bool) -> some View {
         if isToday {
-            shape.fsFill(MorePalette.goldGradient, shadow: MorePalette.gold.opacity(0.4), radius: 10, y: 6)
+            shape.fill(FSColor.accent)
         } else if isRamadan {
             shape.fill(FSColor.emphasisFill)
         } else {
@@ -296,23 +296,23 @@ struct HijriCalendarView: View {
     private var legend: some View {
         FSAdaptiveStack(spacing: 14, stackedSpacing: 4) {
             legendItem("Today") {
-                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.goldGradient)
+                RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous).fill(FSColor.accent)
             }
             legendItem("Ramadan") {
-                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous)
                     .fill(FSColor.emphasisFill)
                     .overlay(
-                        RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous)
+                        RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous)
                             .strokeBorder(FSColor.hairline, lineWidth: 1)
                     )
             }
             legendItem("Notable day") {
-                Circle().fill(MorePalette.gold).padding(3)
+                Circle().fill(FSColor.accent).padding(3)
             }
             Spacer(minLength: 0)
         }
         .font(.caption2.weight(.semibold))
-        .foregroundStyle(MorePalette.secondaryText)
+        .foregroundStyle(FSColor.secondary)
         .fsOneLine(minimumScale: 0.75)
         .padding(.horizontal, 4)
         .padding(.top, 2)
@@ -334,7 +334,7 @@ struct HijriCalendarView: View {
         let cards = HijriNotableDays.cards(on: date, rules: rules)
         let hijriText = RamadanCalendar(timeZone: math.gregorian.timeZone).hijriDateText(for: adjusted(date))
         return VStack(alignment: .leading, spacing: 6) {
-            MoreCaption(text: isToday ? "Today" : "Selected day")
+            Text(isToday ? "Today" : "Selected day").fsEyebrow()
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: hijriText)
                 .fsDisplayFont(size: 24, relativeTo: .title2)
@@ -342,13 +342,13 @@ struct HijriCalendarView: View {
                 .accessibilityIdentifier("hijriDetailHijri")
             Text(Self.fullDateFormatter(math.gregorian).string(from: date))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityIdentifier("hijriDetailGregorian")
             ForEach(cards) { card in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: card.symbol)
                         .font(.footnote.weight(.bold))
-                        .foregroundStyle(MorePalette.gold)
+                        .foregroundStyle(FSColor.accent)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(card.title)
@@ -358,7 +358,7 @@ struct HijriCalendarView: View {
                         if let subtitle = card.subtitle, isToday || subtitle == DayCardRules.calculatedDateNote || card.kind == .ramadan {
                             Text(subtitle)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(MorePalette.secondaryText)
+                                .foregroundStyle(FSColor.secondary)
                         }
                     }
                 }
@@ -368,7 +368,7 @@ struct HijriCalendarView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+        .fsPanel(cornerRadius: FSRadius.medium)
         .animation(motionEnabled ? .easeOut(duration: 0.2) : nil, value: date)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hijriDetail")
@@ -389,7 +389,7 @@ struct HijriCalendarView: View {
                     FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 10, stackedSpacing: 2) {
                         Image(systemName: row.card.symbol)
                             .font(.footnote.weight(.bold))
-                            .foregroundStyle(MorePalette.gold)
+                            .foregroundStyle(FSColor.accent)
                             .frame(minWidth: 22)
                             .accessibilityHidden(true)
                         Text(row.title)
@@ -398,7 +398,7 @@ struct HijriCalendarView: View {
                         Spacer(minLength: 0)
                         Text(math.gregorianDayTitle(for: row.date))
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                     }
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -409,7 +409,7 @@ struct HijriCalendarView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+        .fsPanel(cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hijriNotable")
     }

@@ -112,6 +112,8 @@ struct IntroOverlay: ViewModifier {
         content
             // The sky behind rests, and its first shooting star waits, until the moment is over.
             .ambientMotionPaused(stage != .gone)
+            // The intro is light in the light skin, so the clock stays dark until the sky shows.
+            .fsStatusBarCovered(stage != .gone)
             .overlay {
                 if stage != .gone {
                     IntroView(

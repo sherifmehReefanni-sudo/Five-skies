@@ -28,7 +28,7 @@ struct AppPreferencesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ShellScreenTitle(text: "Settings and backup", identifier: "preferencesTitle")
+                FSScreenTitle("Settings and backup", identifier: "preferencesTitle")
 
                 Text("Your name")
                     .fsSectionHeader()
@@ -66,7 +66,7 @@ struct AppPreferencesView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(FSColor.ground.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
+        .fsScreenTitle("Settings and backup")
         .onAppear(perform: refreshBackupDate)
         .sensoryFeedback(.success, trigger: successCount)
         .confirmationDialog("Restore from backup?", isPresented: $confirmsRestore, titleVisibility: .visible) {

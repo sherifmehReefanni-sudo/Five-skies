@@ -417,6 +417,8 @@ private struct TodayScreen: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
+            // The clock is light while this sky is behind it, and dark once it has scrolled away.
+            .fsSkyBehindStatusBar(foot: TodayHeroLayout.tileStripHeight + TodayHeroLayout.archRowHeight)
         }
     }
 

@@ -321,8 +321,9 @@ private struct PrayerPauseWiring: ViewModifier {
 }
 
 extension View {
-    /// The tab bar in the current skin, always visible: night ink in Mihrab, white in Iznik.
-    /// Applied to the content inside each tab, where these modifiers take effect.
+    /// The tab bar of the system. From iOS 26 on that is its own glass, left alone, with the content
+    /// softened where it runs under a bar. Before, a bar in the skin: night ink in Mihrab, white in
+    /// Iznik. Applied to the content inside each tab, where these modifiers take effect.
     func skinTabBar() -> some View {
         modifier(SkinTabBar())
     }
@@ -332,17 +333,23 @@ private struct SkinTabBar: ViewModifier {
     @Environment(\.fsSkin) private var skin
 
     func body(content: Content) -> some View {
-        content
-            .toolbarBackground(.visible, for: .tabBar)
-            .toolbarBackground(
-                skin.isDark ? Color(hex: skin.palette.ground, opacity: 0.94) : skin.panel,
-                for: .tabBar
-            )
-            .toolbarColorScheme(skin.isDark ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
+        if #available(iOS 26.0, *) {
+            // No background and no colour scheme of ours here: they would stand in for the glass.
+            content.scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+        } else {
+            content
+                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarBackground(
+                    skin.isDark ? Color(hex: skin.palette.ground, opacity: 0.94) : skin.panel,
+                    for: .tabBar
+                )
+                .toolbarColorScheme(skin.isDark ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
+        }
     }
 }
 
-/// The selected tab bar item takes the skin's accent: gold in Mihrab, cobalt in Iznik.
+/// The selected tab bar item takes the skin's accent: gold in Mihrab, cobalt in Iznik. The colour
+/// scheme of the window, which follows the skin too, does the rest of the bar.
 private struct SkinTabSelectionTint: ViewModifier {
     @Environment(\.fsSkin) private var skin
 

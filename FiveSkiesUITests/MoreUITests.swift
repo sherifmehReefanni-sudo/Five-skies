@@ -17,7 +17,12 @@ final class MoreUITests: XCTestCase {
 
         let trackerTile = app.buttons["moreTile-tracker"]
         XCTAssertTrue(trackerTile.waitForExistence(timeout: 10), "More grid did not appear")
+        XCTAssertTrue(app.buttons["youHeroPrayers"].exists, "The hero does not show today's prayers")
+        XCTAssertTrue(app.buttons["youHeroPlace"].exists, "The hero has no way to the Quran")
         attachScreenshot(named: "more")
+        for tool in ["preferences", "glossary", "sources", "give", "mosques", "halal", "themes", "ramadan"] {
+            XCTAssertTrue(app.buttons["moreTile-\(tool)"].exists, "\(tool) is not on You any more")
+        }
 
         openTool(app, tile: "moreTile-tracker", title: "trackerTitle", screenshot: "tracker")
         scrollToTrackerHistory(app)
@@ -44,12 +49,42 @@ final class MoreUITests: XCTestCase {
 
         openTool(app, tile: "moreTile-hijriCalendar", title: "hijriTitle", screenshot: "hijri-calendar")
         goBack(app)
+
+        // The end of the list: the last tools and the calm support row.
+        let support = app.buttons["supportRow"]
+        XCTAssertTrue(support.waitForExistence(timeout: 10), "Support row did not appear")
+        app.scrollUntilHittable(support)
+        attachScreenshot(named: "more-lower")
+    }
+
+    @MainActor
+    func testTheHeroOpensTheTrackerAndTheQuran() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSContinueSample", "-FSOpenTab", "you"]
+        app.launch()
+
+        let prayers = app.buttons["youHeroPrayers"]
+        XCTAssertTrue(prayers.waitForExistence(timeout: 20), "The hero did not appear")
+        attachScreenshot(named: "you-hero-place")
+        prayers.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["trackerTitle"].waitForExistence(timeout: 10),
+            "The arches did not open the tracker"
+        )
+        goBack(app)
+
+        app.buttons["youHeroPlace"].tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["readerTitle"].waitForExistence(timeout: 20),
+            "The place did not open the reader"
+        )
     }
 
     @MainActor
     private func openTool(_ app: XCUIApplication, tile identifier: String, title: String, screenshot: String?) {
         let tile = app.buttons[identifier]
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "\(identifier) did not appear")
+        app.scrollUntilHittable(tile)
         tile.tap()
         let heading = app.descendants(matching: .any)[title]
         XCTAssertTrue(heading.waitForExistence(timeout: 10), "\(title) did not appear")
@@ -95,5 +130,19 @@ final class MoreUITests: XCTestCase {
         let predicate = NSPredicate(format: "value == %@", value)
         let valueMatches = expectation(for: predicate, evaluatedWith: element)
         wait(for: [valueMatches], timeout: 10)
+    }
+}
+
+extension XCUIApplication {
+    /// Brings a row of a long screen where it can be tapped: up first, then back down for one that
+    /// is above. The tab bar covers the foot of the screen, so a row under it does not count.
+    @MainActor
+    func scrollUntilHittable(_ element: XCUIElement, swipes limit: Int = 6) {
+        for _ in 0..<limit where !element.isHittable {
+            swipeUp(velocity: .slow)
+        }
+        for _ in 0..<(limit * 2) where !element.isHittable {
+            swipeDown(velocity: .slow)
+        }
     }
 }

@@ -55,6 +55,7 @@ struct AdhanPlayerView: View {
     var body: some View {
         ZStack {
             SkyView(phase: phase)
+                .fsLightStatusBar()
             SkyLegibilityScrim(phase: phase)
 
             VStack(spacing: 0) {

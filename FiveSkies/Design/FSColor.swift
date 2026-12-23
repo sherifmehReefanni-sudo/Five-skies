@@ -25,6 +25,11 @@ enum FSColor {
     static let arabic = dynamic { $0.arabicText }
     /// Error and warning text.
     static let error = dynamic { $0.error }
+    /// The fill of a done mark (`FSCheck`, `FSProgressRing`), and the glyph drawn on it.
+    static let success = dynamic { $0.success }
+    static let onSuccess = dynamic { $0.onSuccess }
+    /// Small text and symbols that say "done": readable at caption size, unlike `success`.
+    static let done = dynamic { $0.accentSmallText }
     /// Hairlines and card strokes.
     static let hairline = Color(UIColor { traits in
         let palette = FSColor.palette(for: traits)
@@ -34,6 +39,21 @@ enum FSColor {
     static let onSky = Color.white
     /// Supporting text drawn on a sky.
     static let onSkySecondary = Color.white.opacity(0.84)
+
+    // On an `FSHeroCard`.
+    /// The hero's own ground, top and bottom.
+    static let heroTop = dynamic { $0.hero.top }
+    static let heroBottom = dynamic { $0.hero.bottom }
+    static let heroText = dynamic { $0.hero.text }
+    static let heroSecondary = dynamic { $0.hero.secondary }
+    /// Filled marks and the button on a hero, and what is drawn on them.
+    static let heroMark = dynamic { $0.hero.mark }
+    static let onHeroMark = dynamic { $0.hero.onMark }
+    /// The line work of the art, already faint enough for text to cross it.
+    static let heroLine = Color(UIColor { traits in
+        let hero = FSColor.palette(for: traits).hero
+        return UIColor(Color(hex: hero.line, opacity: hero.lineOpacity))
+    })
 
     static func palette(for traits: UITraitCollection) -> FSPalette {
         traits.userInterfaceStyle == .light ? FSSkin.iznik.palette : FSSkin.mihrab.palette

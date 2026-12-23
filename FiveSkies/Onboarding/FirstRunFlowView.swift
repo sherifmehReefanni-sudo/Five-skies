@@ -43,6 +43,7 @@ struct FirstRunFlowView: View {
                     .id(page)
                     .transition(.opacity)
             }
+            .fsLightStatusBar()
             VStack(spacing: 0) {
                 HStack {
                     Spacer()

@@ -41,6 +41,7 @@ struct QiblaTabView: View {
             requestLocation: requestLocation,
             onDone: onDone
         )
+            .fsLightStatusBar()
             .onAppear {
                 if requestsLocation {
                     location.start()

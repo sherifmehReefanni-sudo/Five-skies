@@ -266,7 +266,6 @@ struct ShareCardView: View {
                     .accessibilityIdentifier("shareCardDone")
                 }
             }
-            .toolbarBackground(FSColor.ground, for: .navigationBar)
         }
         .sheet(item: $shareImage) { item in
             QuranActivityView(items: [item.image])

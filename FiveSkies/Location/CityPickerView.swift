@@ -98,7 +98,7 @@ struct CityPickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ShellScreenTitle(text: PlaceStatusText.pickerTitle, identifier: "cityPickerTitle")
+                FSScreenTitle(PlaceStatusText.pickerTitle, identifier: "cityPickerTitle")
 
                 Text(PlaceStatusText.intro)
                     .font(.subheadline.weight(.semibold))
@@ -130,7 +130,7 @@ struct CityPickerView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(FSColor.ground.ignoresSafeArea())
         .foregroundStyle(FSColor.text)
-        .navigationBarTitleDisplayMode(.inline)
+        .fsScreenTitle(PlaceStatusText.pickerTitle)
         .task {
             hasList = await PlaceNameProvider.shared.hasCityList()
         }
