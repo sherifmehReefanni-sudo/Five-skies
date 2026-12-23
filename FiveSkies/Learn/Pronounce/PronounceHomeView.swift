@@ -18,15 +18,13 @@ enum PronounceLastAyah {
 /// Pushed inside the Learn tab's NavigationStack, so it has no stack of its own.
 struct PronounceHomeView: View {
     let data: QuranData
-    let pauseRecitation: (() -> Void)?
 
     @AppStorage(PronounceLastAyah.suraKey) private var savedSura = 1
     @AppStorage(PronounceLastAyah.ayahKey) private var savedAyah = 1
     @State private var practising: Ayah?
 
-    init(data: QuranData, pauseRecitation: (() -> Void)? = nil) {
+    init(data: QuranData) {
         self.data = data
-        self.pauseRecitation = pauseRecitation
     }
 
     private var place: (sura: Int, ayah: Int) {
@@ -59,7 +57,6 @@ struct PronounceHomeView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         QuranAyahWithAids(ayah: ayah, lineLimit: 4, showsNotice: true)
                         Button {
-                            pauseRecitation?()
                             practising = ayah
                         } label: {
                             Label(PronounceText.entryLabel, systemImage: PronounceCardModel.learn.symbol)
@@ -88,8 +85,7 @@ struct PronounceHomeView: View {
                 title: AyahToolbarText.title(
                     suraName: data.sura(ayah.sura)?.transliteratedName ?? "Surah \(ayah.sura)",
                     ayah: ayah.number
-                ),
-                pauseRecitation: pauseRecitation
+                )
             )
             .presentationDetents([.large])
         }

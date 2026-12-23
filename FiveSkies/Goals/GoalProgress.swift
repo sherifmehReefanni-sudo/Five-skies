@@ -80,11 +80,6 @@ enum GoalKind: String, Codable, CaseIterable, Identifiable {
         case .dhikrWeek: return 50
         }
     }
-
-    /// Goals the user logs by hand rather than from the tracker or the Tasbih.
-    var isManual: Bool {
-        self == .nightPrayer || self == .custom
-    }
 }
 
 /// One personal goal, stored on the device.

@@ -133,10 +133,19 @@ final class NarrationBackgroundBridge: AudioClient {
     }
 
     func audioOutputRemoved() {
-        player?.pause()
+        if state == .idle {
+            audioPause()
+        } else {
+            player?.pause()
+        }
     }
 
     func audioCommand(_ command: AudioCommand) {
+        if command == .stop {
+            // Also between two items of a queue.
+            audioStop()
+            return
+        }
         guard let player, player.state != .idle else { return }
         switch command {
         case .play:
@@ -157,9 +166,7 @@ final class NarrationBackgroundBridge: AudioClient {
             } else {
                 readPreviousPart()
             }
-        case .stop:
-            player.stop()
-        case .skip, .seek:
+        case .stop, .skip, .seek:
             break
         }
     }

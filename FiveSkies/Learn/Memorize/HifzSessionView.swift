@@ -110,6 +110,8 @@ struct HifzSessionView: View {
         .onDisappear {
             releasePlayer()
         }
+        // It plays and stops the recitation itself, so the mini player stays away.
+        .ownAudioControls(.recitation)
         .onChange(of: player.isWaitingForListener) { _, waiting in
             playerStoppedAfterAyah(waiting)
         }

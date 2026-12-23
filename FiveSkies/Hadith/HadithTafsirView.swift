@@ -97,7 +97,6 @@ struct HadithTafsirSurahView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithTafsirScreen")
-        .narrationQueueBar(for: listenQueueID)
         .task(id: request) {
             await load()
         }
@@ -133,8 +132,8 @@ struct HadithTafsirSurahView: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("hadithTafsirChapter-\(section.id)")
                 }
-                ForEach(Array(section.hadiths.enumerated()), id: \.offset) { offset, hadith in
-                    hadithRow(hadith, index: section.firstIndex + offset)
+                ForEach(section.rows) { row in
+                    hadithRow(row.hadith, index: row.index)
                 }
             }
         }

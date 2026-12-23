@@ -261,22 +261,4 @@ enum NotificationHorizon {
         guard perDay > 0, slots > 0 else { return 0 }
         return (slots + perDay - 1) / perDay + 1
     }
-
-    /// One date inside each of `count` calendar days, today first. Noon is used so that a
-    /// clock change (daylight saving) can never skip a day or give the same day twice.
-    static func dates(from now: Date, count: Int, calendar: Calendar) -> [Date] {
-        guard count > 0 else { return [] }
-        let start = calendar.startOfDay(for: now)
-        var result: [Date] = []
-        var seen: Set<String> = []
-        for offset in 0..<count {
-            guard let dayStart = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
-            let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: dayStart) ?? dayStart
-            let key = NotificationPlan.dayKey(for: noon, calendar: calendar)
-            guard !seen.contains(key) else { continue }
-            seen.insert(key)
-            result.append(noon)
-        }
-        return result
-    }
 }

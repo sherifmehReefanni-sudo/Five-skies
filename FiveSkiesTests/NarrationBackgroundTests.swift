@@ -3,60 +3,11 @@ import XCTest
 @testable import FiveSkies
 
 // Background narration (FiveSkies/Narration/NarrationBackground*.swift): the lock screen text,
-// who owns the remote commands, and the bridge with silent stand-ins for iOS.
+// and the bridge to the audio coordinator with silent stand-ins for iOS.
 // Every text is a placeholder. No story text and no religious text.
 
 private func backgroundSegments(_ count: Int) -> [NarrationSegment] {
     (0..<count).map { NarrationSegment(id: "segment-\($0)", text: "Placeholder paragraph number \($0).") }
-}
-
-@MainActor
-private final class RecordingSession: NarrationBackgroundSessionControlling {
-    var onEvent: (@MainActor (NarrationBackgroundSessionEvent) -> Void)?
-    var activateCount = 0
-    var deactivateCount = 0
-    var isObserving = false
-
-    @discardableResult
-    func activate() -> Bool {
-        activateCount += 1
-        return true
-    }
-
-    func deactivate(stillUnused: @escaping @MainActor () -> Bool) {
-        deactivateCount += 1
-    }
-
-    func startObserving() {
-        isObserving = true
-    }
-
-    func stopObserving() {
-        isObserving = false
-    }
-}
-
-@MainActor
-private final class RecordingNowPlaying: NarrationBackgroundNowPlayingPublishing {
-    var onCommand: (@MainActor (NarrationBackgroundCommand) -> Void)?
-    var isConnected = false
-    var connectCount = 0
-    var disconnects: [[Bool]] = []
-    var published: [NarrationBackgroundNowPlayingInfo] = []
-
-    func connect() {
-        isConnected = true
-        connectCount += 1
-    }
-
-    func disconnect(keepsSharedCommands: Bool, keepsInfo: Bool) {
-        isConnected = false
-        disconnects.append([keepsSharedCommands, keepsInfo])
-    }
-
-    func publish(_ info: NarrationBackgroundNowPlayingInfo) {
-        published.append(info)
-    }
 }
 
 final class NarrationBackgroundNowPlayingTests: XCTestCase {
@@ -175,270 +126,166 @@ final class NarrationBackgroundNowPlayingTests: XCTestCase {
     }
 }
 
-final class NarrationBackgroundOwnershipTests: XCTestCase {
-    func testWhoeverIsPlayingOwnsTheCommands() {
-        XCTAssertEqual(NarrationBackgroundOwnership.owner(narrationActive: true, recitationLoaded: false), .narration)
-        XCTAssertEqual(NarrationBackgroundOwnership.owner(narrationActive: true, recitationLoaded: true), .narration)
-        XCTAssertEqual(NarrationBackgroundOwnership.owner(narrationActive: false, recitationLoaded: true), .recitation)
-        XCTAssertEqual(NarrationBackgroundOwnership.owner(narrationActive: false, recitationLoaded: false), .nobody)
-    }
-
-    func testNarrationClosesALoadedRecitationBeforeTakingOver() {
-        XCTAssertTrue(NarrationBackgroundOwnership.closesRecitation(recitationLoaded: true))
-        XCTAssertFalse(NarrationBackgroundOwnership.closesRecitation(recitationLoaded: false))
-    }
-
-    func testReleaseLeavesTheRecitationsThingsAlone() {
-        let handedOver = NarrationBackgroundOwnership.release(recitationLoaded: true)
-        XCTAssertTrue(handedOver.keepsSharedCommands)
-        XCTAssertTrue(handedOver.keepsInfo)
-        XCTAssertFalse(handedOver.deactivatesSession)
-
-        let ended = NarrationBackgroundOwnership.release(recitationLoaded: false)
-        XCTAssertFalse(ended.keepsSharedCommands)
-        XCTAssertFalse(ended.keepsInfo)
-        XCTAssertTrue(ended.deactivatesSession)
-    }
-
-    func testCommandsOnlyCountForTheOwner() {
-        for command in NarrationBackgroundCommand.allCases {
-            XCTAssertTrue(NarrationBackgroundOwnership.accepts(command, owner: .narration))
-            XCTAssertFalse(NarrationBackgroundOwnership.accepts(command, owner: .recitation))
-            XCTAssertFalse(NarrationBackgroundOwnership.accepts(command, owner: .nobody))
-        }
-    }
-
-    func testInterruptionRules() {
-        XCTAssertTrue(NarrationBackgroundInterruption.wasReading(isPlaying: true, secondsSincePause: nil))
-        XCTAssertTrue(NarrationBackgroundInterruption.wasReading(isPlaying: false, secondsSincePause: 0.1))
-        XCTAssertFalse(NarrationBackgroundInterruption.wasReading(isPlaying: false, secondsSincePause: 30))
-        XCTAssertFalse(NarrationBackgroundInterruption.wasReading(isPlaying: false, secondsSincePause: nil))
-
-        XCTAssertTrue(NarrationBackgroundInterruption.resumes(systemSaysResume: true, wasReading: true, isPaused: true))
-        XCTAssertFalse(NarrationBackgroundInterruption.resumes(systemSaysResume: false, wasReading: true, isPaused: true))
-        XCTAssertFalse(NarrationBackgroundInterruption.resumes(systemSaysResume: true, wasReading: false, isPaused: true))
-        XCTAssertFalse(NarrationBackgroundInterruption.resumes(systemSaysResume: true, wasReading: true, isPaused: false))
-    }
-}
-
+@MainActor
 final class NarrationBackgroundBridgeTests: XCTestCase {
     private static let suiteName = "NarrationBackgroundBridgeTests"
 
     @MainActor
     private final class Harness {
         let player: NarrationPlayer
-        let engine: SilentNarrationEngine
-        let session: RecordingSession
-        let nowPlaying: RecordingNowPlaying
+        let engine = SilentNarrationEngine()
+        let stage = AudioStage()
         var clock: TimeInterval = 100
-        var bridge: NarrationBackgroundBridge?
+        private(set) var bridge: NarrationBackgroundBridge?
 
         init(suiteName: String) {
             let defaults = UserDefaults(suiteName: suiteName)!
             defaults.removePersistentDomain(forName: suiteName)
-            let silent = SilentNarrationEngine()
-            engine = silent
-            session = RecordingSession()
-            nowPlaying = RecordingNowPlaying()
             player = NarrationPlayer(
-                engine: silent,
+                engine: engine,
                 defaults: defaults,
                 voiceSource: {
                     [NarrationVoiceDescriptor(identifier: "a.basic", name: "Voice", language: "en-US", quality: .basic)]
                 },
                 preferredLanguages: { ["en-US"] }
             )
-        }
-
-        func connect() -> NarrationBackgroundBridge {
-            let made = NarrationBackgroundBridge(
+            bridge = NarrationBackgroundBridge(
                 player: player,
-                session: session,
-                nowPlaying: nowPlaying,
+                coordinator: stage.coordinator,
                 uptime: { [weak self] in self?.clock ?? 0 }
             )
-            bridge = made
-            return made
+        }
+
+        var shown: NarrationBackgroundNowPlayingInfo? {
+            stage.lockScreen.shown as? NarrationBackgroundNowPlayingInfo
+        }
+
+        /// A lock screen button.
+        func press(_ command: AudioCommand) {
+            stage.lockScreen.onCommand?(command)
         }
     }
 
-    @MainActor
-    private func makeRecitation() -> ListenPlayer {
-        let suiteName = "NarrationBackgroundBridgeTests.recitation"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        return ListenPlayer(engine: SimulatedEngine(defaultDuration: 300), defaults: defaults)
-    }
-
-    private func recitationItem() -> NowPlayingItem {
-        let reciter = Reciter(id: 7, name: "Test Reciter", style: nil)
-        let audio = ChapterAudio(
-            reciterID: 7,
-            chapter: 1,
-            url: URL(string: "https://example.com/audio/1.mp3")!,
-            durationSeconds: 300
-        )
-        return NowPlayingItem(reciter: reciter, chapter: 1, chapterName: "Chapter 1", audio: audio)
-    }
-
-    @MainActor
-    func testPlayingTakesTheSessionAndCommandsAndStoppingGivesThemBack() {
+    func testPlayingTakesTheSoundAndStoppingGivesItBack() {
         let h = Harness(suiteName: Self.suiteName)
-        let bridge = h.connect()
-        XCTAssertEqual(bridge.owner, .nobody)
-        XCTAssertEqual(h.session.activateCount, 0)
+        XCTAssertNil(h.stage.coordinator.current)
+        XCTAssertEqual(h.stage.session.setups, [])
 
         h.player.play(source: "one", segments: backgroundSegments(3))
-        XCTAssertEqual(bridge.owner, .narration)
-        XCTAssertEqual(h.session.activateCount, 1)
-        XCTAssertTrue(h.session.isObserving)
-        XCTAssertTrue(h.nowPlaying.isConnected)
+        XCTAssertEqual(h.stage.coordinator.current, .narration)
+        XCTAssertEqual(h.stage.session.setups, [.spoken])
+        XCTAssertEqual(h.stage.lockScreen.controls, .narration)
 
         h.player.stop()
-        XCTAssertEqual(bridge.owner, .nobody)
-        XCTAssertFalse(h.session.isObserving)
-        XCTAssertFalse(h.nowPlaying.isConnected)
-        XCTAssertEqual(h.nowPlaying.disconnects, [[false, false]])
-        XCTAssertEqual(h.session.deactivateCount, 1)
+        XCTAssertNil(h.stage.coordinator.current)
+        XCTAssertNil(h.stage.lockScreen.controls)
+        XCTAssertEqual(h.stage.session.deactivateCount, 1)
     }
 
-    @MainActor
+    func testASampleTakesTheSoundOnlyWhileItIsHeard() {
+        let h = Harness(suiteName: Self.suiteName)
+        h.player.playSample(voiceIdentifier: "a.basic")
+        XCTAssertEqual(h.stage.coordinator.current, .narration)
+        h.engine.finish()
+        XCTAssertNil(h.stage.coordinator.current)
+    }
+
+    func testDuringAPhoneCallNothingIsReadAndNothingIsHeld() {
+        let h = Harness(suiteName: Self.suiteName)
+        h.stage.session.allows = false
+        h.player.play(source: "one", segments: backgroundSegments(2))
+        XCTAssertEqual(h.player.state, .idle)
+        XCTAssertEqual(h.player.notice, NarrationPlayer.soundBusyMessage)
+        XCTAssertNil(h.stage.coordinator.current)
+    }
+
     func testLockScreenTextFollowsThePart() async {
         let h = Harness(suiteName: Self.suiteName)
-        _ = h.connect()
         h.player.play(source: "one", segments: backgroundSegments(3))
-        for _ in 0..<200 where h.nowPlaying.published.isEmpty {
+        for _ in 0..<200 where h.shown == nil {
             await Task.yield()
         }
-        XCTAssertEqual(h.nowPlaying.published.last?.segmentIndex, 0)
-        XCTAssertEqual(h.nowPlaying.published.last?.segmentCount, 3)
-        XCTAssertEqual(h.nowPlaying.published.last?.rate, NarrationSpeed.normal.multiplier)
+        XCTAssertEqual(h.shown?.segmentIndex, 0)
+        XCTAssertEqual(h.shown?.segmentCount, 3)
+        XCTAssertEqual(h.shown?.rate, NarrationSpeed.normal.multiplier)
 
         h.engine.finish()
-        for _ in 0..<200 where h.nowPlaying.published.last?.segmentIndex != 1 {
+        for _ in 0..<200 where h.shown?.segmentIndex != 1 {
             await Task.yield()
         }
-        XCTAssertEqual(h.nowPlaying.published.last?.segmentIndex, 1)
+        XCTAssertEqual(h.shown?.segmentIndex, 1)
 
         h.player.pause()
-        for _ in 0..<200 where h.nowPlaying.published.last?.rate != 0 {
+        for _ in 0..<200 where h.shown?.rate != 0 {
             await Task.yield()
         }
-        XCTAssertEqual(h.nowPlaying.published.last?.rate, 0)
+        XCTAssertEqual(h.shown?.rate, 0)
     }
 
-    @MainActor
     func testRemoteCommandsDriveThePlayer() {
         let h = Harness(suiteName: Self.suiteName)
-        let bridge = h.connect()
         h.player.play(source: "one", segments: backgroundSegments(4))
 
-        bridge.perform(.pause)
+        h.press(.pause)
         XCTAssertEqual(h.player.state, .paused)
-        bridge.perform(.play)
+        h.press(.play)
         XCTAssertEqual(h.player.state, .playing)
-        bridge.perform(.toggle)
+        h.press(.toggle)
         XCTAssertEqual(h.player.state, .paused)
-        bridge.perform(.toggle)
+        h.press(.toggle)
         XCTAssertEqual(h.player.state, .playing)
 
-        bridge.perform(.next)
+        h.press(.next)
         XCTAssertEqual(h.player.index, 1)
-        bridge.perform(.next)
+        h.press(.next)
         XCTAssertEqual(h.player.index, 2)
 
         // Well into the part: the previous button reads it again.
         h.clock += 60
-        bridge.perform(.previous)
+        h.press(.previous)
         XCTAssertEqual(h.player.index, 2)
         XCTAssertEqual(h.player.state, .playing)
         // Pressed again at once: the part before.
         h.clock += 1
-        bridge.perform(.previous)
+        h.press(.previous)
         XCTAssertEqual(h.player.index, 1)
 
-        bridge.perform(.stop)
+        h.press(.stop)
         XCTAssertEqual(h.player.state, .idle)
-        XCTAssertEqual(bridge.owner, .nobody)
+        XCTAssertNil(h.stage.coordinator.current)
 
         // Nothing happens once narration has ended.
-        bridge.perform(.play)
+        h.press(.play)
         XCTAssertEqual(h.player.state, .idle)
     }
 
-    @MainActor
     func testPhoneCallPausesAndResumesWhenTheSystemSaysSo() {
         let h = Harness(suiteName: Self.suiteName)
-        _ = h.connect()
         h.player.play(source: "one", segments: backgroundSegments(2))
 
-        h.session.onEvent?(.interruptionBegan)
+        h.stage.session.onEvent?(.interruptionBegan)
         XCTAssertEqual(h.player.state, .paused)
-        h.session.onEvent?(.interruptionEnded(shouldResume: true))
+        h.stage.session.onEvent?(.interruptionEnded(shouldResume: true))
         XCTAssertEqual(h.player.state, .playing)
 
-        h.session.onEvent?(.interruptionBegan)
-        XCTAssertEqual(h.player.state, .paused)
-        h.session.onEvent?(.interruptionEnded(shouldResume: false))
+        h.stage.session.onEvent?(.interruptionBegan)
+        h.stage.session.onEvent?(.interruptionEnded(shouldResume: false))
         XCTAssertEqual(h.player.state, .paused)
     }
 
-    @MainActor
     func testInterruptionWhilePausedByTheListenerDoesNotResume() {
         let h = Harness(suiteName: Self.suiteName)
-        _ = h.connect()
         h.player.play(source: "one", segments: backgroundSegments(2))
         h.player.pause()
-        h.clock += 30
-
-        h.session.onEvent?(.interruptionBegan)
-        h.session.onEvent?(.interruptionEnded(shouldResume: true))
+        h.stage.session.onEvent?(.interruptionBegan)
+        h.stage.session.onEvent?(.interruptionEnded(shouldResume: true))
         XCTAssertEqual(h.player.state, .paused)
     }
 
-    @MainActor
     func testUnpluggingHeadphonesPauses() {
         let h = Harness(suiteName: Self.suiteName)
-        _ = h.connect()
         h.player.play(source: "one", segments: backgroundSegments(2))
-        h.session.onEvent?(.outputDeviceRemoved)
+        h.stage.session.onEvent?(.outputDeviceRemoved)
         XCTAssertEqual(h.player.state, .paused)
-    }
-
-    @MainActor
-    func testNarrationClosesAPausedRecitation() {
-        let h = Harness(suiteName: Self.suiteName)
-        let bridge = h.connect()
-        let recitation = makeRecitation()
-        h.player.attach(recitation: recitation)
-        bridge.attach(recitation: recitation)
-        recitation.play(recitationItem())
-        XCTAssertEqual(recitation.state, .playing)
-
-        h.player.play(source: "one", segments: backgroundSegments(2))
-        XCTAssertEqual(recitation.state, .idle)
-        XCTAssertNil(recitation.item)
-        XCTAssertEqual(h.player.state, .playing)
-        XCTAssertEqual(bridge.owner, .narration)
-    }
-
-    @MainActor
-    func testRecitationStartingTakesOverWithoutLosingItsCommands() async {
-        let h = Harness(suiteName: Self.suiteName)
-        let bridge = h.connect()
-        let recitation = makeRecitation()
-        h.player.attach(recitation: recitation)
-        bridge.attach(recitation: recitation)
-        h.player.play(source: "one", segments: backgroundSegments(2))
-
-        recitation.play(recitationItem())
-        for _ in 0..<200 where h.player.state != .idle {
-            await Task.yield()
-        }
-        XCTAssertEqual(h.player.state, .idle)
-        XCTAssertEqual(recitation.state, .playing)
-        XCTAssertEqual(bridge.owner, .recitation)
-        XCTAssertEqual(h.nowPlaying.disconnects, [[true, true]])
-        XCTAssertEqual(h.session.deactivateCount, 0, "The recitation is using the audio session: do not give it back")
     }
 }

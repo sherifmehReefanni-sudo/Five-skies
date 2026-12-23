@@ -56,7 +56,7 @@ final class LibraryTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
         let store = StoriesStore(fetcher: nil, directory: folder, defaults: defaults, arguments: [])
-        store.noteReached(section: 1, collection: "sample", story: "one")
+        store.noteReached(section: 1, sectionCount: 6, collection: "sample", story: "one")
 
         let key = StoriesRules.storyKey(collection: "sample", story: "two")
         defaults.set([key: 4], forKey: StoriesStore.furthestKey)
@@ -68,12 +68,12 @@ final class LibraryTests: XCTestCase {
         await fulfillment(of: [reloaded], timeout: 5)
         watching.cancel()
 
-        XCTAssertEqual(store.progress(collection: "sample", story: "two"), StoryProgress(furthestSection: 4, isRead: true))
-        XCTAssertNil(store.progress(collection: "sample", story: "one").furthestSection, "the old list is gone")
+        XCTAssertEqual(store.progress(collection: "sample", story: "two", sectionCount: 6), StoryProgress(furthestSection: 4, isRead: true))
+        XCTAssertNil(store.progress(collection: "sample", story: "one", sectionCount: 6).furthestSection, "the old list is gone")
 
         // The next save adds to the restored list and does not write the old one over it.
-        store.noteReached(section: 2, collection: "sample", story: "three")
-        let saved = defaults.dictionary(forKey: StoriesStore.furthestKey) as? [String: Int]
-        XCTAssertEqual(saved?[key], 4)
+        store.noteReached(section: 2, sectionCount: 6, collection: "sample", story: "three")
+        let saved = defaults.dictionary(forKey: StoriesStore.furthestKey) as? [String: [String: Int]]
+        XCTAssertEqual(saved?[key]?[StoriesStore.sectionField], 4)
     }
 }

@@ -113,19 +113,6 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(FSSkin.effective(appearance: .light, systemIsDark: true, arguments: []), .iznik)
     }
 
-    func testAppearanceStoreRoundTrip() throws {
-        let suite = "DesignSystemTests.appearance"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let store = FSAppearanceStore(defaults: defaults)
-        XCTAssertEqual(store.appearance, .auto)
-        store.setAppearance(.light)
-        XCTAssertEqual(store.appearance, .light)
-        defaults.set("nonsense", forKey: FSAppearance.storageKey)
-        XCTAssertEqual(store.appearance, .auto)
-        defaults.removePersistentDomain(forName: suite)
-    }
-
     // MARK: - Scales and ornament layout
 
     func testRadiusAndPaddingScalesHaveThreeRisingSteps() {

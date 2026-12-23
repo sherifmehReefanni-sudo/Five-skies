@@ -80,6 +80,8 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
     private var currentID: ObjectIdentifier?
     /// Kept so the identifier above stays unique while it is read.
     private var current: AVSpeechUtterance?
+    /// Ends a part that iOS accepted but never started, so a story cannot hang on it.
+    private var startWatch: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -115,8 +117,14 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
             utterance.postUtteranceDelay = Self.paragraphPause
         }
         current = utterance
-        currentID = ObjectIdentifier(utterance)
+        let id = ObjectIdentifier(utterance)
+        currentID = id
         synthesizer.speak(utterance)
+        startWatch = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(ListenMeaningText.appleStartLimit * 1_000_000_000))
+            guard !Task.isCancelled, let self, !self.synthesizer.isPaused else { return }
+            self.finished(id)
+        }
         return true
     }
 
@@ -133,10 +141,18 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
     }
 
     func stop() {
-        currentID = nil
-        current = nil
+        endPart()
         if synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, id == self.currentID else { return }
+            self.startWatch?.cancel()
+            self.startWatch = nil
         }
     }
 
@@ -158,9 +174,15 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
 
     private func finished(_ id: ObjectIdentifier) {
         guard id == currentID else { return }
+        endPart()
+        onFinish?()
+    }
+
+    private func endPart() {
+        startWatch?.cancel()
+        startWatch = nil
         currentID = nil
         current = nil
-        onFinish?()
     }
 }
 
@@ -574,10 +596,6 @@ final class NarrationPlayer: ObservableObject {
     func fallbackChanged() {
         objectWillChange.send()
     }
-
-    /// Does nothing any more: `AudioCoordinator` keeps the recitation and the voice apart. Kept
-    /// only until the glossary screen stops calling it.
-    func attach(recitation player: ListenPlayer) {}
 
     // MARK: - Internals
 

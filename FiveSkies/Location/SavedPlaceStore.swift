@@ -52,11 +52,6 @@ struct SavedPlace: Codable, Equatable {
         latitude.isFinite && longitude.isFinite
             && (-90...90).contains(latitude) && (-180...180).contains(longitude)
     }
-
-    /// The saved time zone, or `fallback` when the identifier is not known on this iPhone.
-    func timeZone(fallback: TimeZone = .current) -> TimeZone {
-        TimeZone(identifier: timeZoneIdentifier) ?? fallback
-    }
 }
 
 /// Where the times on screen are for, in words a screen can show.
@@ -207,16 +202,20 @@ enum PlaceResolver {
     ) -> Place? {
         let resolved = resolve(chosenCity: chosenCity, deviceFix: deviceFix, lastKnown: lastKnown)
         guard let coordinate = resolved.coordinate else { return nil }
-        var zone = deviceZone
-        switch resolved.source {
+        let zone = ownZone(source: resolved.source, chosenCity: chosenCity, lastKnown: lastKnown)
+        return Place(coordinate: coordinate, timeZone: zone ?? deviceZone, isFallback: false)
+    }
+
+    /// The time zone that belongs to the place itself, or nil when its times go by the phone's.
+    static func ownZone(source: PlaceSource, chosenCity: SavedPlace?, lastKnown: SavedPlace?) -> TimeZone? {
+        switch source {
         case .chosenCity:
-            zone = chosenCity?.ownTimeZone ?? deviceZone
+            return chosenCity?.ownTimeZone
         case .lastKnown:
-            zone = lastKnown?.timeZone(fallback: deviceZone) ?? deviceZone
+            return lastKnown.flatMap { TimeZone(identifier: $0.timeZoneIdentifier) }
         case .device, .unknown:
-            zone = deviceZone
+            return nil
         }
-        return Place(coordinate: coordinate, timeZone: zone, isFallback: false)
     }
 
     /// True when the times are for a chosen city whose own time zone is not known yet, so

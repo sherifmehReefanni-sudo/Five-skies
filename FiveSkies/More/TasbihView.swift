@@ -63,6 +63,11 @@ struct TasbihView: View {
         .moreSkyBackground(.tasbih)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reloadTotals)
+        .onBackupRestored {
+            // An undo from before the restore would write the old count over the restored one.
+            undoSnapshot = nil
+            reloadTotals()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reloadTotals()

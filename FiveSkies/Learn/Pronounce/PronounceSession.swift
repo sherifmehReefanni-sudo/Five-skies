@@ -54,7 +54,6 @@ final class PronounceSession: ObservableObject {
     private let catalog: any ListenCatalog
     private let timingProvider: (any SurahTimingProviding)?
     private let defaults: UserDefaults
-    private let pauseRecitation: (() -> Void)?
     /// When true only reciters measured as word by word are picked (the Words sheet's word clips).
     private let wantsWordClipsOnly: Bool
     private var audio: ChapterAudio?
@@ -66,8 +65,7 @@ final class PronounceSession: ObservableObject {
         timingProvider: (any SurahTimingProviding)?,
         defaults: UserDefaults = .standard,
         player: PronouncePlayer? = nil,
-        wantsWordClipsOnly: Bool = false,
-        pauseRecitation: (() -> Void)? = nil
+        wantsWordClipsOnly: Bool = false
     ) {
         self.ayah = ayah
         text = FollowAlongText(ayah: ayah)
@@ -76,14 +74,12 @@ final class PronounceSession: ObservableObject {
         self.defaults = defaults
         self.player = player ?? PronouncePlayer()
         self.wantsWordClipsOnly = wantsWordClipsOnly
-        self.pauseRecitation = pauseRecitation
     }
 
     /// The session the app uses: the relay catalog and timings, or their stand-ins in test runs.
     static func live(
         ayah: Ayah,
-        wantsWordClipsOnly: Bool = false,
-        pauseRecitation: (() -> Void)? = nil
+        wantsWordClipsOnly: Bool = false
     ) -> PronounceSession {
         let fakes = ListenLaunch.usesFakes()
         return PronounceSession(
@@ -91,8 +87,7 @@ final class PronounceSession: ObservableObject {
             catalog: ListenCatalogFactory.live(),
             timingProvider: SurahTimingFactory.live(),
             player: PronouncePlayer(isSilent: fakes),
-            wantsWordClipsOnly: wantsWordClipsOnly,
-            pauseRecitation: pauseRecitation
+            wantsWordClipsOnly: wantsWordClipsOnly
         )
     }
 
@@ -282,7 +277,6 @@ final class PronounceSession: ObservableObject {
 
     private func start(_ span: PracticeSpan, loops: Bool) {
         guard let audio else { return }
-        pauseRecitation?()
         if player.phase == .failed || player.phase == .idle {
             player.load(url: audio.url)
         }

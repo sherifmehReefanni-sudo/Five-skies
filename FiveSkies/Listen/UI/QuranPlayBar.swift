@@ -1,11 +1,15 @@
 import SwiftUI
 
-/// The bottom of the Quran tab and of the reader: a problem with a surah, the prayer pause,
-/// the now playing bar, and in the reader "Play this surah" when nothing of it is playing.
-/// The credit line is on every bar (D9).
+/// The bottom of the Quran tab and of the reader: a problem with a surah, one player bar (the
+/// recitation, or the narrator while it reads), and in the reader "Play this surah" when nothing
+/// of it is playing. It takes the place of `miniPlayer()` here, so there are never two player bars.
+/// The credit line is on every recitation bar (D9).
 struct QuranPlayBar: View {
     @EnvironmentObject private var player: ListenPlayer
     @EnvironmentObject private var navigator: QuranNavigator
+    @ObservedObject private var queue = NarrationQueue.shared
+    @ObservedObject private var narrator = NarrationPlayer.shared
+    @ObservedObject private var controls = AudioScreenControls.shared
     @ObservedObject var model: QuranListenModel
 
     /// The surah open in the reader, or nil on the surah list.
@@ -15,24 +19,37 @@ struct QuranPlayBar: View {
 
     @State private var taps = 0
 
+    init(
+        model: QuranListenModel,
+        readerSura: Int?,
+        readerSuraName: String?,
+        onOpenPlayer: @escaping () -> Void
+    ) {
+        self.model = model
+        self.readerSura = readerSura
+        self.readerSuraName = readerSuraName
+        self.onOpenPlayer = onOpenPlayer
+    }
+
     var body: some View {
         let offer = readerOffer
-        if model.problem != nil || player.item != nil || offer != nil {
+        let shown = MiniPlayerContent.current(
+            recitation: player,
+            queue: queue,
+            narrator: narrator,
+            controls: controls
+        )
+        if model.problem != nil || shown != .nothing || offer != nil {
             VStack(spacing: 8) {
                 if let problem = model.problem {
                     problemBanner(problem)
                 }
-                if let prayer = player.pausedForPrayer, player.item != nil {
-                    ListenPrayerPauseBanner(prayer: prayer, identifier: "prayerPauseBanner")
-                }
                 if let offer {
                     playSurahCard(reciter: offer.reciter, chapter: offer.chapter, name: offer.name)
                 }
-                if let item = player.item {
-                    // From anywhere else, the bar takes you to the playing ayah (U4);
-                    // inside that surah's reader it opens the full player.
-                    NowPlayingBar(item: item, onOpen: { openFromBar(item) })
-                }
+                // From anywhere else, the recitation's bar takes you to the playing ayah (U4);
+                // inside that surah's reader it opens the full player.
+                MiniPlayerBar(shown: shown, onOpenRecitation: openFromBar)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
@@ -109,12 +126,16 @@ struct QuranPlayBar: View {
                 .foregroundStyle(FSColor.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Button("Retry") {
+            Button {
                 taps += 1
                 model.retry(on: player)
+            } label: {
+                Text("Retry")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(FSColor.accent)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(FSColor.accent)
             .accessibilityHint("Tries this surah again")
             .accessibilityIdentifier("listenProblemRetry")
             Button {
@@ -123,14 +144,15 @@ struct QuranPlayBar: View {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.heavy))
                     .foregroundStyle(FSColor.secondary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Dismiss")
             .accessibilityIdentifier("listenProblemDismiss")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
         .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("listenProblem")
@@ -225,14 +247,13 @@ struct QuranReciterRow: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(FSColor.accentSmallText)
                     .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityHint("Loads the reciters again")
             .accessibilityIdentifier("\(identifier)Retry")
         }
-        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
@@ -242,7 +263,9 @@ struct QuranReciterRow: View {
 /// The round play button on a surah row. Plays the surah with the chosen reciter, or
 /// pauses and resumes it when it is the one in the player.
 struct QuranSurahPlayButton: View {
-    static let size: CGFloat = 38
+    /// The part that can be tapped. The disc drawn inside it is smaller.
+    static let size: CGFloat = 44
+    static let discSize: CGFloat = 38
 
     @EnvironmentObject private var player: ListenPlayer
     @ObservedObject var model: QuranListenModel
@@ -273,8 +296,9 @@ struct QuranSurahPlayButton: View {
                         .offset(x: isPlaying ? 0 : 1)
                 }
             }
+            .frame(width: Self.discSize, height: Self.discSize)
             .frame(width: Self.size, height: Self.size)
-            .contentShape(Circle())
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
@@ -285,8 +309,8 @@ struct QuranSurahPlayButton: View {
 }
 
 /// Five small bars that rise and fall while a surah plays, as in the reader mockups.
-/// Shown only while audio is playing and ambient motion is on (`MotionPolicy`), so with
-/// Reduce Motion or the still screenshot mode the bar shows a plain headphones glyph instead.
+/// Shown only while audio is playing and ambient motion is on (`NowPlayingMark`), so with Reduce
+/// Motion, in Low Power Mode or in the still screenshot mode a plain headphones glyph shows instead.
 struct QuranLevelMeter: View {
     static let barCount = 5
     static let height: CGFloat = 16
@@ -298,8 +322,8 @@ struct QuranLevelMeter: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
+        AmbientTimeline(every: AmbientPace.drift) { moment in
+            let time = moment ?? 0
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(0..<Self.barCount, id: \.self) { bar in
                     Capsule()

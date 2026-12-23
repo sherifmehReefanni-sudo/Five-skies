@@ -140,7 +140,7 @@ final class TranslationSearchTests: XCTestCase {
         XCTAssertEqual(first, .searching(previous: []))
         XCTAssertFalse(first.showsNoSurahsLine)
 
-        let answered = MeaningSearchResult(query: "lamp", hits: [hit])
+        let answered = MeaningSearchResult(query: "lamp", indexID: UUID(), hits: [hit])
         XCTAssertEqual(MeaningSearchPhase.current(query: "lamp", hasTranslation: true, result: answered), .done([hit]))
         // The old hits stay until the new answer comes.
         let next = MeaningSearchPhase.current(query: "lamps", hasTranslation: true, result: answered)

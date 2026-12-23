@@ -132,6 +132,8 @@ final class StoriesStore: ObservableObject {
     static let etagKey = "stories.etag"
     static let lastCheckedKey = "stories.lastChecked"
     static let furthestKey = "stories.progress"
+    static let sectionField = "section"
+    static let countField = "count"
     static let readKey = "stories.read"
     static let fileName = "stories.json"
     nonisolated static let revalidateInterval: TimeInterval = 24 * 60 * 60
@@ -144,7 +146,8 @@ final class StoriesStore: ObservableObject {
     @Published private(set) var document: StoriesDocument?
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var showDrafts: Bool
-    @Published private(set) var furthest: [String: Int]
+    /// Per story, the furthest section reached and how many sections the story had then.
+    @Published private(set) var furthest: [String: [String: Int]]
     @Published private(set) var readKeys: Set<String>
 
     /// True when a relay is configured.
@@ -345,8 +348,12 @@ final class StoriesStore: ObservableObject {
 
     // MARK: - Reading progress
 
-    private static func savedFurthest(_ defaults: UserDefaults) -> [String: Int] {
-        (defaults.dictionary(forKey: furthestKey) as? [String: Int]) ?? [:]
+    /// A bare number was saved before the section count was kept. It is read as a place with no count.
+    private static func savedFurthest(_ defaults: UserDefaults) -> [String: [String: Int]] {
+        (defaults.dictionary(forKey: furthestKey) ?? [:]).compactMapValues { value in
+            if let section = value as? Int { return [sectionField: section] }
+            return value as? [String: Int]
+        }
     }
 
     private static func savedReadKeys(_ defaults: UserDefaults) -> Set<String> {
@@ -359,17 +366,35 @@ final class StoriesStore: ObservableObject {
         readKeys = Self.savedReadKeys(defaults)
     }
 
-    func progress(collection: String, story: String) -> StoryProgress {
+    /// `sectionCount` is how many sections the story has now.
+    func progress(collection: String, story: String, sectionCount: Int) -> StoryProgress {
         let key = StoriesRules.storyKey(collection: collection, story: story)
-        return StoryProgress(furthestSection: furthest[key], isRead: readKeys.contains(key))
+        return StoryProgress(
+            furthestSection: furthestSection(collection: collection, story: story, sectionCount: sectionCount),
+            isRead: readKeys.contains(key)
+        )
     }
 
-    /// Remembers the furthest section reached. Never moves backwards.
-    func noteReached(section: Int, collection: String, story: String) {
+    /// The saved section while the story still has as many sections as it had then, otherwise nil:
+    /// the same number would be another section. Guides were reshaped before the count was kept,
+    /// so a guide's place without a count is not used. A story's still is.
+    private func furthestSection(collection: String, story: String, sectionCount: Int) -> Int? {
+        guard let place = furthest[StoriesRules.storyKey(collection: collection, story: story)] else { return nil }
+        if let count = place[Self.countField] {
+            guard count == sectionCount else { return nil }
+        } else if collection == StoryCollectionKind.howto.rawValue {
+            return nil
+        }
+        return place[Self.sectionField]
+    }
+
+    /// Remembers the furthest section reached. Never moves backwards while the story keeps its shape.
+    func noteReached(section: Int, sectionCount: Int, collection: String, story: String) {
         guard section >= 0 else { return }
+        if let current = furthestSection(collection: collection, story: story, sectionCount: sectionCount),
+           current >= section { return }
         let key = StoriesRules.storyKey(collection: collection, story: story)
-        if let current = furthest[key], current >= section { return }
-        furthest[key] = section
+        furthest[key] = [Self.sectionField: section, Self.countField: sectionCount]
         defaults.set(furthest, forKey: Self.furthestKey)
     }
 

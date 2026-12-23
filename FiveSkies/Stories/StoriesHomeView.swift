@@ -65,7 +65,6 @@ struct StoriesHomeView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("stories")
-        .narrationQueueBar(prefix: NarrationQueueBuilder.storiesQueuePrefix)
         .refreshable {
             await store.refresh(force: true)
         }
@@ -79,7 +78,7 @@ struct StoriesHomeView: View {
     @MainActor
     private func playAll(_ collection: StoryCollection) {
         let collectionID = collection.id
-        let isRead = collection.items.map { store.progress(collection: collectionID, story: $0.id).isRead }
+        let isRead = collection.items.map { store.progress(collection: collectionID, story: $0.id, sectionCount: $0.sections.count).isRead }
         let items = NarrationQueueBuilder.storyItems(collection) { storyID in
             StoriesStore.shared.setRead(true, collection: collectionID, story: storyID)
         }
@@ -154,7 +153,14 @@ struct StoriesHomeView: View {
                             onOpen: onOpen
                         )
                     } label: {
-                        StoryRow(story: story, progress: store.progress(collection: collection.id, story: story.id))
+                        StoryRow(
+                            story: story,
+                            progress: store.progress(
+                                collection: collection.id,
+                                story: story.id,
+                                sectionCount: story.sections.count
+                            )
+                        )
                     }
                     .buttonStyle(PressScaleButtonStyle())
                     .accessibilityIdentifier("storyRow-\(collection.id)-\(story.id)")

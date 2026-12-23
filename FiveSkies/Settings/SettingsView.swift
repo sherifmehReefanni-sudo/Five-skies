@@ -141,6 +141,7 @@ struct SettingsView: View {
                                     .pickerStyle(.menu)
                                     .labelsHidden()
                                     .tint(FSColor.accent)
+                                    .frame(minHeight: 44)
                                 }
                                 .frame(minHeight: 50)
                                 SettingsDivider()
@@ -447,6 +448,7 @@ struct SettingsView: View {
             .pickerStyle(.menu)
             .labelsHidden()
             .tint(FSColor.accent)
+            .frame(minHeight: 44)
         }
         .frame(minHeight: 50)
     }

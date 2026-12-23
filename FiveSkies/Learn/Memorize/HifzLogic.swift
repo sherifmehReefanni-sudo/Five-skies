@@ -256,6 +256,19 @@ enum HifzDay {
     static func key(for date: Date, calendar: Calendar) -> Int {
         DayStamp(date: date, calendar: calendar).value
     }
+
+    /// Years a Gregorian key can have: the app began in 2026.
+    private static let years = 2026...2200
+
+    /// Early builds saved the date in the phone's own calendar. Gives the Gregorian key of the same
+    /// day, read in `calendar`. A Gregorian key, or one that cannot be read, stays as it is.
+    static func gregorian(_ key: Int, calendar: Calendar) -> Int {
+        guard !years.contains(key / 10_000) else { return key }
+        let parts = DateComponents(year: key / 10_000, month: (key / 100) % 100, day: key % 100, hour: 12)
+        guard let date = calendar.date(from: parts) else { return key }
+        let stamp = DayStamp(date: date, calendar: calendar)
+        return years.contains(stamp.year) ? stamp.value : key
+    }
 }
 
 /// Days in a row with some memorizing or review. A day without practice does not end the

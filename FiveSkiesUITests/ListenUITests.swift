@@ -86,6 +86,40 @@ final class ListenUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The mini player: the surah stays in reach on another tab, and closing it takes the bar away
+    /// everywhere. Never two bars.
+    @MainActor
+    func testTheMiniPlayerFollowsToAnotherTab() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeListen"]
+        app.launch()
+
+        let tab = app.tabBars.buttons["Quran"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), "Quran tab button did not appear")
+        tab.tap()
+        XCTAssertTrue(app.buttons["listenReciterButton"].waitForExistence(timeout: 20), "The fake reciters did not load")
+        let play = app.buttons["quranPlay-1"]
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "The surah play button did not appear")
+        play.tap()
+        let bars = app.descendants(matching: .any).matching(identifier: "nowPlayingBar")
+        XCTAssertTrue(bars.firstMatch.waitForExistence(timeout: 20), "The now playing bar did not appear")
+        XCTAssertEqual(app.buttons.matching(identifier: "nowPlayingClose").count, 1, "Two player bars in the Quran tab")
+
+        app.tabBars.buttons["Learn"].tap()
+        let close = app.buttons["nowPlayingClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "The mini player is missing on the Learn tab")
+        XCTAssertTrue(app.buttons["nowPlayingPlayPause"].exists, "The mini player has no play button")
+        attachScreenshot(named: "mini-player-learn")
+
+        close.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "The mini player did not close")
+        tab.tap()
+        XCTAssertTrue(app.buttons["listenReciterButton"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["nowPlayingClose"].exists, "The bar is still in the Quran tab")
+        app.terminate()
+    }
+
     /// "Play from this ayah" in the ayah dialog starts this surah in the player.
     @MainActor
     func testReaderPlaysFromAnAyah() throws {

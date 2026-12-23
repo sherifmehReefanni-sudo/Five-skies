@@ -91,10 +91,6 @@ enum ListenMeaningText {
             .first
     }
 
-    /// "Device voice" hint for the Reading sheet, when only the compact voice is installed.
-    /// Path from Apple's iPhone support page "Adjust voice and speed for VoiceOver and Speak Screen".
-    static let betterVoiceHint = "For a more natural voice, download an Enhanced or Premium English voice in Settings > Accessibility > Spoken Content > Voices."
-
     /// How long the Apple voice may take to start. It normally starts in well under a second.
     static let appleStartLimit: TimeInterval = 6
 
@@ -192,12 +188,6 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
             return nil
         }
         return voices.first { $0.identifier == best.identifier }
-    }
-
-    /// True when the best English voice on the phone is only the compact one.
-    static func hasOnlyCompactEnglishVoice() -> Bool {
-        let best = ListenMeaningText.bestVoice(installedEnglishVoices().map(Self.candidate), preferred: Locale.preferredLanguages)
-        return (best?.qualityRank ?? 1) <= 1
     }
 
     private static func installedEnglishVoices() -> [AVSpeechSynthesisVoice] {

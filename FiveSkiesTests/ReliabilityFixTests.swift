@@ -25,12 +25,6 @@ final class ReliabilityFixTests: XCTestCase {
         try XCTUnwrap(TimeZone(identifier: identifier))
     }
 
-    private func calendar(_ identifier: String) throws -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try zone(identifier)
-        return calendar
-    }
-
     private func date(_ calendar: Calendar, _ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) throws -> Date {
         try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
     }
@@ -88,29 +82,6 @@ final class ReliabilityFixTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(NotificationHorizon.dayCount(plain) * perDayPlain, NotificationHorizon.prayerSlots(plain) + perDayPlain)
         XCTAssertEqual(NotificationHorizon.dayCount(preferences(off: Set(Prayer.allCases))), 0)
         XCTAssertEqual(NotificationHorizon.dayCount(plain, limit: 1), 0)
-    }
-
-    func testDatesAreOnePerDayAcrossSpringForward() throws {
-        // Clocks in New York go forward on March 8, 2026.
-        let newYork = try calendar("America/New_York")
-        let now = try date(newYork, 2026, 3, 6, 23, 30)
-        let dates = NotificationHorizon.dates(from: now, count: 6, calendar: newYork)
-        XCTAssertEqual(
-            dates.map { NotificationPlan.dayKey(for: $0, calendar: newYork) },
-            ["2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10", "2026-03-11"]
-        )
-    }
-
-    func testDatesAreOnePerDayAcrossFallBack() throws {
-        // Clocks in New York go back on November 1, 2026.
-        let newYork = try calendar("America/New_York")
-        let now = try date(newYork, 2026, 10, 30, 0, 30)
-        let dates = NotificationHorizon.dates(from: now, count: 5, calendar: newYork)
-        XCTAssertEqual(
-            dates.map { NotificationPlan.dayKey(for: $0, calendar: newYork) },
-            ["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03"]
-        )
-        XCTAssertTrue(NotificationHorizon.dates(from: now, count: 0, calendar: newYork).isEmpty)
     }
 
     // MARK: - The plan a phone would hold
@@ -232,7 +203,7 @@ final class ReliabilityFixTests: XCTestCase {
         XCTAssertEqual(place.latitude, 40.3, accuracy: 1e-9)
         XCTAssertEqual(place.longitude, -74.05, accuracy: 1e-9)
         XCTAssertTrue(place.isValid)
-        XCTAssertEqual(place.timeZone().identifier, "America/New_York")
+        XCTAssertEqual(place.timeZoneIdentifier, "America/New_York")
         XCTAssertNil(place.cityName)
         XCTAssertFalse(SavedPlace(latitude: 95, longitude: 0, timeZoneIdentifier: "UTC").isValid)
     }
@@ -240,7 +211,11 @@ final class ReliabilityFixTests: XCTestCase {
     func testUnknownTimeZoneFallsBack() throws {
         let utc = try zone("UTC")
         let place = SavedPlace(latitude: 1, longitude: 2, timeZoneIdentifier: "Not/AZone")
-        XCTAssertEqual(place.timeZone(fallback: utc), utc)
+        XCTAssertNil(PlaceResolver.ownZone(source: .lastKnown, chosenCity: nil, lastKnown: place))
+        XCTAssertEqual(
+            PlaceResolver.place(chosenCity: nil, deviceFix: nil, lastKnown: place, deviceZone: utc)?.timeZone,
+            utc
+        )
     }
 
     func testStoreKeepsLastKnownAndChosenCityApart() throws {

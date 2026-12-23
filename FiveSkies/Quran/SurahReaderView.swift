@@ -183,10 +183,14 @@ struct SurahReaderView: View {
             .background(MemorizeTurnWatcher(chapter: sura.number, hiddenAyah: $hiddenAyah))
             .onChange(of: hiddenAyah) { _, hidden in
                 peekedAyah = nil
-                // An open bar still offers copy, words and tafsir for the ayah just covered.
-                if let hidden, toolbarItem?.ayah == hidden {
-                    toolbarItem = nil
-                }
+                guard let hidden else { return }
+                // An open bar still offers copy, words and tafsir for the ayah just covered,
+                // and a sheet left open on it shows its text or its words.
+                if toolbarItem?.ayah == hidden { toolbarItem = nil }
+                if wordsAyah?.number == hidden { wordsAyah = nil }
+                if tafsirAyah?.number == hidden { tafsirAyah = nil }
+                if shareCardAyah?.number == hidden { shareCardAyah = nil }
+                if shareItem?.ayah == hidden { shareItem = nil }
             }
             .background(
                 ReaderListenWatcher(
@@ -233,7 +237,7 @@ struct SurahReaderView: View {
                     },
                     share: {
                         if let ayah {
-                            shareItem = QuranShareItem(text: Self.shareText(for: ayah))
+                            shareItem = QuranShareItem(ayah: ayah.number, text: Self.shareText(for: ayah))
                         }
                     },
                     copy: {
@@ -561,6 +565,7 @@ struct SurahReaderView: View {
 
 struct QuranShareItem: Identifiable {
     let id = UUID()
+    let ayah: Int
     let text: String
 }
 
@@ -639,7 +644,7 @@ private struct FollowAlongAyahText: View {
     var body: some View {
         ReaderAyahText(
             ayah: ayah,
-            shown: followAlong?.text(forAyah: ayah.number),
+            shown: ReaderAyahText.shown(for: ayah, in: followAlong),
             current: reciting.highlight(forAyah: ayah.number),
             size: size
         )
@@ -651,7 +656,7 @@ private struct FollowAlongAyahText: View {
 /// While this surah plays, the current word is drawn in gold, or the whole ayah is marked when
 /// it lines up at ayah level only (W3). The highlight is drawing only: no animation (W8, so
 /// nothing moves under Reduce Motion) and nothing is announced to VoiceOver.
-private struct ReaderAyahText: View, Equatable {
+struct ReaderAyahText: View, Equatable {
     let ayah: Ayah
     /// The same stored text with its word ranges, once the timings have been lined up.
     let shown: FollowAlongText?
@@ -660,7 +665,7 @@ private struct ReaderAyahText: View, Equatable {
     let size: CGFloat
 
     var body: some View {
-        Text(attributedText(current))
+        Text(Self.attributedText(ayah: ayah, shown: shown, highlight: current))
             .font(QuranPalette.arabicFont(size: size))
             .lineSpacing(size * 0.6)
             .foregroundStyle(QuranPalette.arabicText)
@@ -678,9 +683,16 @@ private struct ReaderAyahText: View, Equatable {
             .transaction { $0.animation = nil }
     }
 
+    /// The follow-along text of this very ayah. Nil while `followAlong` is still another surah's,
+    /// so the words of the wrong surah are never drawn.
+    static func shown(for ayah: Ayah, in followAlong: SurahFollowAlong?) -> FollowAlongText? {
+        guard let followAlong, followAlong.chapter == ayah.sura else { return nil }
+        return followAlong.text(forAyah: ayah.number)
+    }
+
     /// The stored string as an AttributedString, with the playing word coloured.
     /// The ranges come from `SurahFollowAlong` and index this same string; nothing is rebuilt.
-    private func attributedText(_ highlight: FollowAlongHighlight?) -> AttributedString {
+    static func attributedText(ayah: Ayah, shown: FollowAlongText?, highlight: FollowAlongHighlight?) -> AttributedString {
         let source = shown?.text ?? ayah.displayText
         var attributed = AttributedString(source)
         guard case let .word(_, range)? = highlight, let shown, shown.text == source else {
@@ -918,21 +930,17 @@ private struct ReaderFollowPill: View {
     }
 }
 
-/// Hands the Words sheet a way to pause the recitation, without the reader observing the player.
 private struct AyahWordsSheetHost: View {
     let ayah: Ayah
     let title: String
     let provider: (any AyahWordsProviding)?
-
-    @EnvironmentObject private var player: ListenPlayer
 
     var body: some View {
         AyahWordsSheet(
             ayah: ayah,
             storedText: ayah.displayText,
             title: title,
-            provider: provider,
-            pauseRecitation: { player.pause() }
+            provider: provider
         )
     }
 }

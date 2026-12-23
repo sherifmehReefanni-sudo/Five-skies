@@ -178,7 +178,7 @@ private struct TodayScreen: View {
                 }
                 ScrollView {
                     VStack(spacing: 0) {
-                        hero(day: day, next: next, phase: phase, timeZone: timeZone, topInset: proxy.safeAreaInsets.top)
+                        hero(day: day, next: next, phase: phase, timeZone: timeZone, topInset: proxy.safeAreaInsets.top, screenWidth: proxy.size.width)
                             .ambientMotionWhileOnScreen(inScrollView: true)
                         // On the ground below the hero, so nothing sits on the skyline.
                         TodayDayCards(now: now, timeZone: timeZone)
@@ -218,6 +218,9 @@ private struct TodayScreen: View {
             }
         }
         .task(id: store.dayKey(for: now)) {
+            prayed = store.prayers(on: now)
+        }
+        .onBackupRestored {
             prayed = store.prayers(on: now)
         }
         .task(id: scheduleKey(for: day)) {
@@ -275,7 +278,7 @@ private struct TodayScreen: View {
     /// Mihrab puts the sky inside a pointed arch with a thin gold frame and corner rosettes;
     /// Iznik runs the sky edge to edge and ends it in a tile strip and a row of arches.
     @ViewBuilder
-    private func hero(day: PrayerDay, next: UpcomingPrayer, phase: Prayer, timeZone: TimeZone, topInset: CGFloat) -> some View {
+    private func hero(day: PrayerDay, next: UpcomingPrayer, phase: Prayer, timeZone: TimeZone, topInset: CGFloat, screenWidth: CGFloat) -> some View {
         let nextPrayer = NextPrayerView(
             next: next,
             now: now,
@@ -310,8 +313,7 @@ private struct TodayScreen: View {
                 .background {
                     heroSky(
                         phase: phase,
-                        // At the accessibility sizes the words need the whole width of the arch.
-                        showsCelestial: !typeSize.isAccessibilitySize,
+                        showsCelestial: TodayHeroLayout.showsArchCelestial(at: typeSize, screenWidth: screenWidth),
                         celestialCenter: TodayHeroLayout.archCelestialCenter
                     )
                     .clipShape(FSPointedArch())
@@ -401,7 +403,7 @@ private struct TodayScreen: View {
                     // The sun and moon ride the day arc in this skin, so the sky leaves them out.
                     heroSky(phase: phase, showsCelestial: false)
                     TodayClouds(phase: phase)
-                    if !isLocating {
+                    if !isLocating, TodayHeroLayout.showsDayArc(at: typeSize) {
                         TodayDayArc(
                             day: day,
                             now: now,

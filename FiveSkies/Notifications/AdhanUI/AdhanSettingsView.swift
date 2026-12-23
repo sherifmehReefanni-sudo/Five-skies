@@ -6,7 +6,7 @@ import UIKit
 enum AdhanSettingsText {
     static let title = "Alert sound"
     /// Shown while no recording is in the app.
-    static let comingNote = "A new adhan voice is on the way. Until then, alerts can play a tone or the chime."
+    static let comingNote = "New adhan voices are on the way. Until then, alerts can play a tone or the chime."
     static let reminderNote = "Reminders before a prayer are set under Reminders on the screen before this one."
     static let notNow = "Not now"
 
@@ -71,7 +71,6 @@ enum AdhanSettingsText {
 struct AdhanSettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var scheduler: NotificationScheduler
-    @EnvironmentObject private var listenPlayer: ListenPlayer
     @Environment(\.openURL) private var openURL
 
     @ObservedObject private var store = AdhanAlarmStore.shared
@@ -382,7 +381,7 @@ struct AdhanSettingsView: View {
 
             if let sample {
                 Button {
-                    togglePreview(sample)
+                    preview.toggle(file: sample)
                 } label: {
                     Image(systemName: preview.playingFile == sample ? "stop.fill" : "play.fill")
                         .font(.subheadline.weight(.bold))
@@ -397,17 +396,6 @@ struct AdhanSettingsView: View {
             }
         }
         .padding(.vertical, 10)
-    }
-
-    /// One sound at a time, the same rule the player follows: recitation pauses, narration stops.
-    @MainActor
-    private func togglePreview(_ file: String) {
-        if preview.playingFile != file {
-            NarrationQueue.shared.stop()
-            NarrationPlayer.shared.stop()
-            listenPlayer.pause()
-        }
-        preview.toggle(file: file)
     }
 
     // MARK: - Try it

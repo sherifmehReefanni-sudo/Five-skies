@@ -155,6 +155,7 @@ private struct WhatsNewSheetModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .ambientMotionPaused(isPresented)
             .onAppear {
                 guard !hasChecked else { return }
                 hasChecked = true

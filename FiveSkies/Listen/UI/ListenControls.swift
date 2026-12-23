@@ -65,23 +65,18 @@ struct ListenPlayPauseButton: View {
     }
 }
 
-/// A headphones glyph in a gold disc with soft rings that ripple while audio plays
-/// and ambient motion is on. Still otherwise.
+/// A headphones glyph in a gold disc with soft rings that ripple while audio plays, it is on the
+/// screen and ambient motion is on. Still otherwise. Lives in a scroll view.
 struct ListenArtwork: View {
     let isPlaying: Bool
     let size: CGFloat
 
-    @Environment(\.ambientMotionEnabled) private var ambientMotion
-
     var body: some View {
-        let animates = ambientMotion && isPlaying
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animates)) { context in
-            let time = animates ? context.date.timeIntervalSinceReferenceDate : 0
+        AmbientTimeline(every: AmbientPace.drift) { time in
             ZStack {
                 ForEach(0..<3, id: \.self) { index in
-                    let wave = animates
-                        ? MotionWave.fraction(time / 2.4 + Double(index) / 3)
-                        : 0.25 + 0.25 * Double(index)
+                    let wave = time.map { MotionWave.fraction($0 / 2.4 + Double(index) / 3) }
+                        ?? (0.25 + 0.25 * Double(index))
                     Circle()
                         .strokeBorder(MorePalette.gold.opacity(0.55 * (1 - wave)), lineWidth: max(1, size * 0.02))
                         .scaleEffect(0.58 + 0.42 * CGFloat(wave))
@@ -97,6 +92,8 @@ struct ListenArtwork: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .ambientMotionPaused(!isPlaying)
+        .ambientMotionWhileOnScreen(inScrollView: true)
     }
 }
 
@@ -146,13 +143,15 @@ struct ListenPrayerPauseBanner: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
                     .background(Capsule().fill(MorePalette.goldGradient))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityHint("Plays the surah again from where it paused")
             .accessibilityIdentifier("\(identifier)Resume")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
                 .fill(.ultraThickMaterial)

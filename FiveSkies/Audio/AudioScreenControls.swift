@@ -52,31 +52,3 @@ extension View {
         modifier(OwnAudioControlsModifier(controls: controls))
     }
 }
-
-/// When a small looping animation beside a sound may run. Pure.
-enum AudioMotion {
-    static func animates(isPlaying: Bool, isOnScreen: Bool, ambientMotion: Bool, isLowPower: Bool) -> Bool {
-        isPlaying && isOnScreen && ambientMotion && !isLowPower
-    }
-}
-
-/// Follows the iPhone's Low Power Mode.
-@MainActor
-final class LowPowerMode: ObservableObject {
-    static let shared = LowPowerMode()
-
-    @Published private(set) var isOn = ProcessInfo.processInfo.isLowPowerModeEnabled
-    private var observer: NSObjectProtocol?
-
-    private init() {
-        observer = NotificationCenter.default.addObserver(
-            forName: .NSProcessInfoPowerStateDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.isOn = ProcessInfo.processInfo.isLowPowerModeEnabled
-            }
-        }
-    }
-}

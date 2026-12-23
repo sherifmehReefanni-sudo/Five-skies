@@ -417,7 +417,6 @@ final class NarrationPlayerTests: XCTestCase {
         XCTAssertNil(h.player.sourceID)
         XCTAssertTrue(h.player.segments.isEmpty)
         XCTAssertEqual(h.engine.spoken.map(\.segment), segments)
-        XCTAssertEqual(h.engine.releaseCount, 1, "The session is given back at the end")
     }
 
     @MainActor
@@ -596,14 +595,13 @@ final class NarrationPlayerTests: XCTestCase {
     }
 
     @MainActor
-    func testSampleWhileIdleEndsIdleAndGivesTheSessionBack() {
+    func testSampleWhileIdleEndsIdle() {
         let h = makeHarness()
         h.player.playSample(voiceIdentifier: "b.enhanced")
         XCTAssertEqual(h.player.state, .idle)
         XCTAssertEqual(h.player.samplingVoiceID, "b.enhanced")
         h.engine.finish()
         XCTAssertNil(h.player.samplingVoiceID)
-        XCTAssertEqual(h.engine.releaseCount, 1)
 
         h.player.playSample(voiceIdentifier: "a.basic")
         h.player.stopSample()
@@ -629,54 +627,25 @@ final class NarrationPlayerTests: XCTestCase {
         XCTAssertEqual(player.voices.map(\.identifier), ["b.premium", "a.basic"])
     }
 
-    // MARK: - With the Quran recitation
+    // MARK: - With other sounds (the pairs themselves are in AudioTests)
 
     @MainActor
-    private func makeRecitation() -> ListenPlayer {
-        let suiteName = "NarrationPlayerTests.recitation"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        return ListenPlayer(engine: SimulatedEngine(defaultDuration: 300), defaults: defaults)
-    }
-
-    private func recitationItem() -> NowPlayingItem {
-        let reciter = Reciter(id: 7, name: "Test Reciter", style: nil)
-        let audio = ChapterAudio(
-            reciterID: 7,
-            chapter: 1,
-            url: URL(string: "https://example.com/audio/1.mp3")!,
-            durationSeconds: 300
-        )
-        return NowPlayingItem(reciter: reciter, chapter: 1, chapterName: "Chapter 1", audio: audio)
-    }
-
-    @MainActor
-    func testStartingNarrationPausesTheRecitation() {
+    func testNothingIsReadWithoutTheSound() {
         let h = makeHarness()
-        let recitation = makeRecitation()
-        h.player.attach(recitation: recitation)
-        recitation.play(recitationItem())
-        XCTAssertEqual(recitation.state, .playing)
-
+        var allowed = false
+        h.player.claimsSound = { allowed }
         h.player.play(source: "one", segments: placeholderSegments(2))
-        XCTAssertEqual(recitation.state, .paused)
-        XCTAssertEqual(h.player.state, .playing)
-    }
-
-    @MainActor
-    func testStartingTheRecitationStopsNarration() async {
-        let h = makeHarness()
-        let recitation = makeRecitation()
-        h.player.attach(recitation: recitation)
-        h.player.play(source: "one", segments: placeholderSegments(2))
-        XCTAssertEqual(h.player.state, .playing)
-
-        recitation.play(recitationItem())
-        for _ in 0..<200 where h.player.state != .idle {
-            await Task.yield()
-        }
         XCTAssertEqual(h.player.state, .idle)
-        XCTAssertEqual(recitation.state, .playing)
-        XCTAssertEqual(h.engine.releaseCount, 0, "The recitation is using the audio session: do not give it back")
+        XCTAssertEqual(h.player.notice, NarrationPlayer.soundBusyMessage)
+        XCTAssertTrue(h.engine.spoken.isEmpty)
+
+        allowed = true
+        h.player.play(source: "one", segments: placeholderSegments(2))
+        XCTAssertNil(h.player.notice)
+        h.player.pause()
+        allowed = false
+        h.player.resume()
+        XCTAssertEqual(h.player.state, .paused)
+        XCTAssertEqual(h.engine.spoken.count, 1)
     }
 }

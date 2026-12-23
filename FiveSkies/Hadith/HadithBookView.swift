@@ -12,6 +12,21 @@ enum HadithSections {
         let hadiths: [Hadith]
         /// Where the section's first hadith sits in the whole list.
         let firstIndex: Int
+
+        /// The section's hadith, each with an id of its own in the whole list.
+        var rows: [Row] {
+            hadiths.enumerated().map { Row(index: firstIndex + $0.offset, hadith: $0.element) }
+        }
+    }
+
+    /// One hadith row. All sections share one lazy stack, where every id may occur only once,
+    /// so the id counts through the whole list. It is text, so it is never a section's id either.
+    struct Row: Identifiable, Equatable {
+        /// Where the hadith sits in the whole list.
+        let index: Int
+        let hadith: Hadith
+
+        var id: String { "row-\(index)" }
     }
 
     /// A new section starts whenever the chapter changes. A chapter's intro shows the first time only.
@@ -123,7 +138,6 @@ struct HadithBookView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hadithBookScreen")
-        .narrationQueueBar(for: listenQueueID)
         .task(id: request) {
             await loadFirst()
         }
@@ -143,8 +157,8 @@ struct HadithBookView: View {
             ForEach(sections) { section in
                 sectionHeader(section)
                     .padding(.top, section.id == 0 ? 0 : 2)
-                ForEach(Array(section.hadiths.enumerated()), id: \.offset) { offset, hadith in
-                    hadithRow(hadith, index: section.firstIndex + offset)
+                ForEach(section.rows) { row in
+                    hadithRow(row.hadith, index: row.index)
                 }
             }
         }

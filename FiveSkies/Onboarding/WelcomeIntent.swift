@@ -54,15 +54,6 @@ enum WelcomeIntent: String, CaseIterable, Identifiable, Codable {
         self == .exploring
     }
 
-    /// Whether features should start small and explain themselves: true for people who are
-    /// new and for people who are coming back.
-    var prefersGentleStart: Bool {
-        switch self {
-        case .exploring, .returning: return true
-        case .regular: return false
-        }
-    }
-
     /// The intent to act on, from what was stored and the "New to Islam" setting as it is now.
     /// - The setting on always means `exploring`, whatever was stored.
     /// - The setting off with `exploring` stored means the user switched it off later: unknown.

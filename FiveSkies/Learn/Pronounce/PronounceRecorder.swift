@@ -8,8 +8,9 @@ import Foundation
 /// - Nothing is uploaded, analysed, scored or recognised. The app only plays the file back.
 /// - The microphone is asked for only when the person taps Record, and only when the build has the
 ///   usage line in Info.plist (`MicrophoneUsage`); without it the feature is hidden.
+/// - `AudioCoordinator` silences every other sound before a take or its playback starts.
 @MainActor
-final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate, AVAudioPlayerDelegate {
+final class PronounceRecorder: NSObject, ObservableObject, AudioClient, AVAudioRecorderDelegate, AVAudioPlayerDelegate {
     enum Phase: Equatable {
         case idle
         case recording
@@ -33,8 +34,11 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
     /// Where "the reciter, then me" stands, or nil when no comparison is running.
     @Published private(set) var compareStep: CompareStep?
 
+    /// `.recording` during a take, `.practice` while the take is played back.
+    private(set) var audioSource: AudioSource = .practice
+
     private let files: PracticeRecordingFiles
-    private let usesAudioSession: Bool
+    private let coordinator: AudioCoordinator
     private var recorder: AVAudioRecorder?
     private var minePlayer: AVAudioPlayer?
     private var currentFile: URL?
@@ -42,11 +46,11 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
     init(
         files: PracticeRecordingFiles = PracticeRecordingFiles(),
         isAvailable: Bool = MicrophoneUsage.isDeclared(),
-        usesAudioSession: Bool = true
+        coordinator: AudioCoordinator? = nil
     ) {
         self.files = files
         self.isAvailable = isAvailable
-        self.usesAudioSession = usesAudioSession
+        self.coordinator = coordinator ?? .shared
         super.init()
     }
 
@@ -57,16 +61,14 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
         hasRecording = false
     }
 
-    /// Starts a take, asking for the microphone the first time. `willStart` runs just before
-    /// recording begins, so the screen can stop the reciter first.
-    func startRecording(willStart: @escaping @MainActor () -> Void) {
+    /// Starts a take, asking for the microphone the first time.
+    func startRecording() {
         guard isAvailable, phase != .recording else { return }
         cancelCompare()
         failed = false
         switch AVAudioApplication.shared.recordPermission {
         case .granted:
             permissionDenied = false
-            willStart()
             beginRecording()
         case .denied:
             permissionDenied = true
@@ -77,7 +79,6 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
                     guard let owner else { return }
                     owner.permissionDenied = !granted
                     if granted {
-                        willStart()
                         owner.beginRecording()
                     }
                 }
@@ -99,23 +100,18 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
     func playMine() {
         guard phase != .recording, hasRecording, let currentFile else { return }
         stopMine()
-        if usesAudioSession {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .spokenAudio)
-            try? session.setActive(true)
-        }
-        guard let made = try? AVAudioPlayer(contentsOf: currentFile) else {
+        audioSource = .practice
+        guard coordinator.begin(self),
+              let made = try? AVAudioPlayer(contentsOf: currentFile),
+              made.play()
+        else {
             failed = true
+            coordinator.end(self)
             return
         }
         made.delegate = self
         minePlayer = made
-        if made.play() {
-            phase = .playingMine
-        } else {
-            minePlayer = nil
-            failed = true
-        }
+        phase = .playingMine
     }
 
     func stopMine() {
@@ -123,7 +119,15 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
         minePlayer = nil
         if phase == .playingMine {
             phase = .idle
+            coordinator.end(self)
         }
+    }
+
+    /// Another sound starts, or the headphones went away. A take that was running is kept.
+    func audioStop() {
+        compareStep = nil
+        stopRecording()
+        stopMine()
     }
 
     // MARK: - The reciter, then me
@@ -163,6 +167,7 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
             recorder?.stop()
             recorder = nil
             phase = .idle
+            coordinator.end(self)
         }
         files.removeAll()
         currentFile = nil
@@ -185,12 +190,12 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
         files.removeAll()
         currentFile = nil
         hasRecording = false
+        audioSource = .recording
+        guard coordinator.begin(self) else {
+            takeFailed()
+            return
+        }
         do {
-            if usesAudioSession {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-                try session.setActive(true)
-            }
             let url = try files.newFileURL()
             let settings: [String: Any] = [
                 AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
@@ -201,17 +206,22 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
             let made = try AVAudioRecorder(url: url, settings: settings)
             made.delegate = self
             guard made.record(forDuration: Self.maxSeconds) else {
-                failed = true
-                files.removeAll()
+                takeFailed()
                 return
             }
             recorder = made
             currentFile = url
             phase = .recording
         } catch {
-            failed = true
-            files.removeAll()
+            takeFailed()
         }
+    }
+
+    /// A take that could not start: nothing is kept, and the sound is given back.
+    private func takeFailed() {
+        failed = true
+        files.removeAll()
+        coordinator.end(self)
     }
 
     private func finishRecording(success: Bool) {
@@ -226,12 +236,14 @@ final class PronounceRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
             currentFile = nil
             hasRecording = false
         }
+        coordinator.end(self)
     }
 
     private func mineFinished() {
         guard phase == .playingMine else { return }
         minePlayer = nil
         phase = .idle
+        coordinator.end(self)
         compareStep = nil
         onMineFinished?()
     }

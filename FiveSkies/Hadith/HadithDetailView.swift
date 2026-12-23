@@ -227,8 +227,7 @@ struct HadithDetailView: View {
         NarrationListenControl(
             title: "Listen in English",
             source: NarrationText.hadithSourceID(collection: collection, number: requestedNumber, urn: english.urn),
-            segments: NarrationText.hadithSegments(englishHTML: english.body, isHisn: false),
-            stopsOnDisappear: true
+            segments: NarrationText.hadithSegments(englishHTML: english.body, isHisn: false)
         )
     }
 

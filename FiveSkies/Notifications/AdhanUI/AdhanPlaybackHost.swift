@@ -16,10 +16,13 @@ struct AdhanPlaybackHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The app's sky rests under the player.
+            .ambientMotionPaused(router.request != nil)
             // `initial`: on a cold launch the tap can arrive before this view exists.
             .onChange(of: router.tab, initial: true) { _, tab in
                 guard let tab else { return }
-                navigator.selectedTab = tab
+                // Also closes Qibla, which would otherwise stay on top of Today.
+                navigator.show(AppRoute(tab: tab))
                 router.tab = nil
             }
             .fullScreenCover(item: $router.request) { request in

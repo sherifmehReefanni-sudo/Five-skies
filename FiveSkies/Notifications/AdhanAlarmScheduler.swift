@@ -137,7 +137,7 @@ final class AdhanAlarmScheduler: ObservableObject {
         guard granted else { return .notAllowed }
 
         let content = UNMutableNotificationContent()
-        content.title = "Adhan test"
+        content.title = "Alert test"
         content.body = "This is how the short sound plays."
         content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: file))
         let fire = AdhanAlarmPlan.testFireDate(now: now)
@@ -393,7 +393,7 @@ enum AdhanAlarmKit {
 
     /// Literal titles, as AlarmKit takes a LocalizedStringResource. Private mode says only "Alarm".
     private static func alert(prayer: Prayer?, isPrivate: Bool) -> AlarmPresentation.Alert {
-        guard let prayer else { return alert(title: "Adhan test") }
+        guard let prayer else { return alert(title: "Alert test") }
         if isPrivate { return alert(title: "Alarm") }
         switch prayer {
         case .fajr: return alert(title: "Fajr")

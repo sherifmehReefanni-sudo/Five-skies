@@ -251,11 +251,8 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     /// Works out the place from the store and this launch's fix and publishes what changed.
     private func publishPlace() {
         let chosen = store?.chosenCity()
-        let resolved = PlaceResolver.resolve(
-            chosenCity: chosen,
-            deviceFix: deviceFix,
-            lastKnown: store?.lastKnown()
-        )
+        let lastKnown = store?.lastKnown()
+        let resolved = PlaceResolver.resolve(chosenCity: chosen, deviceFix: deviceFix, lastKnown: lastKnown)
         if coordinate != resolved.coordinate {
             coordinate = resolved.coordinate
         }
@@ -265,15 +262,7 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
         if chosenCityName != chosen?.cityName {
             chosenCityName = chosen?.cityName
         }
-        var zone: String? = nil
-        switch resolved.source {
-        case .chosenCity:
-            zone = chosen?.ownTimeZone?.identifier
-        case .lastKnown:
-            zone = store?.lastKnown()?.timeZone().identifier
-        case .device, .unknown:
-            zone = nil
-        }
+        let zone = PlaceResolver.ownZone(source: resolved.source, chosenCity: chosen, lastKnown: lastKnown)?.identifier
         if placeTimeZoneIdentifier != zone {
             placeTimeZoneIdentifier = zone
         }

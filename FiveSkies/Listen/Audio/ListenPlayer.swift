@@ -301,6 +301,7 @@ final class ListenPlayer: ObservableObject {
         guard let item else { return }
         if isFailed {
             if let chapter = pendingQueueChapter {
+                guard takeSound() else { return }
                 advance(to: chapter)
             } else {
                 // Try the same surah again from where it was.
@@ -310,6 +311,7 @@ final class ListenPlayer: ObservableObject {
         }
         guard !wantsToPlay else { return }
         pausedForPrayer = nil
+        guard takeSound() else { return }
         if let chapter = pendingQueueChapter {
             advance(to: chapter)
             return
@@ -318,15 +320,28 @@ final class ListenPlayer: ObservableObject {
         if let end = sleepTimerEnd, now() >= end {
             cancelSleepTimer()
         }
-        guard system.activateSession() else {
-            fail()
-            return
-        }
-        system.connect(to: self)
         wantsToPlay = true
         state = .playing
         engine.play(rate: rate)
         refreshNowPlaying()
+    }
+
+    /// True when there is a surah after this one and a way to find it.
+    var hasNextSurah: Bool {
+        guard let item, queueResolver != nil else { return false }
+        return (pendingQueueChapter ?? item.chapter) < Self.lastChapter
+    }
+
+    /// Goes to the surah after this one, with the same reciter. This one keeps its spot.
+    func nextSurah() {
+        guard hasNextSurah, let item else { return }
+        let next = (pendingQueueChapter ?? item.chapter) + 1
+        endSleepFade()
+        engine.pause()
+        guard takeSound() else { return }
+        advance(to: next)
+        // `advance` counts this surah as heard to its end: put its spot back.
+        rememberPosition()
     }
 
     func togglePlayPause() {
@@ -581,11 +596,7 @@ final class ListenPlayer: ObservableObject {
         lastSavedPosition = 0
         state = .loading
         wantsToPlay = true
-        guard system.activateSession() else {
-            fail()
-            return
-        }
-        system.connect(to: self)
+        guard takeSound() else { return }
         engine.load(url: item.audio.url, expectedDuration: item.audio.durationSeconds)
         // The engine may have reported a failure while loading.
         guard wantsToPlay else { return }
@@ -611,6 +622,16 @@ final class ListenPlayer: ObservableObject {
         refreshNowPlaying()
     }
 
+    /// Asks for the sound before anything plays. Without it the player shows the failure line.
+    private func takeSound() -> Bool {
+        guard system.activateSession() else {
+            fail()
+            return false
+        }
+        system.connect(to: self)
+        return true
+    }
+
     private func savedStart(for item: NowPlayingItem) -> StartPoint {
         guard let entry = loadResumeEntries().last(where: {
             $0.reciterID == item.reciter.id && $0.chapter == item.chapter
@@ -630,7 +651,8 @@ final class ListenPlayer: ObservableObject {
             }
             refreshNowPlaying()
         case .buffering(let waiting):
-            guard wantsToPlay, !isWaitingForListener, !isInMeaning, pendingStartAyah == nil else { return }
+            guard wantsToPlay, queueTask == nil, !isWaitingForListener, !isInMeaning,
+                  pendingStartAyah == nil else { return }
             let next: PlaybackState = waiting ? .loading : .playing
             if state != next {
                 state = next
@@ -687,9 +709,10 @@ final class ListenPlayer: ObservableObject {
     }
 
     /// Reports from just before the last jump's target count as the target (see `landingTarget`).
+    /// The target itself does not end this: the engine reports it once while it is still jumping.
     private func settled(_ reported: Double) -> Double {
         guard let target = landingTarget else { return reported }
-        if reported < target, target - reported <= Self.landingSlack { return target }
+        if reported <= target, target - reported <= Self.landingSlack { return target }
         landingTarget = nil
         return reported
     }
@@ -700,6 +723,8 @@ final class ListenPlayer: ObservableObject {
             if state == .paused, pendingQueueChapter == nil { finishSurah() }
             return
         }
+        // The next surah is on its way already: a late report must not skip another one.
+        guard queueTask == nil else { return }
         if isInMeaning {
             // The last ayah's meaning finishes first; completeSurahEnd then applies the sleep timer.
             afterMeaning = .endSurah

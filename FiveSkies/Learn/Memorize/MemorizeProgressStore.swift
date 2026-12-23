@@ -139,7 +139,7 @@ final class MemorizeProgressStore: ObservableObject {
         statuses = loaded.statuses
         schedules = loaded.schedules
         flaggedWords = loaded.flagged
-        activeDays = Self.readActiveDays(from: defaults)
+        activeDays = Self.readActiveDays(from: defaults, calendar: calendar)
         migrateLegacyKnown(now: now, calendar: calendar)
         restoreObserver = RestoreObserver.observe { [weak self] in
             self?.reload()
@@ -153,7 +153,7 @@ final class MemorizeProgressStore: ObservableObject {
         statuses = loaded.statuses
         schedules = loaded.schedules
         flaggedWords = loaded.flagged
-        activeDays = Self.readActiveDays(from: defaults)
+        activeDays = Self.readActiveDays(from: defaults, calendar: .current)
     }
 
     // MARK: - Reading
@@ -424,8 +424,14 @@ final class MemorizeProgressStore: ObservableObject {
         return list.isEmpty ? nil : list
     }
 
-    private static func readActiveDays(from defaults: UserDefaults) -> Set<Int> {
-        Set((defaults.array(forKey: activeDaysKey) as? [Int]) ?? [])
+    /// Days an early build saved in another calendar are changed to Gregorian once, and saved.
+    private static func readActiveDays(from defaults: UserDefaults, calendar: Calendar) -> Set<Int> {
+        let saved = Set((defaults.array(forKey: activeDaysKey) as? [Int]) ?? [])
+        let days = Set(saved.map { HifzDay.gregorian($0, calendar: calendar) })
+        if days != saved {
+            defaults.set(days.sorted(), forKey: activeDaysKey)
+        }
+        return days
     }
 
     /// Reads the list entry by entry. When any part cannot be read, the whole list as saved is

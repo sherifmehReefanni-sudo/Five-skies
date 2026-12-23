@@ -72,6 +72,8 @@ final class AdhanAlarmRouter: NSObject, ObservableObject, UNUserNotificationCent
     /// The Open button of a ringing alarm. An unknown or empty value is the test alarm.
     /// Call on the main thread.
     func openFromAlarm(prayerRawValue: String, hasRecording: Bool = AdhanAlarmStore.shared.voiceKind == .adhan) {
+        // An alarm's button brings nothing with the launch, so the opening moment is told here.
+        IntroLaunchRecorder.shared.note(.notification)
         if hasRecording {
             open(prayer: Prayer(rawValue: prayerRawValue), time: Date())
         } else {

@@ -17,11 +17,11 @@ struct PronouncePracticeView: View {
     @StateObject private var recorder: PronounceRecorder
     @Environment(\.openURL) private var openURL
 
-    init(ayah: Ayah, title: String, pauseRecitation: (() -> Void)? = nil) {
+    init(ayah: Ayah, title: String) {
         self.ayah = ayah
         self.title = title
-        _session = StateObject(wrappedValue: PronounceSession.live(ayah: ayah, pauseRecitation: pauseRecitation))
-        _recorder = StateObject(wrappedValue: PronounceRecorder(usesAudioSession: !ListenLaunch.usesFakes()))
+        _session = StateObject(wrappedValue: PronounceSession.live(ayah: ayah))
+        _recorder = StateObject(wrappedValue: PronounceRecorder())
     }
 
     var body: some View {
@@ -121,10 +121,7 @@ struct PronouncePracticeView: View {
                 if recorder.phase == .recording {
                     recorder.stopRecording()
                 } else {
-                    let sessionRef = session
-                    recorder.startRecording {
-                        sessionRef.stop()
-                    }
+                    recorder.startRecording()
                 }
             } label: {
                 Label(
@@ -167,7 +164,6 @@ struct PronouncePracticeView: View {
                     if recorder.phase == .playingMine {
                         recorder.cancelCompare()
                     } else {
-                        session.stop()
                         recorder.cancelCompare()
                         recorder.playMine()
                     }
@@ -244,6 +240,7 @@ private struct PronounceAyahCard: View {
                 .padding(.top, arabicSize * 0.2)
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
+                .arabicSpeech(session.text.text)
                 .transaction { $0.animation = nil }
                 .accessibilityIdentifier("practiceArabic")
             AyahAidsView(sura: session.ayah.sura, ayah: session.ayah.number, showsNotice: true)

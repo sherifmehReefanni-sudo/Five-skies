@@ -52,6 +52,38 @@ final class SettingsUITests: XCTestCase {
         }
     }
 
+    /// With only the chime in the app the alert sound screen says so and offers no adhan.
+    @MainActor
+    func testAlertSoundScreenPromisesNoAdhan() throws {
+        let app = launchApp(phase: "isha")
+        let gear = app.buttons["Settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 20), "Settings button did not appear")
+        gear.tap()
+        let prayerRow = app.buttons["settingsHomePrayer"]
+        XCTAssertTrue(prayerRow.waitForExistence(timeout: 10), "The settings screen did not appear")
+        prayerRow.tap()
+
+        let link = app.buttons["adhanSettingsLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "The alert sound row did not appear")
+        var swipes = 0
+        while !link.isHittable && swipes < 6 {
+            app.swipeUp()
+            swipes += 1
+        }
+        link.tap()
+
+        let title = app.descendants(matching: .any)["adhanSettingsTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "The alert sound screen did not appear")
+        let coming = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "New adhan voices"))
+        XCTAssertEqual(coming.count, 1, "The line about new voices should be there once")
+        XCTAssertTrue(app.buttons["adhanVoicePreview-chime"].exists, "The chime has no preview button")
+        for words in ["Full adhan", "Adhan opening", "Play adhan"] {
+            let promises = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words))
+            XCTAssertEqual(promises.count, 0, words)
+        }
+        attachScreenshot(named: "settings-alert-sound")
+    }
+
     /// Taps a switch, falling back to its right edge where the knob sits.
     @MainActor
     private func setSwitch(_ toggle: XCUIElement) {

@@ -22,6 +22,23 @@ enum MiniPlayerContent: Equatable, Sendable {
         }
         return .nothing
     }
+
+    @MainActor
+    static func current(
+        recitation: ListenPlayer,
+        queue: NarrationQueue,
+        narrator: NarrationPlayer,
+        controls: AudioScreenControls
+    ) -> MiniPlayerContent {
+        choose(
+            narrationIsActive: queue.isRunning || narrator.state != .idle,
+            narrationHasOwnControls: narrator.sourceID.map {
+                controls.isOnScreen(.narration(source: $0))
+            } ?? false,
+            recitationIsLoaded: recitation.item != nil,
+            recitationHasOwnControls: controls.isOnScreen(.recitation)
+        )
+    }
 }
 
 extension View {
@@ -41,7 +58,6 @@ private struct MiniPlayerModifier: ViewModifier {
     }
 }
 
-/// The bar itself, or nothing.
 private struct MiniPlayer: View {
     @EnvironmentObject private var recitation: ListenPlayer
     @EnvironmentObject private var navigator: QuranNavigator
@@ -49,15 +65,38 @@ private struct MiniPlayer: View {
     @ObservedObject private var narrator = NarrationPlayer.shared
     @ObservedObject private var controls = AudioScreenControls.shared
 
-    private var shown: MiniPlayerContent {
-        MiniPlayerContent.choose(
-            narrationIsActive: queue.isRunning || narrator.state != .idle,
-            narrationHasOwnControls: narrator.sourceID.map {
-                controls.isOnScreen(.narration(source: $0))
-            } ?? false,
-            recitationIsLoaded: recitation.item != nil,
-            recitationHasOwnControls: controls.isOnScreen(.recitation)
+    init() {}
+
+    var body: some View {
+        let shown = MiniPlayerContent.current(
+            recitation: recitation,
+            queue: queue,
+            narrator: narrator,
+            controls: controls
         )
+        if shown != .nothing {
+            MiniPlayerBar(shown: shown) { item in
+                navigator.open(QuranReaderTarget(sura: item.chapter, aya: recitation.currentAyah))
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// The one bar for `shown`: used by `miniPlayer()` and by the Quran tab's `QuranPlayBar`.
+struct MiniPlayerBar: View {
+    @EnvironmentObject private var recitation: ListenPlayer
+
+    let shown: MiniPlayerContent
+    let onOpenRecitation: (NowPlayingItem) -> Void
+
+    init(shown: MiniPlayerContent, onOpenRecitation: @escaping (NowPlayingItem) -> Void) {
+        self.shown = shown
+        self.onOpenRecitation = onOpenRecitation
     }
 
     var body: some View {
@@ -66,31 +105,16 @@ private struct MiniPlayer: View {
             EmptyView()
         case .narration:
             NarrationMiniBar()
-                .miniPlayerPlace()
         case .recitation:
             if let item = recitation.item {
                 VStack(spacing: 8) {
                     if let prayer = recitation.pausedForPrayer {
                         ListenPrayerPauseBanner(prayer: prayer, identifier: "prayerPauseBanner")
                     }
-                    NowPlayingBar(item: item) {
-                        navigator.open(QuranReaderTarget(sura: item.chapter, aya: recitation.currentAyah))
-                    }
+                    NowPlayingBar(item: item, onOpen: { onOpenRecitation(item) })
                 }
-                .miniPlayerPlace()
             }
         }
-    }
-}
-
-private extension View {
-    func miniPlayerPlace() -> some View {
-        self
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
     }
 }
 

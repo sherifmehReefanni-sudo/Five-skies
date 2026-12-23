@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import FiveSkies
 
@@ -175,6 +176,25 @@ final class AlertsR0Tests: XCTestCase {
         // Its Fajr file is listed but not on the phone: the regular recording plays.
         store.setVoice(id: "two")
         XCTAssertEqual(files()[.fajr], "two-full.caf")
+    }
+
+    /// A listed file that is missing, or a short clip that is too long, would play the system tone.
+    func testEveryListedSoundIsBundledAndShortClipsAreShortEnough() throws {
+        let bundle = Bundle(for: AppSettings.self)
+        func url(_ name: String) throws -> URL {
+            let file = name as NSString
+            return try XCTUnwrap(bundle.url(forResource: file.deletingPathExtension, withExtension: file.pathExtension), name)
+        }
+        let list = try url(AdhanVoiceManifest.fileName + "." + AdhanVoiceManifest.fileExtension)
+        let manifest = try XCTUnwrap(AdhanVoiceManifest.decode(try Data(contentsOf: list)))
+        for voice in manifest.voices {
+            for name in [voice.files.full, voice.files.fajr, voice.files.opening].compactMap({ $0 }) {
+                _ = try url(name)
+            }
+            let clip = try AVAudioFile(forReading: try url(try XCTUnwrap(voice.files.opening, voice.id)))
+            let seconds = Double(clip.length) / clip.processingFormat.sampleRate
+            XCTAssertLessThan(seconds, AdhanVoiceCatalog.openingLimitSeconds, voice.id)
+        }
     }
 
     // MARK: - Taps

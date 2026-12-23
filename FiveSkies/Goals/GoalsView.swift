@@ -73,6 +73,9 @@ struct GoalsView: View {
             revealed = true
             reload()
         }
+        .onBackupRestored {
+            reload()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reload()

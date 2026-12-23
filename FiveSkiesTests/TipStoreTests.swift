@@ -32,7 +32,7 @@ private struct FakeTipLoader: TipProductLoading {
         return products
     }
 
-    func listenForTransactions(onFinished: @escaping @Sendable () async -> Void) async {}
+    func listenForTransactions(onFinished: @escaping @Sendable (UInt64) async -> Void) async {}
 }
 
 /// Counts how often the listener was started and lets a test send a finished transaction.
@@ -40,31 +40,31 @@ private final class ListeningTipLoader: TipProductLoading, @unchecked Sendable {
     private let lock = NSLock()
     private var starts = 0
     let started: XCTestExpectation
-    private let stream: AsyncStream<Void>
-    private let continuation: AsyncStream<Void>.Continuation
+    private let stream: AsyncStream<UInt64>
+    private let continuation: AsyncStream<UInt64>.Continuation
 
     init(started: XCTestExpectation) {
         self.started = started
-        (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+        (stream, continuation) = AsyncStream.makeStream(of: UInt64.self)
     }
 
     var startCount: Int { lock.withLock { starts } }
 
-    func sendFinishedTransaction() { continuation.yield() }
+    func sendFinishedTransaction(_ id: UInt64 = 1) { continuation.yield(id) }
 
     func loadProducts(ids: [String]) async throws -> [TipProduct] { [] }
 
-    func listenForTransactions(onFinished: @escaping @Sendable () async -> Void) async {
+    func listenForTransactions(onFinished: @escaping @Sendable (UInt64) async -> Void) async {
         lock.withLock { starts += 1 }
         started.fulfill()
-        for await _ in stream {
-            await onFinished()
+        for await id in stream {
+            await onFinished(id)
         }
     }
 }
 
 final class TipStoreTests: XCTestCase {
-    private func product(_ id: String, outcome: TipPurchaseOutcome = .success, throwsOnPurchase: Bool = false) -> FakeTipProduct {
+    private func product(_ id: String, outcome: TipPurchaseOutcome = .success(transaction: 1), throwsOnPurchase: Bool = false) -> FakeTipProduct {
         FakeTipProduct(
             id: id,
             displayName: "Name \(id)",
@@ -137,7 +137,7 @@ final class TipStoreTests: XCTestCase {
 
     @MainActor
     func testSuccessShowsThanks() async {
-        let store = await loadedStore(outcome: .success)
+        let store = await loadedStore(outcome: .success(transaction: 1))
         await store.purchase(TipProductID.small)
         XCTAssertEqual(store.purchaseState, .thankYou)
         store.reset()
@@ -164,7 +164,7 @@ final class TipStoreTests: XCTestCase {
         await unverified.purchase(TipProductID.small)
         XCTAssertEqual(unverified.purchaseState, .failed)
 
-        let throwing = await loadedStore(outcome: .success, throwsOnPurchase: true)
+        let throwing = await loadedStore(outcome: .success(transaction: 1), throwsOnPurchase: true)
         await throwing.purchase(TipProductID.small)
         XCTAssertEqual(throwing.purchaseState, .failed)
     }
@@ -202,7 +202,7 @@ final class TipStoreTests: XCTestCase {
 
     @MainActor
     func testUnknownProductDoesNothing() async {
-        let store = await loadedStore(outcome: .success)
+        let store = await loadedStore(outcome: .success(transaction: 1))
         await store.purchase(TipProductID.large)
         XCTAssertEqual(store.purchaseState, .idle)
     }

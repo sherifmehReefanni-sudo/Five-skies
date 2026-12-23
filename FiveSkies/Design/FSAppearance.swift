@@ -40,24 +40,6 @@ enum FSAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// Reads and writes the stored appearance. Same key and format as `@AppStorage(FSAppearance.storageKey)`.
-struct FSAppearanceStore {
-    private let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    var appearance: FSAppearance {
-        defaults.string(forKey: FSAppearance.storageKey).flatMap(FSAppearance.init(rawValue:))
-            ?? FSAppearance.defaultAppearance
-    }
-
-    func setAppearance(_ appearance: FSAppearance) {
-        defaults.set(appearance.rawValue, forKey: FSAppearance.storageKey)
-    }
-}
-
 /// The iPhone's own light or dark setting. Read from the screen, not from the window, because the
 /// window is held dark while most screens are still drawn white on a dark sky.
 enum FSSystemAppearance {

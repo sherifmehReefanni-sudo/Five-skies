@@ -12,9 +12,6 @@ struct HisnEntryContent: View {
     var showsChapterTitle = true
     /// Accessibility identifiers are `{prefix}Arabic`, `{prefix}English`, `{prefix}Credit`, `{prefix}SourceLink`.
     var identifierPrefix = "hisnEntry"
-    /// False inside a lazy list, where the button also goes away when it is scrolled off:
-    /// the list screen stops the reading itself when it closes.
-    var stopsReadingOnDisappear = true
 
     @ScaledMetric(relativeTo: .title2) private var arabicSize: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var instructionsSize: CGFloat = 16
@@ -67,8 +64,7 @@ struct HisnEntryContent: View {
             NarrationListenControl(
                 title: "Listen in English",
                 source: Self.narrationSource(hadith),
-                segments: NarrationText.hadithSegments(englishHTML: hadith.english?.body, isHisn: true),
-                stopsOnDisappear: stopsReadingOnDisappear
+                segments: NarrationText.hadithSegments(englishHTML: hadith.english?.body, isHisn: true)
             )
 
             Text(HadithCopy.credit(for: HisnCatalog.collection))

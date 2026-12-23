@@ -9,9 +9,6 @@ struct NarrationListenControl: View {
     let segments: [NarrationSegment]
     /// False when the screen places `NarrationControlBar` itself (the story reader pins it at the bottom).
     var inlineControls = true
-    /// Stops this content when the control leaves the screen. Keep false inside lazy stacks,
-    /// where leaving the screen also means scrolling away.
-    var stopsOnDisappear = false
 
     @ObservedObject private var player = NarrationPlayer.shared
     /// The one-time offer to download the Five Skies voice. Reading starts when it closes.
@@ -21,14 +18,12 @@ struct NarrationListenControl: View {
         title: String,
         source: String,
         segments: [NarrationSegment],
-        inlineControls: Bool = true,
-        stopsOnDisappear: Bool = false
+        inlineControls: Bool = true
     ) {
         self.title = title
         self.source = source
         self.segments = segments
         self.inlineControls = inlineControls
-        self.stopsOnDisappear = stopsOnDisappear
     }
 
     var body: some View {
@@ -75,11 +70,6 @@ struct NarrationListenControl: View {
                 player.play(source: source, segments: segments)
             }) {
                 NarrationVoiceOfferSheet()
-            }
-            .onDisappear {
-                if stopsOnDisappear {
-                    player.stop(ifSource: source)
-                }
             }
         }
     }

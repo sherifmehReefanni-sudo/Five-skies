@@ -195,7 +195,7 @@ struct QiblaCompass: View {
             .font(.caption2.weight(.semibold))
             .monospacedDigit()
             .dynamicTypeSize(...DynamicTypeSize.large)
-            .foregroundStyle(FSColor.onSky.opacity(0.85))
+            .foregroundStyle(FSColor.onSky)
             .rotationEffect(.degrees(-dialRotation))
             .offset(x: Self.labelRadius * CGFloat(sin(radians)), y: -Self.labelRadius * CGFloat(cos(radians)))
     }

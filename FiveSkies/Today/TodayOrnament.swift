@@ -20,8 +20,24 @@ enum TodayHeroLayout {
         }
     }
 
-    /// Where the sun or moon sits inside the arch: to the right of the time and the countdown.
+    /// Where the sun or moon sits inside the arch: under the name, to the right of the time and
+    /// the countdown.
     static let archCelestialCenter = UnitPoint(x: 0.84, y: 0.56)
+
+    /// Whether the sun or moon is drawn inside the arch. Larger text needs its place.
+    static func showsArchCelestial(at size: DynamicTypeSize, screenWidth: CGFloat) -> Bool {
+        size <= .xLarge && fitsMarker(screenWidth: screenWidth)
+    }
+
+    /// Whether the sun and moon have room beside the words. Not on a small iPhone with Display Zoom.
+    static func fitsMarker(screenWidth: CGFloat) -> Bool {
+        screenWidth >= 350
+    }
+
+    /// Whether the day arc is drawn round the words. At the accessibility sizes they fill the panel.
+    static func showsDayArc(at size: DynamicTypeSize) -> Bool {
+        !size.isAccessibilitySize
+    }
 }
 
 /// The maths behind the two arcs. Pure, so it is unit tested.
@@ -68,13 +84,21 @@ enum TodayArcMath {
         return dayShare(of: now, day: day)
     }
 
-    /// The point at `share` along a half ellipse that stands on `base` and peaks at `peak`.
+    /// How square the shoulders of the day arc are. 2 is a plain ellipse, which runs through the
+    /// prayer name; 4 keeps to the clear band over the words and then to the sides of the panel.
+    static let arcSquareness = 4.0
+
+    /// The point at `share` along an arch with full shoulders that stands on `base` and peaks at `peak`.
     static func arcPoint(share: Double, left: CGFloat, right: CGFloat, base: CGFloat, peak: CGFloat) -> CGPoint {
-        let clamped = CGFloat(min(1, max(0, share)))
-        let centerX = (left + right) / 2
-        let radiusX = (right - left) / 2
-        let angle = CGFloat.pi * clamped
-        return CGPoint(x: centerX - radiusX * cos(angle), y: base - (base - peak) * sin(angle))
+        let angle = Double.pi * min(1, max(0, share))
+        let across = cos(angle)
+        let up = sin(angle)
+        // How much further out than an ellipse the arch is in this direction: 1 at the feet and the peak.
+        let reach = pow(pow(abs(across), arcSquareness) + pow(abs(up), arcSquareness), -1 / arcSquareness)
+        return CGPoint(
+            x: (left + right) / 2 - (right - left) / 2 * CGFloat(reach * across),
+            y: base - (base - peak) * CGFloat(reach * up)
+        )
     }
 
     /// Whether the marker on the day arc is the sun. A crescent otherwise.
@@ -177,7 +201,7 @@ struct TodayArchCrescent: View {
 
 // MARK: - Iznik
 
-/// A half ellipse from its left foot up to `upTo` of the way round. `upTo` animates.
+/// The day arc from its left foot up to `upTo` of the way round. `upTo` animates.
 struct TodayDayArcShape: Shape {
     var upTo: Double = 1
     /// Points kept clear above the peak and below the feet.
@@ -301,10 +325,12 @@ struct TodayDayArc: View {
                         )
                         .position(spot)
                 }
-                markerBody(showsSun: showsSun)
-                    .position(markerSpot)
-                    .opacity(shown ? 1 : 0)
-                    .animation(motionEnabled ? .easeOut(duration: 0.8).delay(1.2) : nil, value: shown)
+                if TodayHeroLayout.fitsMarker(screenWidth: rect.width) {
+                    markerBody(showsSun: showsSun)
+                        .position(markerSpot)
+                        .opacity(shown ? 1 : 0)
+                        .animation(motionEnabled ? .easeOut(duration: 0.8).delay(1.2) : nil, value: shown)
+                }
             }
         }
         .allowsHitTesting(false)

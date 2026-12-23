@@ -299,7 +299,7 @@ final class NotificationScheduler: ObservableObject {
         content.title = item.title
         content.body = item.body
         if item.hasSound {
-            // The file name keeps its extension, as the sound test found the system needs.
+            // The file name keeps its extension, as a test on an iPhone found the system needs.
             content.sound = item.soundFile.map { UNNotificationSound(named: UNNotificationSoundName(rawValue: $0)) }
                 ?? UNNotificationSound.default
         }
@@ -375,10 +375,15 @@ enum NotificationBackgroundRefresh {
             submitNext()
             let work = Task { @MainActor in
                 await scheduler.refreshAndWait()
-                task.setTaskCompleted(success: !Task.isCancelled)
+                // When time ran out iOS has its answer already, from the handler below.
+                guard !Task.isCancelled else { return }
+                task.setTaskCompleted(success: true)
             }
             task.expirationHandler = {
+                // Cancelling does not stop the refresh under way, so iOS is answered at once: an app
+                // that keeps it waiting is stopped and gets fewer refreshes later.
                 work.cancel()
+                task.setTaskCompleted(success: false)
             }
         }
     }

@@ -184,9 +184,14 @@ final class BackupService {
         "readingPlan."
     ]
 
+    /// HifzBorrowedModes.storageKey: the reader's play modes, set aside while a Memorize session
+    /// runs. It starts with "hifz." but is only for this phone and this moment.
+    static let borrowedModesKey = "hifz.borrowedPlayModes"
+
     /// Whether a backup of `version` holds `key`. The reading plan ("readingPlan.") has been
     /// in the prefix list since version 1.
     static func isIncluded(_ key: String, version: Int = BackupService.currentVersion) -> Bool {
+        guard key != borrowedModesKey else { return false }
         if includedKeys.contains(key) || includedPrefixes.contains(where: { key.hasPrefix($0) }) {
             return true
         }
@@ -230,6 +235,10 @@ final class BackupService {
         var values: [String: Any] = [:]
         for (key, value) in defaults.dictionaryRepresentation() where Self.isIncluded(key) {
             values[key] = value
+        }
+        // Mid session the player holds the session's modes; the reader's own go in the backup.
+        if let own = defaults.data(forKey: Self.borrowedModesKey) {
+            values["listen.playModes"] = own
         }
         let payload: Data
         do {
@@ -312,6 +321,10 @@ final class BackupService {
         for (key, value) in values where Self.isIncluded(key, version: snapshot.version) {
             defaults.set(value, forKey: key)
             count += 1
+        }
+        if values["listen.playModes"] != nil {
+            // Left by a cut off session on this phone, these would replace the restored ones at launch.
+            defaults.removeObject(forKey: Self.borrowedModesKey)
         }
         NotificationCenter.default.post(name: .fiveSkiesBackupRestored, object: nil)
         return count

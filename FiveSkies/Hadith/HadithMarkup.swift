@@ -144,11 +144,12 @@ enum HadithMarkup {
     /// Each text is parsed once: screens ask again on every redraw and get the kept answer.
     static func paragraphs(_ html: String) -> [HadithParagraph] {
         let key = NSString(string: html)
-        if let kept = parsed.object(forKey: key) {
+        // Checked byte for byte: two texts can count as equal and still differ in their characters.
+        if let kept = parsed.object(forKey: key), kept.html.utf8.elementsEqual(html.utf8) {
             return kept.paragraphs
         }
         let paragraphs = parse(html)
-        parsed.setObject(Parsed(paragraphs), forKey: key)
+        parsed.setObject(Parsed(html: html, paragraphs: paragraphs), forKey: key)
         return paragraphs
     }
 
@@ -159,9 +160,12 @@ enum HadithMarkup {
     }
 
     private final class Parsed {
+        /// The text the paragraphs were read from.
+        let html: String
         let paragraphs: [HadithParagraph]
 
-        init(_ paragraphs: [HadithParagraph]) {
+        init(html: String, paragraphs: [HadithParagraph]) {
+            self.html = html
             self.paragraphs = paragraphs
         }
     }

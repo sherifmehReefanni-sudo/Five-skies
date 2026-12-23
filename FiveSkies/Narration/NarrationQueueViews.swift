@@ -306,11 +306,3 @@ enum NarrationQueueCopy {
         upNext(title: nil, stopsAfterCurrent: stopsAfterCurrent, hasMore: hasMore)
     }
 }
-
-extension View {
-    /// Does nothing any more: a playing list goes on across screens and its controls are in the
-    /// mini player (`miniPlayer()`). Kept only until the hadith and stories screens stop calling it.
-    func narrationQueueBar(for queueID: String) -> some View { self }
-
-    func narrationQueueBar(prefix: String) -> some View { self }
-}

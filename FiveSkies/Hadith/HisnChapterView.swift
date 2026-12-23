@@ -60,22 +60,9 @@ struct HisnChapterView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hisnChapterScreen")
-        .narrationQueueBar(for: listenQueueID)
         .sensoryFeedback(.selection, trigger: saved)
         .task(id: request) {
             await load()
-        }
-        .onDisappear {
-            stopReading()
-        }
-    }
-
-    /// Leaving the screen stops an entry being read on its own. The chapter queue is not touched.
-    @MainActor
-    private func stopReading() {
-        guard case .loaded(let entries) = state else { return }
-        for entry in entries {
-            NarrationPlayer.shared.stop(ifSource: HisnEntryContent.narrationSource(entry))
         }
     }
 
@@ -88,8 +75,7 @@ struct HisnChapterView: View {
             HisnEntryContent(
                 hadith: entry,
                 showsChapterTitle: false,
-                identifierPrefix: "hisnEntry\(index)",
-                stopsReadingOnDisappear: false
+                identifierPrefix: "hisnEntry\(index)"
             )
             if let number = entry.hadithNumber, !number.isEmpty {
                 saveButton(entry, number: number, index: index)

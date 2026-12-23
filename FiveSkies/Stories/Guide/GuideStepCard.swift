@@ -61,7 +61,6 @@ struct GuideStepCard: View {
                     Text(verbatim: GuidePresentation.cardText(index: index, count: count))
                         .font(.caption.weight(.bold))
                         .tracking(2.5)
-                        .textCase(.uppercase)
                         .foregroundStyle(FSColor.accentSmallText)
                         .accessibilityLabel(Text(verbatim: GuidePresentation.spokenCardText(index: index, count: count)))
                         .accessibilityIdentifier("guideStepCount-\(index)")

@@ -71,8 +71,9 @@ struct GreetingLine: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(FSColor.onSky)
                 .shadow(color: Color.black.opacity(0.35), radius: 6, y: 2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .fsOneLine(minimumScale: 0.8)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
                 .accessibilityIdentifier("greetingLine")
         }
     }

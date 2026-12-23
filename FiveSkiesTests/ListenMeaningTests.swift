@@ -565,9 +565,4 @@ final class BestVoiceTests: XCTestCase {
         XCTAssertNil(ListenMeaningText.bestVoice([voice("ar", "ar-SA", 3)], preferred: ["en-US"]))
         XCTAssertEqual(ListenMeaningText.bestVoice([voice("ar", "ar-SA", 3), voice("us", "en-US", 1)], preferred: [])?.identifier, "us")
     }
-
-    func testHintNamesTheSettingsPath() {
-        XCTAssertTrue(ListenMeaningText.betterVoiceHint.contains("Settings > Accessibility > Spoken Content > Voices"))
-        XCTAssertFalse(ListenMeaningText.betterVoiceHint.contains("\u{2014}"))
-    }
 }

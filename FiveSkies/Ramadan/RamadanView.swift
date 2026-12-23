@@ -158,6 +158,9 @@ private struct RamadanScreen: View {
         .onChange(of: today?.key) { _, _ in
             reload()
         }
+        .onBackupRestored {
+            reload()
+        }
     }
 
     private var header: some View {

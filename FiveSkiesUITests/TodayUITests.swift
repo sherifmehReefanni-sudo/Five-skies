@@ -23,18 +23,40 @@ final class TodayUITests: XCTestCase {
         }
     }
 
-    /// The same Today screen in the dark skin (Mihrab). Every other screenshot test passes `-FSSkin iznik`.
+    /// The same Today screen in the dark skin (Mihrab), with the sun or moon inside the arch.
+    /// `today-mihrab` is Isha, as before.
     @MainActor
     func testScreenshotInMihrab() throws {
+        for phase in phases {
+            capture(
+                ["-FSSkin", "mihrab", "-FSFixedPhase", phase],
+                name: phase == "isha" ? "today-mihrab" : "today-mihrab-\(phase)"
+            )
+        }
+    }
+
+    /// Both skins at the largest text size: the words take the whole panel and nothing is cut off.
+    @MainActor
+    func testScreenshotAtTheLargestTextSize() throws {
+        for skin in ["mihrab", "iznik"] {
+            capture(
+                [
+                    "-FSSkin", skin, "-FSFixedPhase", "asr",
+                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+                ],
+                name: "today-largest-text-\(skin)"
+            )
+        }
+    }
+
+    @MainActor
+    private func capture(_ arguments: [String], name: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-FSSkin", "mihrab", "-FSFixedPhase", "isha"]
+        app.launchArguments = arguments
         app.launch()
-        XCTAssertTrue(
-            app.staticTexts["nextPrayerName"].waitForExistence(timeout: 20),
-            "Today screen did not appear in Mihrab"
-        )
+        XCTAssertTrue(app.staticTexts["nextPrayerName"].waitForExistence(timeout: 20), "Today did not appear for \(name)")
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = "today-mihrab"
+        attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
         app.terminate()

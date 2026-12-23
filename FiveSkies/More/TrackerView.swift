@@ -59,6 +59,9 @@ struct TrackerView: View {
             revealed = true
             reload()
         }
+        .onBackupRestored {
+            reload()
+        }
         .sheet(isPresented: $showsPauseEditor) {
             PauseEditorView(today: today, calculator: calculator) { pause in
                 pauseStore.save(pause)

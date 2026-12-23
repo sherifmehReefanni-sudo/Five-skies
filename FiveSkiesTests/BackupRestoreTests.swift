@@ -127,6 +127,23 @@ final class BackupRestoreTests: XCTestCase {
         XCTAssertEqual(MemorizeProgressStore(defaults: fresh).statuses.count, 287)
     }
 
+    /// A Memorize session borrows the player: the backup must carry the reader's modes, not its own.
+    @MainActor
+    func testABackupMadeInAMemorizeSessionHoldsTheReadersPlayModes() throws {
+        XCTAssertEqual(BackupService.borrowedModesKey, HifzBorrowedModes.storageKey)
+        let source = try makeDefaults()
+        source.set(Data([1]), forKey: HifzBorrowedModes.storageKey)
+        source.set(Data([2]), forKey: ListenPlayer.modesKey)
+        let store = InMemoryKeyValueStore()
+        try BackupService(defaults: source, store: store).backUp()
+
+        let target = try makeDefaults()
+        target.set(Data([3]), forKey: HifzBorrowedModes.storageKey)
+        try BackupService(defaults: target, store: store).restore()
+        XCTAssertEqual(target.data(forKey: ListenPlayer.modesKey), Data([1]))
+        XCTAssertNil(target.object(forKey: HifzBorrowedModes.storageKey), "nothing left to give back at launch")
+    }
+
     func testTheNoticeIsPostedOnlyAfterARestoreThatWorked() throws {
         let service = BackupService(defaults: try makeDefaults(), store: InMemoryKeyValueStore())
         var count = 0

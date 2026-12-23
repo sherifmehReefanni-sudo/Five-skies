@@ -756,7 +756,6 @@ private final class FakeStudioEngine: StudioVoiceSpeechEngine {
     func pause() { pauseCount += 1 }
     func resume() { resumeCount += 1 }
     func stop() { isSpeaking = false }
-    func releaseSession() {}
 
     func finish() {
         guard isSpeaking else { return }
@@ -773,6 +772,16 @@ private final class FakeStudioEngine: StudioVoiceSpeechEngine {
 
 private final class ThrowingStudioSynthesizer: StudioVoiceSynthesizing, @unchecked Sendable {
     func audio(for text: String, speed: Float) async throws -> Data {
+        throw StudioVoiceEngineError.emptyAudio
+    }
+
+    func unload() async {}
+}
+
+/// Never answers.
+private final class StuckStudioSynthesizer: StudioVoiceSynthesizing, @unchecked Sendable {
+    func audio(for text: String, speed: Float) async throws -> Data {
+        try await Task.sleep(nanoseconds: 60_000_000_000)
         throw StudioVoiceEngineError.emptyAudio
     }
 
@@ -879,15 +888,14 @@ final class StudioVoiceEngineTests: XCTestCase {
 
     @MainActor
     func testItOnlyReadsWhenBuiltInInstalledAndGivenEnglish() {
-        let none = StudioVoiceEngine(synthesizer: nil, isInstalled: { true }, managesAudioSession: false)
+        let none = StudioVoiceEngine(synthesizer: nil, isInstalled: { true })
         XCTAssertFalse(none.hasVoice)
         XCTAssertFalse(none.speak(NarrationSegment(id: "a", text: "Placeholder."), voiceIdentifier: nil, speed: .normal))
 
         var installed = false
         let engine = StudioVoiceEngine(
             synthesizer: ThrowingStudioSynthesizer(),
-            isInstalled: { installed },
-            managesAudioSession: false
+            isInstalled: { installed }
         )
         XCTAssertFalse(engine.hasVoice)
         XCTAssertFalse(engine.speak(NarrationSegment(id: "a", text: "Placeholder."), voiceIdentifier: nil, speed: .normal))
@@ -904,8 +912,7 @@ final class StudioVoiceEngineTests: XCTestCase {
     func testAnErrorReportsAFailureAndRepeatedErrorsSwitchTheVoiceOff() async {
         let engine = StudioVoiceEngine(
             synthesizer: ThrowingStudioSynthesizer(),
-            isInstalled: { true },
-            managesAudioSession: false
+            isInstalled: { true }
         )
         var failures = 0
         var finishes = 0
@@ -932,8 +939,7 @@ final class StudioVoiceEngineTests: XCTestCase {
     func testStopDropsALateFailure() async {
         let engine = StudioVoiceEngine(
             synthesizer: ThrowingStudioSynthesizer(),
-            isInstalled: { true },
-            managesAudioSession: false
+            isInstalled: { true }
         )
         var failures = 0
         engine.onFailure = { failures += 1 }
@@ -947,6 +953,57 @@ final class StudioVoiceEngineTests: XCTestCase {
         XCTAssertEqual(failures, 0)
         XCTAssertEqual(engine.failureCount, 0)
         XCTAssertTrue(engine.hasVoice)
+    }
+
+    /// iOS may refuse the model while the phone is locked. The iPhone voice reads instead, and the
+    /// Five Skies voice is tried again once the app is on the screen.
+    @MainActor
+    func testAFailureWithThePhoneLockedOnlyRestsTheVoice() async {
+        var isLocked = true
+        let engine = StudioVoiceEngine(
+            synthesizer: ThrowingStudioSynthesizer(),
+            isInstalled: { true },
+            isInBackground: { isLocked }
+        )
+        var failures = 0
+        engine.onFailure = { failures += 1 }
+        let segment = NarrationSegment(id: "a", text: "A placeholder sentence for the voice.")
+        XCTAssertTrue(engine.speak(segment, voiceIdentifier: nil, speed: .normal))
+        for _ in 0..<300 where failures == 0 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(failures, 1)
+        XCTAssertEqual(engine.failureCount, 0)
+        XCTAssertFalse(engine.hasVoice)
+        XCTAssertFalse(engine.speak(segment, voiceIdentifier: nil, speed: .normal))
+        isLocked = false
+        XCTAssertTrue(engine.hasVoice)
+    }
+
+    /// A model that never answers: the part goes to the iPhone voice after the limit, once.
+    @MainActor
+    func testAModelThatNeverAnswersFallsBackAfterTheLimit() async {
+        let apple = SilentNarrationEngine()
+        let studio = StudioVoiceEngine(
+            synthesizer: StuckStudioSynthesizer(),
+            isInstalled: { true },
+            isWarm: { true },
+            isInBackground: { false },
+            makeLimit: { _ in 0.05 }
+        )
+        let engine = StudioVoiceSwitchEngine(apple: apple, studio: studio)
+        var finishes = 0
+        engine.onFinish = { finishes += 1 }
+        let segment = NarrationSegment(id: "a", text: "A placeholder sentence for the voice.")
+        XCTAssertTrue(engine.speak(segment, voiceIdentifier: StudioVoice.voiceIdentifier, speed: .normal))
+        for _ in 0..<300 where apple.spoken.isEmpty {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(apple.spoken.map(\.segment), [segment])
+        XCTAssertEqual(studio.failureCount, 1)
+        XCTAssertEqual(finishes, 0)
+        apple.finish()
+        XCTAssertEqual(finishes, 1)
     }
 }
 

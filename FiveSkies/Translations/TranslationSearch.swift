@@ -115,10 +115,16 @@ struct MeaningSearchRequest: Equatable, Sendable {
     let indexID: UUID?
 }
 
-/// A finished meaning search and the words it was for.
+/// A finished meaning search, the words it was for and the index it was run on.
 struct MeaningSearchResult: Equatable, Sendable {
     let query: String
+    /// `TranslationSearchIndex.id`. Another translation has another id, so its search runs again.
+    let indexID: UUID
     let hits: [TranslationSearchHit]
+
+    func answers(query: String, indexID: UUID) -> Bool {
+        self.query == query && self.indexID == indexID
+    }
 }
 
 /// What the meaning part of the Quran search shows.

@@ -182,7 +182,7 @@ final class AdhanAlarmTests: XCTestCase {
     func testComingNoteWording() {
         XCTAssertEqual(
             AdhanSettingsText.comingNote,
-            "A new adhan voice is on the way. Until then, alerts can play a tone or the chime."
+            "New adhan voices are on the way. Until then, alerts can play a tone or the chime."
         )
         for kind in [AdhanVoice.Kind.adhan, .chime] {
             XCTAssertTrue(AdhanSettingsText.explanation(kind).contains("silent"))

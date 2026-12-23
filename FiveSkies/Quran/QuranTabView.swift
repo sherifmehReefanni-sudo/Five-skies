@@ -247,11 +247,13 @@ struct QuranTabView: View {
             meaningResult = nil
             return
         }
-        guard let meaningIndex, meaningResult?.query != asked else { return }
+        guard let index = meaningIndex, meaningResult?.answers(query: asked, indexID: index.id) != true else { return }
         do {
             try await Task.sleep(for: MeaningSearchRequest.typingPause)
-            let hits = try await meaningIndex.hits(for: asked)
-            meaningResult = MeaningSearchResult(query: asked, hits: hits)
+            let hits = try await index.hits(for: asked)
+            // Another translation may have come in while this ran: its wording is not in these hits.
+            guard meaningIndex?.id == index.id else { return }
+            meaningResult = MeaningSearchResult(query: asked, indexID: index.id, hits: hits)
         } catch {
             // Cancelled: a newer query is already on its way.
         }

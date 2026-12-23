@@ -3,12 +3,11 @@ import SwiftUI
 /// The calm full screen player: the prayer's sky, its name and time, and one Stop button.
 /// Opened from an adhan alert, an alarm's Open button, or "Play now" on the alert sound screen.
 /// Which file plays follows the prayer: the voice's Fajr recording at Fajr when it has one.
-/// It stops the recitation and the narration before it plays, so two sounds never overlap.
+/// `AudioCoordinator` pauses the recitation and stops the narration when it plays.
 struct AdhanPlayerView: View {
     let request: AdhanPlaybackRequest
     let onClose: () -> Void
 
-    @EnvironmentObject private var listenPlayer: ListenPlayer
     @ObservedObject private var store = AdhanAlarmStore.shared
     @StateObject private var player = AdhanAlarmPlayer()
     @State private var revealed = false
@@ -88,15 +87,6 @@ struct AdhanPlayerView: View {
                         .multilineTextAlignment(.center)
                         .padding(.top, 6)
                         .accessibilityIdentifier("adhanPlayerStatus")
-
-                    if !store.hasAdhanRecording {
-                        Text(AdhanSettingsText.comingNote)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(FSColor.onSkySecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 2)
-                    }
                 }
                 .padding(.horizontal, 28)
                 .fsRise(revealed: revealed)
@@ -175,10 +165,6 @@ struct AdhanPlayerView: View {
 
     @MainActor
     private func start() {
-        // The shared audio rule: one sound at a time. Recitation pauses, narration stops.
-        NarrationQueue.shared.stop()
-        NarrationPlayer.shared.stop()
-        listenPlayer.pause()
         guard let file else {
             couldNotPlay = true
             return

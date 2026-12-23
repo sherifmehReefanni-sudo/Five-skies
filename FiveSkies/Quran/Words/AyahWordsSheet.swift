@@ -28,7 +28,6 @@ struct AyahWordsSheet: View {
     @State private var state: LoadState = .loading
     @State private var attempt = 0
     @State private var showsPractice = false
-    private let pauseRecitation: (() -> Void)?
 
     static let creditLine = "Word meanings and audio: Quran Foundation"
     static let notAlignedLine = "Word view is not available for this ayah"
@@ -38,19 +37,16 @@ struct AyahWordsSheet: View {
         ayah: Ayah,
         storedText: String,
         title: String,
-        provider: (any AyahWordsProviding)?,
-        pauseRecitation: (() -> Void)? = nil
+        provider: (any AyahWordsProviding)?
     ) {
         self.ayah = ayah
         self.storedText = storedText
         self.title = title
         self.provider = provider
-        self.pauseRecitation = pauseRecitation
-        _audio = StateObject(wrappedValue: AyahWordAudio(pauseRecitation: pauseRecitation))
+        _audio = StateObject(wrappedValue: AyahWordAudio())
         _clips = StateObject(wrappedValue: PronounceSession.live(
             ayah: ayah,
-            wantsWordClipsOnly: true,
-            pauseRecitation: pauseRecitation
+            wantsWordClipsOnly: true
         ))
     }
 
@@ -92,7 +88,7 @@ struct AyahWordsSheet: View {
             clips.stop()
         }
         .sheet(isPresented: $showsPractice) {
-            PronouncePracticeView(ayah: ayah, title: title, pauseRecitation: pauseRecitation)
+            PronouncePracticeView(ayah: ayah, title: title)
                 .presentationDetents([.large])
         }
     }

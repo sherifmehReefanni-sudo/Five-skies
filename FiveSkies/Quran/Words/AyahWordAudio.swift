@@ -2,20 +2,22 @@ import AVFoundation
 import Foundation
 
 /// Plays one word recording at a time for the Words sheet. Streams straight from the URL the API
-/// gave; nothing is cached or copied. Independent of `ListenPlayer`: the only link is the optional
-/// `pauseRecitation` closure, called before a word starts so the two never play together.
+/// gave; nothing is cached or copied. `AudioCoordinator` pauses the recitation or the narrator
+/// before a word starts, so two sounds never play together.
 @MainActor
-final class AyahWordAudio: ObservableObject {
+final class AyahWordAudio: ObservableObject, AudioClient {
+    let audioSource: AudioSource = .word
+
     /// The word playing now, or nil.
     @Published private(set) var playingPosition: Int?
 
-    private let pauseRecitation: (() -> Void)?
+    private let coordinator: AudioCoordinator
     private let player = AVPlayer()
     private var endObserver: NSObjectProtocol?
     private var failObserver: NSObjectProtocol?
 
-    init(pauseRecitation: (() -> Void)? = nil) {
-        self.pauseRecitation = pauseRecitation
+    init(coordinator: AudioCoordinator? = nil) {
+        self.coordinator = coordinator ?? .shared
         player.actionAtItemEnd = .pause
     }
 
@@ -30,15 +32,10 @@ final class AyahWordAudio: ObservableObject {
 
     func play(position: Int, url: URL) {
         stop()
-        pauseRecitation?()
-        // The reading voice gives way too, so a word is never heard over it.
-        if NarrationPlayer.shared.state != .idle {
-            NarrationPlayer.shared.stop()
+        guard coordinator.begin(self) else {
+            coordinator.end(self)
+            return
         }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio)
-        try? session.setActive(true)
-
         let item = AVPlayerItem(url: url)
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
@@ -69,6 +66,11 @@ final class AyahWordAudio: ObservableObject {
         removeObservers()
         player.replaceCurrentItem(with: nil)
         playingPosition = nil
+        coordinator.end(self)
+    }
+
+    func audioStop() {
+        stop()
     }
 
     private func finished(_ item: AVPlayerItem) {

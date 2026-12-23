@@ -54,7 +54,7 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - app.fiveskies.ios.refresh-alerts
-        NSAlarmKitUsageDescription: Five Skies sets alarms only for the night alarm and adhan alarms you turn on in settings.
+        NSAlarmKitUsageDescription: Five Skies sets alarms only for the night alarm and prayer alarms you turn on in settings.
         NSMicrophoneUsageDescription: Five Skies uses the microphone only when you tap Record in pronunciation practice. Your recording stays on this iPhone and is deleted when you leave the screen.
         UIAppFonts:
           - AmiriQuran.ttf

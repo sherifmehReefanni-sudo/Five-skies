@@ -61,9 +61,13 @@ struct ListenPlayerSheet: View {
         VStack(spacing: 22) {
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(MorePalette.gold)
+                Button { dismiss() } label: {
+                    Text("Done")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(MorePalette.gold)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityHint("Closes the player")
                     .accessibilityIdentifier("playerDone")
             }
@@ -164,14 +168,20 @@ struct ListenPlayerSheet: View {
                     Label("Player", systemImage: "chevron.left")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(MorePalette.gold)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to the player")
                 .accessibilityIdentifier("playerOptionsBack")
                 Spacer()
-                Button("Done") { dismiss() }
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(MorePalette.gold)
+                Button { dismiss() } label: {
+                    Text("Done")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(MorePalette.gold)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityHint("Closes the player")
                     .accessibilityIdentifier("playerDone")
             }

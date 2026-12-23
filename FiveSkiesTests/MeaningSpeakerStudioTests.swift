@@ -15,7 +15,6 @@ private final class MeaningFakeStudioEngine: StudioVoiceSpeechEngine {
     private(set) var voiceIdentifiers: [String?] = []
     private(set) var speeds: [NarrationSpeed] = []
     private(set) var stopCount = 0
-    private(set) var releaseCount = 0
     private(set) var isSpeaking = false
 
     func speak(_ segment: NarrationSegment, voiceIdentifier: String?, speed: NarrationSpeed) -> Bool {
@@ -34,8 +33,6 @@ private final class MeaningFakeStudioEngine: StudioVoiceSpeechEngine {
         stopCount += 1
         isSpeaking = false
     }
-
-    func releaseSession() { releaseCount += 1 }
 
     func finish() {
         guard isSpeaking else { return }
@@ -356,8 +353,7 @@ final class MeaningSpeakerStudioTests: XCTestCase {
         let apple = SimulatedMeaningSpeaker()
         let engine = StudioVoiceEngine(
             synthesizer: MeaningThrowingSynthesizer(),
-            isInstalled: { true },
-            managesAudioSession: false
+            isInstalled: { true }
         )
         let speaker = StudioMeaningSpeaker(
             apple: apple,

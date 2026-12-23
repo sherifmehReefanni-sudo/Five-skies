@@ -37,6 +37,8 @@ struct FiveSkiesApp: App {
         let translationStore = TranslationStore.live()
         _translations = StateObject(wrappedValue: translationStore)
         let player = ListenPlayer.live()
+        // A memorize session that was cut off (force quit) gives the play modes back here.
+        HifzBorrowedModes.giveBack(to: player)
         player.timingProvider = SurahTimingFactory.live()
         player.meaningProvider = TranslationMeaningProvider(store: translationStore)
         _listenPlayer = StateObject(wrappedValue: player)
@@ -68,6 +70,8 @@ struct FiveSkiesApp: App {
         // Before the first scene connects, so a tap on an adhan alert that starts the app is seen.
         // The only notification delegate in the app: the intro's app delegate sets none.
         AdhanAlarmRouter.shared.install(launch: launch)
+        // The App Store sends an unfinished tip once, right after launch, so listen from here.
+        TipStore.shared.startListening()
         if let phase = launch.fixedPhase,
            let fixed = AppClock.fixed(
                in: phase,
@@ -103,12 +107,14 @@ struct FiveSkiesApp: App {
                     requestsLocation: launch.requestsLocation && !firstRunPending
                 )
                 .id(firstRunPending)
+                .miniPlayer()
                 .tabArrival()
                 .skinTabBar()
                 .tint(FSColor.accent)
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(AppTab.today)
 
+                // No miniPlayer() here: the Quran tab's own play bar shows the same bars.
                 QuranTabView()
                     .tabArrival()
                     .skinTabBar()
@@ -117,6 +123,7 @@ struct FiveSkiesApp: App {
                     .tag(AppTab.quran)
 
                 LearnTabView()
+                    .miniPlayer()
                     .tabArrival()
                     .skinTabBar()
                     .tint(FSColor.accent)
@@ -125,6 +132,7 @@ struct FiveSkiesApp: App {
 
                 // Qibla is a button on Today now; the old More tab is "You".
                 MoreTabView()
+                    .miniPlayer()
                     .tabArrival()
                     .skinTabBar()
                     .tint(FSColor.accent)
@@ -152,6 +160,9 @@ struct FiveSkiesApp: App {
             .modifier(NewToIslamDefaults(settings: settings, translations: translations))
             .modifier(ReadingAidsFirstRun(translations: translations, isWaitingForWelcome: firstRunPending, isTestLaunch: !launch.requestsLocation))
             .modifier(PrayerPauseWiring(arrivals: arrivals, player: listenPlayer, settings: settings, location: location))
+            // Shows the adhan player over the app after a tap on an adhan alert or alarm.
+            // Inside the motion and skin values below, so the player gets them too.
+            .modifier(AdhanPlaybackHost())
             .modifier(MotionEnvironment(
                 isFixedPhase: launch.fixedPhase != nil,
                 forcesAnimation: MotionPolicy.forcesAnimation()
@@ -160,8 +171,6 @@ struct FiveSkiesApp: App {
             // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
             .modifier(FSSkinEnvironment())
             .environment(\.appClock, clock)
-            // Shows the adhan player over the app after a tap on an adhan alert or alarm.
-            .modifier(AdhanPlaybackHost())
             .environmentObject(settings)
             .environmentObject(scheduler)
             .environmentObject(quran)
@@ -338,13 +347,22 @@ private struct SkinTabSelectionTint: ViewModifier {
 private struct NewToIslamDefaults: ViewModifier {
     @ObservedObject var settings: AppSettings
     let translations: TranslationStore
+    /// The value a restored backup is about to set. That change is not a choice made here, so
+    /// the transliteration switch from the backup stands.
+    @State private var restored: Bool?
 
     func body(content: Content) -> some View {
-        content.onChange(of: settings.newToIslam) { _, isOn in
-            if isOn {
-                translations.showsTransliteration = true
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .fiveSkiesBackupRestored)) { _ in
+                let saved = UserDefaults.standard.bool(forKey: AppSettings.Keys.newToIslam)
+                restored = saved == settings.newToIslam ? nil : saved
             }
-        }
+            .onChange(of: settings.newToIslam) { _, isOn in
+                defer { restored = nil }
+                if isOn, restored != true {
+                    translations.showsTransliteration = true
+                }
+            }
     }
 }
 

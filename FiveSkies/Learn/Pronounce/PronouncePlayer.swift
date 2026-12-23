@@ -6,9 +6,10 @@ import Foundation
 ///
 /// Streams straight from the URL the API gave (D3). Nothing is cached, copied or changed: the
 /// same recording plays, only a part of it and at the chosen speed. Separate from `ListenPlayer`,
-/// so practice never disturbs the listener's place, play modes or lock screen.
+/// so practice never disturbs the listener's place, play modes or lock screen. It asks
+/// `AudioCoordinator` for the sound, which pauses the recitation or the narrator first.
 @MainActor
-final class PronouncePlayer: ObservableObject {
+final class PronouncePlayer: ObservableObject, AudioClient {
     enum Phase: Equatable {
         case idle
         case loading
@@ -21,6 +22,8 @@ final class PronouncePlayer: ObservableObject {
     static let loopGap: Double = 0.45
     static let tick: Double = 0.03
 
+    let audioSource: AudioSource = .practice
+
     @Published private(set) var phase: Phase = .idle
     /// Seconds from the start of the file. Drives the word highlight.
     @Published private(set) var position: Double = 0
@@ -29,8 +32,9 @@ final class PronouncePlayer: ObservableObject {
     var onFinished: (@MainActor () -> Void)?
 
     private let player = AVPlayer()
-    /// True in tests and fake runs: no file is opened, no sound is made and the shared audio
-    /// session is left alone. Playing then only moves the state, and never ends by itself.
+    private let coordinator: AudioCoordinator
+    /// True in tests and fake runs: no file is opened and no sound is made. Playing then only
+    /// moves the state, and never ends by itself.
     private let isSilent: Bool
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
@@ -50,8 +54,9 @@ final class PronouncePlayer: ObservableObject {
     private var inGap = false
     private var gapTask: Task<Void, Never>?
 
-    init(isSilent: Bool = false) {
+    init(isSilent: Bool = false, coordinator: AudioCoordinator? = nil) {
         self.isSilent = isSilent
+        self.coordinator = coordinator ?? .shared
         player.actionAtItemEnd = .pause
         player.automaticallyWaitsToMinimizeStalling = true
         let interval = CMTime(seconds: Self.tick, preferredTimescale: 600)
@@ -120,6 +125,10 @@ final class PronouncePlayer: ObservableObject {
         guard span.isUsable, isSilent || player.currentItem != nil, phase != .failed else { return }
         cancelGap()
         generation += 1
+        guard coordinator.begin(self) else {
+            stop()
+            return
+        }
         self.span = span
         self.rate = PracticeRate.nearest(rate)
         self.loops = loops
@@ -154,6 +163,11 @@ final class PronouncePlayer: ObservableObject {
         if phase == .playing || phase == .loading {
             phase = isReady ? .ready : (player.currentItem == nil ? .idle : .loading)
         }
+        coordinator.end(self)
+    }
+
+    func audioStop() {
+        stop()
     }
 
     /// Stops and lets go of the file. Called when the screen closes.
@@ -179,6 +193,7 @@ final class PronouncePlayer: ObservableObject {
         isReady = false
         position = 0
         phase = .idle
+        coordinator.end(self)
     }
 
     // MARK: - Private
@@ -210,9 +225,6 @@ final class PronouncePlayer: ObservableObject {
             phase = .playing
             return
         }
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio)
-        try? session.setActive(true)
         let token = generation
         let target = CMTime(seconds: span.start, preferredTimescale: 600)
         player.pause()
@@ -261,6 +273,7 @@ final class PronouncePlayer: ObservableObject {
         } else {
             wantsPlayback = false
             phase = .ready
+            coordinator.end(self)
             onFinished?()
         }
     }
@@ -272,6 +285,7 @@ final class PronouncePlayer: ObservableObject {
         player.pause()
         isReady = false
         phase = .failed
+        coordinator.end(self)
     }
 
     private func cancelGap() {

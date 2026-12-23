@@ -135,8 +135,8 @@
         "gaza-palestine",
         "lebanon"
       ],
-      "donationURL": "https://www.pcrf.net/",
-      "urlChecked": false,
+      "donationURL": "https://www.pcrf.net/donate",
+      "urlChecked": true,
       "charityNavigatorScore": 94
     },
     {

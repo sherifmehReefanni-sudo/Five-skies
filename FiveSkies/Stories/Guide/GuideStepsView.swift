@@ -87,7 +87,6 @@ struct GuideStepsView: View {
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity)
         .background(FSColor.ground.ignoresSafeArea())
-        .modifier(GuideKeepAwake())
         .accessibilityIdentifier("guideReader")
         .onAppear {
             if !flow.isComplete {
@@ -349,7 +348,7 @@ struct GuideStepsView: View {
                 narration.stop(ifSource: source)
             case .remember(let step):
                 GuideMemory.remember(step: step, stepCount: flow.stepCount, guide: guideKey)
-                store.noteReached(section: step, collection: collectionID, story: story.id)
+                store.noteReached(section: step, sectionCount: flow.stepCount, collection: collectionID, story: story.id)
             case .completed:
                 // The end was reached: mark as read and open at the start next time.
                 GuideMemory.clear(guide: guideKey)

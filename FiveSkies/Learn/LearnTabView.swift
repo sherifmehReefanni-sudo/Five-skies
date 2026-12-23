@@ -283,11 +283,11 @@ struct LearnTabView: View {
             case .adhkar:
                 HisnHomeView(provider: hadithProvider)
             case .words:
-                CommonWordsView(data: data, provider: wordsProvider, onOpen: open, pauseRecitation: { player.pause() })
+                CommonWordsView(data: data, provider: wordsProvider, onOpen: open)
             case .plan:
                 ReadingPlanView(data: data, onOpen: open)
             case .pronounce:
-                PronounceHomeView(data: data, pauseRecitation: { player.pause() })
+                PronounceHomeView(data: data)
             }
         } else {
             ProgressView()

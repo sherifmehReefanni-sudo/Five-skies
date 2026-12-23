@@ -36,7 +36,7 @@ struct StoryReaderView: View {
     }
 
     private var progress: StoryProgress {
-        store.progress(collection: collectionID, story: story.id)
+        store.progress(collection: collectionID, story: story.id, sectionCount: story.sections.count)
     }
 
     private var reviewed: Bool {
@@ -67,6 +67,10 @@ struct StoryReaderView: View {
                     hadithProvider: hadithProvider,
                     onOpen: onOpen
                 )
+                // Fresh content with more or fewer cards starts the steps over with the new count.
+                .id(story.sections.count)
+                // Outside the id, so the screen stays on while the steps are swapped.
+                .modifier(GuideKeepAwake())
             } else {
                 longForm
             }
@@ -100,7 +104,12 @@ struct StoryReaderView: View {
                         sectionView(section, index: index)
                             .id(Self.sectionID(index))
                             .onAppear {
-                                store.noteReached(section: index, collection: collectionID, story: story.id)
+                                store.noteReached(
+                                    section: index,
+                                    sectionCount: story.sections.count,
+                                    collection: collectionID,
+                                    story: story.id
+                                )
                             }
                     }
 
@@ -134,9 +143,6 @@ struct StoryReaderView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("storyReader")
-        .onDisappear {
-            narration.stop(ifSource: narrationSource)
-        }
     }
 
     /// Keeps the part being read aloud in view.
