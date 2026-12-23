@@ -851,3 +851,34 @@ Still open: Fajr adhan file (Reef reruns `19_Get_Adhan.bat`), memorization diff 
 ## Revamp handoff written (Dec 23, 2026, 07:50 ET, Fable)
 
 Reef asked for one handoff covering the Opus phase and the Fable phase, to run a full revamp on Opus with parallel teams. It is `docs/REVAMP_HANDOFF.md`: goal, state, everything never finished, team ownership, what goes ahead and what stops, decisions to ask him once. Nothing else changed. No commits were made between Dec 3 and today; build 24 is still the latest. Start there.
+
+## Revamp PAUSED mid round 0 (Dec 23, 2026, 08:10 ET, Opus). Reef paused it to save usage. START HERE.
+
+State: `main` has no app changes since build 24. All round 0 code is on branch `revamp-r0-wip`: 160 or so files, HALF FINISHED. It passes a syntax check only. Never compiled with SwiftUI, never tested, not reviewed. Do not merge or ship it as it is.
+
+Reef's answers (do not ask again):
+1. Minimum iOS is 18 (done in project.yml on the branch).
+2. Give page: add Doctors Without Borders USA, IRC, PCRF, Zakat Foundation of America. The other four stay out.
+3. Adhan: he does NOT want the Fouad Adan recording any more. No letter to that reciter. He wants several better quality options, or one we make ourselves. Not free to buy one.
+4. No work was done after Dec 3 outside this repo.
+5. AMJA: not now, he wants to keep building. Their online question page is down for a rebuild; the live routes are a phone hotline and a typed chat. A comparison of what AMJA already published with the app's values is on his PC (`amja-published.md`). The gate on outside testers stands.
+
+Reports, the builders' brief and the guide text are on his PC in `ClaudeWork\FiveSkies\revamp-2026-12-23\`. Read BRIEF.md there first.
+
+Round 0, by builder (each owns its own folders, see the brief):
+- Library (Hadith, Stories, Give, Tips, Glossary, Places): FINISHED, report `r0-library.md`. Not reviewed. Needs one launch hook in FiveSkiesApp.swift: `TipStore.shared.startListening()` right after `AdhanAlarmRouter.shared.install(launch: launch)`.
+- Quran and Learn: code and a report (`r0-quran.md`) are there, but the agent was stopped while still running its checks. Needs the Quran text rule review (checkpoint 1).
+- Audio (new `FiveSkies/Audio/`, Listen, Narration): STOPPED MIDWAY. No report. The app-wide mini player and the coordinator exist but the app root is not wired.
+- Alerts, Settings, Trust: STOPPED MIDWAY. No report. Fouad Adan and the adhan sound test are removed; the backup restore fix is part done.
+- Motion, battery, accessibility (Today, App, Design, More and others): STOPPED MIDWAY. No report.
+- Better adhan research: STOPPED, nothing written.
+- Lead: icon dark and tinted versions done.
+
+Independent checks done:
+- Memorization (`review-hifz.md`): hidden words never alter the stored Quran text: PASS. It found real bugs, the worst being that Restore from backup can lose memorization progress when the app stays open. The fixes were handed to the Quran, alerts and audio builders; confirm each one.
+- How-to guides, one step per card (`stories_2026-12-23b.json`): rejected once, fixed, then PASSED. NOT deployed. Deploy only together with an app build that has the new "5 of 14" card label. Two wording points wait for Reef or a scholar (S5 and C6 in `check-guides.md`).
+
+Found: the cloud tests ran on an iOS 18 simulator while the app is used on newer iOS, so the screenshots never showed the look he sees. Branch `revamp-ci` moves tests to the newest Xcode and iOS and adds a Release build. Run 51338164028 was still going at the pause: check it first.
+
+To resume, in order: (1) read run 51338164028; (2) finish the three stopped builders and the Quran checks on `revamp-r0-wip`, one agent per folder set; (3) wire the hooks in FiveSkiesApp.swift; (4) a separate verifier per area; (5) CI, both skins; (6) TestFlight to Reef only; (7) deploy the guides; (8) restart the adhan research; then round 1.
+Moved from round 0 to round 2: glossary text out of Swift into the reviewed content file.
