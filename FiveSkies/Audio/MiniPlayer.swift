@@ -119,6 +119,11 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// True inside a sheet: the bar's own sheet and the tabs behind it could not come forward there.
+    @Entry var miniPlayerIsHidden: Bool = false
+}
+
 /// What to show, published only when it changes. The recitation publishes its position four times a
 /// second; if that redrew the TabView, iOS 26 could rebuild the accessory under the finger.
 @MainActor
@@ -219,8 +224,10 @@ private struct MiniPlayerHost: ViewModifier {
 }
 
 private struct MiniPlayerInset: ViewModifier {
+    @Environment(\.miniPlayerIsHidden) private var isHidden
+
     func body(content: Content) -> some View {
-        if MiniPlayerPlace.isSystem {
+        if MiniPlayerPlace.isSystem || isHidden {
             content
         } else {
             content.safeAreaInset(edge: .bottom, spacing: 0) {
@@ -241,6 +248,8 @@ private struct MiniPlayerReader: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear { MiniPlayerDesk.shared.readerAppeared(id, sura: sura) }
+            // The same reader can be handed another surah without leaving the screen.
+            .onChange(of: sura) { _, new in MiniPlayerDesk.shared.readerAppeared(id, sura: new) }
             .onDisappear { MiniPlayerDesk.shared.readerDisappeared(id) }
     }
 }

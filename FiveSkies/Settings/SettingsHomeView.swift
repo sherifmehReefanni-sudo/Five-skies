@@ -31,6 +31,7 @@ struct SettingsHomeView: View {
                     }
             }
             .tint(FSColor.accent)
+            .environment(\.miniPlayerIsHidden, true)
         } else {
             content
         }

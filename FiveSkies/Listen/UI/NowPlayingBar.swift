@@ -31,7 +31,7 @@ struct NowPlayingBar: View {
                         Text(verbatim: item.credit)
                             .font(.caption)
                             .foregroundStyle(FSColor.secondary)
-                            .lineLimit(2)
+                            .lineLimit(style == .accessory ? 1 : 2)
                             .minimumScaleFactor(0.7)
                         if style == .floating, let meaning = player.speakingMeaning {
                             Text(verbatim: ListenMeaningText.label(for: meaning))
