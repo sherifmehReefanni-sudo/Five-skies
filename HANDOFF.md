@@ -847,3 +847,7 @@ Reef heard the Studio voice on his phone: "sounds great", and asked for it to be
 - One voice: the Apple voice picker, samples and the "more natural voice" help are removed. `NarrationVoiceScreen` ("Five Skies voice"), a one-time `NarrationVoiceOfferSheet`, a fallback status line, Settings > Listening > `voiceSettingsRow`. The iPhone voice stays only as an invisible fallback. The OpenRAIL-M notice and link are unchanged and also shown on the offer sheet.
 Fable did not look at screenshots for this build (the change is small and UI tests passed). Not seen on a phone. To test: meaning-after-ayah advancing with no skip or stall, the same with the screen locked (Core ML may refuse to run in the background: UNVERIFIED), the offer shown once.
 Still open: Fajr adhan file (Reef reruns `19_Get_Adhan.bat`), memorization diff read for the Quran text rule, how-tos one step per section, queue mini bar, scholar, lawyer's look at the voice licence and Give page, reciter confirmation.
+
+## Revamp handoff written (Dec 23, 2026, 07:50 ET, Fable)
+
+Reef asked for one handoff covering the Opus phase and the Fable phase, to run a full revamp on Opus with parallel teams. It is `docs/REVAMP_HANDOFF.md`: goal, state, everything never finished, team ownership, what goes ahead and what stops, decisions to ask him once. Nothing else changed. No commits were made between Dec 3 and today; build 24 is still the latest. Start there.
