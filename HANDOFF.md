@@ -882,3 +882,8 @@ Open
 - Now: Reef's phone checks (list in the round 0 report to him). Guides `stories_2026-12-23b.json` (passed by a checker) can be deployed with the first build that has the new card label.
 - Next: round 1 (teams A, B, D, G). The design direction is in `ROUND1.md` with the other notes on his PC, `ClaudeWork\FiveSkies\revamp-2026-12-23\`.
 - Later: glossary text out of Swift into the reviewed content file (round 2); two frozen-text wording points in the guides (S5 and C6 in `check-guides.md`).
+
+## Where it stopped (Dec 23, 2026, 16:10 ET)
+- Round 0 is merged to main (70876cc). Its full CI run 51426305917 has been cancelled five times because GitHub had no Mac machine free. Rerun it; when green, start TestFlight. The guides are deployed after that build is up.
+- Round 1, team A (design) is on branch `revamp-r1`: components, native bars, the new You tab, one done colour, a readable clock over night skies in the light skin. Checked twice by a separate verifier; the last colour fixes were made by the lead afterwards and not rechecked. NOT built yet: it has never been through CI. The clock uses a clear window above the app: `testGalleryIznik` decides whether it stays (see `r1-design.md`).
+- Next in round 1: teams B (Today, widgets, Live Activity), D (listening and voice) and G (App Intents, languages, iPad), using the components on `revamp-r1`.
