@@ -139,7 +139,7 @@ struct QuranPlayBar: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 4)
-        .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+        .fsFloatingPanel(in: RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("listenProblem")
     }

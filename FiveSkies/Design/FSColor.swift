@@ -25,7 +25,8 @@ enum FSColor {
     static let arabic = dynamic { $0.arabicText }
     /// Error and warning text.
     static let error = dynamic { $0.error }
-    /// Done: marks, fills and small words. `onDone` is the tick or number drawn on a done fill.
+    /// Done: marks, fills and small words. In Iznik it equals `accentSmallText`, so a done mark always
+    /// has its own symbol or word too. `onDone` is the tick or number drawn on a done fill.
     static let done = dynamic { $0.done }
     static let onDone = dynamic { $0.onDone }
     /// Done, drawn on a sky. A sky is dark in both skins, so this is always the light one.

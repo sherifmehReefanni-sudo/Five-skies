@@ -142,7 +142,7 @@ private struct StartHereStepCard: View {
                         if step.isComplete {
                             Image(systemName: "checkmark.seal.fill")
                                 .font(.title3)
-                                .foregroundStyle(FSColor.accentSmallText)
+                                .foregroundStyle(FSColor.done)
                                 .accessibilityLabel("All known")
                                 .accessibilityIdentifier("pathSeal-\(step.sura.number)")
                         }

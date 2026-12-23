@@ -200,7 +200,7 @@ private struct StoryRow: View {
             Spacer(minLength: 8)
             Image(systemName: progress.isRead ? "checkmark.circle.fill" : "chevron.right")
                 .font(progress.isRead ? .body.weight(.bold) : .footnote.weight(.bold))
-                .foregroundStyle(progress.isRead ? FSColor.accentSmallText : FSColor.secondary)
+                .foregroundStyle(progress.isRead ? FSColor.done : FSColor.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)

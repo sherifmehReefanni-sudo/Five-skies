@@ -442,7 +442,7 @@ struct SurahReaderView: View {
                             if isKnown {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.footnote)
-                                    .foregroundStyle(FSColor.accentSmallText)
+                                    .foregroundStyle(FSColor.done)
                                     .accessibilityLabel("Known")
                             }
                             if isBookmarked {

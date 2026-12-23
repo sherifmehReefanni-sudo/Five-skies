@@ -28,6 +28,7 @@ final class DesignSystemUITests: XCTestCase {
         flip(toggle)
         XCTAssertEqual(toggle.value as? String, "1", "The status bar switch did not turn on")
         attachScreenshot(named: "gallery-light-status-bar")
+        XCTAssertTrue(toggle.isHittable, "The test cannot see through the light status bar, so the next step says nothing")
         tapClock(app)
         XCTAssertTrue(waitUntilHittable(title), "The light status bar swallows the tap on the clock")
         app.scrollUntilHittable(toggle)

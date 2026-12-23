@@ -221,15 +221,15 @@ struct ReadingDayMark: View {
         ZStack {
             switch state {
             case .read:
-                Circle().fill(FSColor.accent)
+                Circle().fill(FSColor.done)
                 if let label {
                     Text(verbatim: label)
                         .font(.caption2.weight(.heavy))
-                        .foregroundStyle(FSColor.onAccent)
+                        .foregroundStyle(FSColor.onDone)
                 } else {
                     Image(systemName: "checkmark")
                         .font(.caption2.weight(.black))
-                        .foregroundStyle(FSColor.onAccent)
+                        .foregroundStyle(FSColor.onDone)
                 }
             case .rest:
                 Circle().fill(FSColor.emphasisFill)

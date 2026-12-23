@@ -154,13 +154,13 @@ struct TrackerMonthCard: View {
         .overlay {
             if isToday {
                 RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
-                    .strokeBorder(MorePalette.gold, lineWidth: 2)
+                    .strokeBorder(markColor(status), lineWidth: 2)
             }
         }
         .overlay(alignment: .bottom) {
             if fasted {
                 Circle()
-                    .fill(MorePalette.gold)
+                    .fill(markColor(status))
                     .frame(width: 5, height: 5)
                     .padding(.bottom, 4)
             }
@@ -192,6 +192,12 @@ struct TrackerMonthCard: View {
                 shape.strokeBorder(FSColor.secondary.opacity(0.45), lineWidth: 1)
             }
         }
+    }
+
+    /// Today's ring and the fasting dot. On a full day they lie on the done colour, where the accent
+    /// can hardly be seen.
+    private func markColor(_ status: TrackerDayStatus) -> Color {
+        status.phase == .active && status.isComplete ? FSColor.onDone : FSColor.accent
     }
 
     private func textColor(_ status: TrackerDayStatus) -> Color {

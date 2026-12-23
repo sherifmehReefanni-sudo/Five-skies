@@ -476,7 +476,7 @@ struct ReadingPlanView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.title2)
-                        .foregroundStyle(FSColor.accentSmallText)
+                        .foregroundStyle(FSColor.done)
                         .accessibilityHidden(true)
                     Text(ReadingPlanText.finished)
                         .font(.title3.weight(.heavy))

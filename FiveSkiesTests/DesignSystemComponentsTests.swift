@@ -49,7 +49,8 @@ final class DesignSystemComponentsTests: XCTestCase {
     func testDoneIsNeverTheAccent() {
         for skin in FSSkin.allCases {
             XCTAssertNotEqual(skin.palette.done, skin.palette.accent, skin.rawValue)
-            XCTAssertGreaterThanOrEqual(FSContrast.ratio(skin.palette.done, skin.palette.accent), 1.2, skin.rawValue)
+            // What is drawn on a done day (its number, today's ring, the fasting dot) uses `onDone`.
+            XCTAssertGreaterThanOrEqual(FSContrast.ratio(skin.palette.onDone, skin.palette.done), 4.5, skin.rawValue)
         }
         // On a sky the light done colour is used in both skins, over the dark chips of Today.
         let chip = FSContrast.blend(0x120B1F, over: 0xFFFFFF, opacity: 0.55)

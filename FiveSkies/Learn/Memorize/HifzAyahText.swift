@@ -115,13 +115,13 @@ struct HifzRing: View {
                 .stroke(FSColor.hairline, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: CGFloat(clamped))
-                .stroke(FSColor.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(clamped >= 1 ? FSColor.done : FSColor.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(motionEnabled ? .easeOut(duration: 0.6) : nil, value: clamped)
             if clamped >= 1 {
                 Image(systemName: "checkmark")
                     .font(.system(size: size * 0.36, weight: .heavy))
-                    .foregroundStyle(FSColor.accent)
+                    .foregroundStyle(FSColor.done)
             }
         }
         .frame(width: size, height: size)
