@@ -887,3 +887,11 @@ Open
 - Round 0 is merged to main (70876cc). Its full CI run 51426305917 has been cancelled five times because GitHub had no Mac machine free. Rerun it; when green, start TestFlight. The guides are deployed after that build is up.
 - Round 1, team A (design) is on branch `revamp-r1`: components, native bars, the new You tab, one done colour, a readable clock over night skies in the light skin. Checked twice by a separate verifier; the last colour fixes were made by the lead afterwards and not rechecked. NOT built yet: it has never been through CI. The clock uses a clear window above the app: `testGalleryIznik` decides whether it stays (see `r1-design.md`).
 - Next in round 1: teams B (Today, widgets, Live Activity), D (listening and voice) and G (App Intents, languages, iPad), using the components on `revamp-r1`.
+
+## Build 25 is up, and the look comes first now (Dec 23, 2026, 18:35 ET)
+- CI run 51426305917 on main is green: 1,654 unit tests, 51 UI tests, plus the Release build. TestFlight build 25 (d9a1089) is uploaded: round 0 only, fixes and no new look.
+- Guides deployed from Reef's PC at 18:24 ET, `reviewed` still false. The version before is kept there as `stories_2026-12-03_75items.json`.
+- Reef on build 25: he sees no visual change, and a complete change of look was meant to be a major part of the revamp. Round 1 as planned in `ROUND1.md` tidies the old look, so it is not enough.
+- New look drawn for him before more Swift: https://claude.ai/artifact/RTDXdbPqJY2YhHTkcjaVKi (private to him). A "Five skies" (recommended: Today, Quran, Reader, Learn, You), B "Tilework", C "Lantern". WAITING for his pick. Do not build teams B, D or G before it.
+- `revamp-r1`: Release build green on 925513a, its tests were still waiting for a Mac (run 51453438773). Its components can carry any of the three; its You tab would be replaced.
+- He asked about the cost of a private repo: about $0.062 a Mac minute; going private on the Free plan also takes the privacy page offline. Staying public for now.
