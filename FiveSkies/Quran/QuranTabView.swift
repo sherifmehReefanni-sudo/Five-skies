@@ -59,7 +59,7 @@ struct QuranTabView: View {
         NavigationStack(path: $path) {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    QuranPlayBar(model: listen, readerSura: nil, readerSuraName: nil, onOpenPlayer: openPlayer)
+                    QuranPlayBar(model: listen, readerSura: nil, readerSuraName: nil)
                 }
                 .navigationTitle("Quran")
                 .navigationBarTitleDisplayMode(.large)
@@ -104,10 +104,10 @@ struct QuranTabView: View {
                             QuranPlayBar(
                                 model: listen,
                                 readerSura: target.sura,
-                                readerSuraName: quran.sura(target.sura)?.transliteratedName,
-                                onOpenPlayer: openPlayer
+                                readerSuraName: quran.sura(target.sura)?.transliteratedName
                             )
                         }
+                        .miniPlayerReader(sura: target.sura)
                 }
         }
         .environmentObject(bookmarks)
@@ -118,11 +118,10 @@ struct QuranTabView: View {
             path = [target]
             navigator.pending = nil
         }
+        .onReceive(MiniPlayerDesk.shared.playerRequested) { _ in
+            showsPlayer = true
+        }
         .modifier(QuranListenHost(model: listen, showsReciters: $showsReciters, showsPlayer: $showsPlayer))
-    }
-
-    private func openPlayer() {
-        showsPlayer = true
     }
 
     @ViewBuilder

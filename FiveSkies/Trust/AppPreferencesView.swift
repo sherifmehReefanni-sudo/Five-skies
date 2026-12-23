@@ -274,6 +274,7 @@ struct AppPreferencesView: View {
         card {
             NavigationLink {
                 MissionView()
+                    .miniPlayer()
             } label: {
                 row(symbol: "sparkles", title: "Our promise")
             }

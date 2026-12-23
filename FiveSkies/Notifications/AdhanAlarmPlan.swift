@@ -228,20 +228,26 @@ enum AdhanAlarmPlan {
             sortedNotifications = sortedNotifications.filter { nearest.contains($0.id) }
         }
         let result = AdhanAlarmPlanResult(alarms: sortedAlarms, notifications: sortedNotifications, resolutions: resolutions)
-        return keepingAlarms(max(0, alarmLimit), in: result, openingFile: settings.sounds.opening, reason: nil)
+        let nearest = Set(sortedAlarms.prefix(max(0, alarmLimit)).map { $0.id })
+        return keepingAlarms(
+            in: result,
+            openingFile: settings.sounds.opening,
+            reason: nil,
+            where: { nearest.contains($0.id) }
+        )
     }
 
-    /// Keeps the first `count` alarms and turns the rest into opening notifications.
+    /// Keeps the alarms for which `isKept` is true and turns the others into opening notifications.
     /// With a `reason` (the phone refused an alarm) the prayers that lost an alarm report it.
     static func keepingAlarms(
-        _ count: Int,
         in plan: AdhanAlarmPlanResult,
         openingFile: String?,
-        reason: AdhanFallbackReason?
+        reason: AdhanFallbackReason?,
+        where isKept: (PlannedAdhanAlert) -> Bool
     ) -> AdhanAlarmPlanResult {
-        guard count < plan.alarms.count else { return plan }
-        let kept = Array(plan.alarms.prefix(max(0, count)))
-        let moved = plan.alarms.dropFirst(max(0, count)).map { alarm in
+        let kept = plan.alarms.filter(isKept)
+        guard kept.count < plan.alarms.count else { return plan }
+        let moved = plan.alarms.filter { !isKept($0) }.map { alarm in
             PlannedAdhanAlert(
                 id: alarm.id, dayKey: alarm.dayKey, prayer: alarm.prayer,
                 fireDate: alarm.fireDate, soundFile: openingFile
@@ -300,6 +306,15 @@ enum AdhanAlarmPlan {
 
     static func alarmID(for alert: PlannedAdhanAlert) -> UUID? {
         alarmIDString(for: alert).flatMap(UUID.init(uuidString:))
+    }
+
+    /// Whether an alarm of ours stays while nothing new can be planned: until its prayer is switched
+    /// off or made silent. A prayer moved to another sound keeps its alarm until the next plan, so it
+    /// is never left with nothing. The prayer number is the end of the id (`alarmIDString`).
+    static func keepsAlarm(_ id: UUID, settings: AdhanAlarmSettings) -> Bool {
+        guard let number = Int(id.uuidString.suffix(2)), Prayer.allCases.indices.contains(number - 1) else { return false }
+        let choice = settings.choice(for: Prayer.allCases[number - 1])
+        return choice != .off && choice != .silent
     }
 
     static var testAlarmID: UUID? {

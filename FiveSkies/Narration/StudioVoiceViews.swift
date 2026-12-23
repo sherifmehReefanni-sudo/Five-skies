@@ -412,6 +412,7 @@ struct NarrationVoiceSettingsRow: View {
             NarrationVoiceScreen()
                 .navigationTitle(Text(verbatim: "Voice"))
                 .navigationBarTitleDisplayMode(.inline)
+                .miniPlayer()
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "person.wave.2.fill")

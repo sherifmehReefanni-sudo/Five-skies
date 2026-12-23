@@ -354,14 +354,17 @@ final class AdhanAlarmTests: XCTestCase {
             now: try date(2026, 12, 3, 0, 0), calendar: newYork
         )
         // The phone took Fajr and Dhuhr and refused the third.
-        let plan = AdhanAlarmPlan.keepingAlarms(2, in: wanted, openingFile: "opening.caf", reason: .schedulingFailed)
+        let plan = AdhanAlarmPlan.keepingAlarms(
+            in: wanted, openingFile: "opening.caf", reason: .schedulingFailed,
+            where: { [.fajr, .dhuhr].contains($0.prayer) }
+        )
         XCTAssertEqual(plan.alarms.map { $0.prayer }, [.fajr, .dhuhr])
         XCTAssertEqual(plan.notifications.map { $0.prayer }, [.asr, .maghrib, .isha])
         XCTAssertEqual(plan.notifications.compactMap { $0.soundFile }, Array(repeating: "opening.caf", count: 3))
         XCTAssertEqual(plan.resolutions[.fajr], AdhanResolution(delivery: .fullAlarm, fallback: nil))
         XCTAssertEqual(plan.resolutions[.asr], AdhanResolution(delivery: .openingNotification, fallback: .schedulingFailed))
         // All made: nothing changes.
-        XCTAssertEqual(AdhanAlarmPlan.keepingAlarms(5, in: wanted, openingFile: "opening.caf", reason: .schedulingFailed), wanted)
+        XCTAssertEqual(AdhanAlarmPlan.keepingAlarms(in: wanted, openingFile: "opening.caf", reason: .schedulingFailed, where: { _ in true }), wanted)
     }
 
     func testTheSameDayTwiceIsPlannedOnce() throws {

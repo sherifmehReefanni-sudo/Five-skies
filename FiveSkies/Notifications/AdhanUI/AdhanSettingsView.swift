@@ -28,7 +28,8 @@ enum AdhanSettingsText {
             + "It shows on the screen as an alarm and stays there until you tap Stop. "
             + "The sound may repeat until you stop it. It needs iOS 26 or later. "
             + "Your next \(AdhanAlarmPlan.maxAlarms) alarms are set at a time, and opening the app sets more. "
-            + "If they run out, a banner with the short sound comes instead."
+            + "If they run out, a banner with the short sound comes instead. "
+            + "After a flight, open the app so they move to your new place."
     }
 
     /// Which recording plays at Fajr, or nil for the chime.
@@ -65,7 +66,7 @@ enum AdhanSettingsText {
 }
 
 /// The alert sound screen: what each prayer does, which voice, what the alarm is and its
-/// permission, and the tests. Pushed from the "Adhan and alerts" screen.
+/// permission, and the tests. Pushed from the "Prayer alerts" screen.
 /// Every word follows the chosen voice, so with only the chime nothing here promises an adhan.
 /// Reads AppSettings and NotificationScheduler from the environment, like SettingsView.
 struct AdhanSettingsView: View {
@@ -250,7 +251,7 @@ struct AdhanSettingsView: View {
     @MainActor
     private func setChoice(_ newValue: AdhanAlertChoice, for prayer: Prayer) {
         store.setChoice(newValue, for: prayer)
-        // The older setting follows, so reminders and the "Adhan and alerts" screen agree.
+        // The older setting follows, so reminders and the "Prayer alerts" screen agree.
         if settings.alertMode(for: prayer) != newValue.legacyMode {
             settings.setAlertMode(newValue.legacyMode, for: prayer)
         }
@@ -510,7 +511,7 @@ struct AdhanSettingsView: View {
     }
 }
 
-/// A rounded card on the skin ground, like the cards on the "Adhan and alerts" screen.
+/// A rounded card on the skin ground, like the cards on the "Prayer alerts" screen.
 private struct AdhanCard<Content: View>: View {
     private let content: Content
 

@@ -45,6 +45,9 @@ struct PronouncePracticeView: View {
             session.player.onFinished = { [weak recorderRef] in
                 recorderRef?.reciterFinished()
             }
+            session.player.onCutOff = { [weak recorderRef] in
+                recorderRef?.reciterCutOff()
+            }
             await session.load()
         }
         .onDisappear {

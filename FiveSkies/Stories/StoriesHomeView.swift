@@ -48,6 +48,7 @@ struct StoriesHomeView: View {
                 if store.showDrafts {
                     NavigationLink {
                         StoriesDraftSettingsView(showsDone: false)
+                            .miniPlayer()
                     } label: {
                         Label("Draft settings", systemImage: "gearshape")
                             .font(.footnote.weight(.heavy))
@@ -152,6 +153,7 @@ struct StoriesHomeView: View {
                             hadithProvider: hadithProvider,
                             onOpen: onOpen
                         )
+                        .miniPlayer()
                     } label: {
                         StoryRow(
                             story: story,

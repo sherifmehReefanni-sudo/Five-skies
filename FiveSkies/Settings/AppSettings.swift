@@ -262,6 +262,10 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(newToIslam, forKey: Keys.newToIslam) }
     }
 
+    /// True from the moment `reload()` changes `newToIslam` until `takeNewToIslamCameFromBackup()`:
+    /// that change is a restored one, not a choice, so it must not set other choices.
+    private var newToIslamCameFromBackup = false
+
     /// Plan N6: alerts say only "Reminder", with no prayer name. Off by default.
     @Published var privateReminders: Bool {
         didSet { defaults.set(privateReminders, forKey: Keys.privateReminders) }
@@ -307,8 +311,17 @@ final class AppSettings: ObservableObject {
         if nightAlarmAnchor != night.anchor { nightAlarmAnchor = night.anchor }
         if nightAlarmOffsetMinutes != night.offsetMinutes { nightAlarmOffsetMinutes = night.offsetMinutes }
         if nightAlarmWeekdays != night.weekdays { nightAlarmWeekdays = night.weekdays }
-        if newToIslam != stored.newToIslam { newToIslam = stored.newToIslam }
+        if newToIslam != stored.newToIslam {
+            newToIslamCameFromBackup = true
+            newToIslam = stored.newToIslam
+        }
         if privateReminders != stored.privateReminders { privateReminders = stored.privateReminders }
+    }
+
+    /// Whether the last change of `newToIslam` came from a backup. Asking clears it.
+    func takeNewToIslamCameFromBackup() -> Bool {
+        defer { newToIslamCameFromBackup = false }
+        return newToIslamCameFromBackup
     }
 
     /// What is saved now, with the default for every value that is missing or not understood.

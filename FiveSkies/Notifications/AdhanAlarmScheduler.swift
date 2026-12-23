@@ -87,17 +87,25 @@ final class AdhanAlarmScheduler: ObservableObject {
             calendar: calendar,
             slots: slots
         )
-        let made = await AdhanAlarmKitBridge.sync(wanted.alarms, isPrivate: isPrivate)
+        let held = await AdhanAlarmKitBridge.sync(wanted.alarms, isPrivate: isPrivate)
         // Alarms the phone refused become notifications, so no prayer goes unannounced.
         let plan = AdhanAlarmPlan.keepingAlarms(
-            made,
             in: wanted,
             openingFile: settings.sounds.opening,
-            reason: .schedulingFailed
+            reason: .schedulingFailed,
+            where: { held.contains($0.id) }
         )
         alarmAccess = access
         resolutions = plan.resolutions
         return plan.notifications
+    }
+
+    /// Cancels the alarms of prayers that were switched off or made silent, and sets nothing. For while the phone
+    /// is somewhere the app has no place for yet (`NotificationScheduler`).
+    @MainActor
+    func cancelUnwantedAlarms(settings: AdhanAlarmSettings) {
+        guard isEnabled else { return }
+        AdhanAlarmKitBridge.cancel { AdhanAlarmPlan.keepsAlarm($0, settings: settings) == false }
     }
 
     /// Reads the alarm permission again, for when the adhan screen opens.
@@ -177,16 +185,29 @@ enum AdhanAlarmKitBridge {
         return .unsupported
     }
 
-    /// Makes this module's AlarmKit alarms match `alarms` (nearest first). Returns how many of
-    /// them, counted from the first, the phone now holds. It stops at the first one refused.
+    /// Makes this module's AlarmKit alarms match `alarms` (nearest first). Returns the plan ids of
+    /// the ones the phone now holds.
     @MainActor
-    static func sync(_ alarms: [PlannedAdhanAlert], isPrivate: Bool) async -> Int {
+    static func sync(_ alarms: [PlannedAdhanAlert], isPrivate: Bool) async -> Set<String> {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             return await AdhanAlarmKit.sync(alarms, isPrivate: isPrivate)
         }
         #endif
-        return 0
+        return []
+    }
+
+    /// Cancels this module's alarms that match, but never the one ringing now.
+    @MainActor
+    static func cancel(where matches: (UUID) -> Bool) {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            let book = AdhanAlarmKit.book { _ in }
+            for entry in book.entries() where !entry.isRinging && matches(entry.id) {
+                book.cancel(entry.id)
+            }
+        }
+        #endif
     }
 
     @MainActor
@@ -262,82 +283,55 @@ enum AdhanAlarmKit {
         return .notAsked
     }
 
+    /// Our alarms on the phone, never the test alarm.
     @MainActor
-    static func sync(_ alarms: [PlannedAdhanAlert], isPrivate: Bool) async -> Int {
-        let manager = AlarmManager.shared
-        let state = manager.authorizationState
+    static func book(add: @escaping @MainActor (UUID) async throws -> Void) -> AlarmBook {
+        AlarmBook(
+            entries: {
+                ((try? AlarmManager.shared.alarms) ?? [])
+                    .filter { AdhanAlarmPlan.isOurs($0.id) && !AdhanAlarmPlan.isTestAlarm($0.id) }
+                    .map { AlarmBook.Entry(id: $0.id, isRinging: $0.isRinging) }
+            },
+            cancel: { try? AlarmManager.shared.cancel(id: $0) },
+            add: add
+        )
+    }
+
+    @MainActor
+    static func sync(_ alarms: [PlannedAdhanAlert], isPrivate: Bool) async -> Set<String> {
+        let state = AlarmManager.shared.authorizationState
         // Never asked: nothing of ours can exist, and asking happens only from the adhan screen.
-        if state == .notDetermined { return 0 }
+        if state == .notDetermined { return [] }
 
-        let defaults = UserDefaults.standard
-        var signatures = (defaults.dictionary(forKey: AdhanAlarmKitBridge.signaturesKey) as? [String: String]) ?? [:]
-        // Ours only, and never the test alarm.
-        let existing = ((try? manager.alarms) ?? []).filter {
-            AdhanAlarmPlan.isOurs($0.id) && !AdhanAlarmPlan.isTestAlarm($0.id)
-        }
-
-        guard state == .authorized else {
-            for alarm in existing {
-                try? manager.cancel(id: alarm.id)
-            }
-            defaults.removeObject(forKey: AdhanAlarmKitBridge.signaturesKey)
-            return 0
-        }
-
-        var wanted: [UUID: String] = [:]
+        var items: [UUID: PlannedAdhanAlert] = [:]
+        var wanted: [WantedAlarm] = []
         for item in alarms {
-            if let id = AdhanAlarmPlan.alarmID(for: item) {
-                wanted[id] = AdhanAlarmPlan.signature(for: item, isPrivate: isPrivate)
-            }
+            guard let id = AdhanAlarmPlan.alarmID(for: item), item.soundFile != nil else { continue }
+            items[id] = item
+            wanted.append(WantedAlarm(id: id, signature: AdhanAlarmPlan.signature(for: item, isPrivate: isPrivate)))
         }
-
-        // Keep an alarm that is ringing, and one that is already set exactly as wanted.
-        var held: Set<UUID> = []
-        for alarm in existing {
-            if case .alerting = alarm.state {
-                held.insert(alarm.id)
-                continue
-            }
-            if let signature = wanted[alarm.id], signatures[alarm.id.uuidString] == signature {
-                held.insert(alarm.id)
-                continue
-            }
-            try? manager.cancel(id: alarm.id)
-            signatures[alarm.id.uuidString] = nil
-        }
-
-        var made = 0
-        for item in alarms {
-            guard let id = AdhanAlarmPlan.alarmID(for: item), let file = item.soundFile else { break }
-            if held.contains(id) {
-                made += 1
-                continue
-            }
-            do {
-                _ = try await manager.schedule(
+        let planned = items
+        let book = Self.book { id in
+            guard let item = planned[id], let file = item.soundFile else { return }
+            _ = try await AlarmManager.shared.schedule(
+                id: id,
+                configuration: configuration(
                     id: id,
-                    configuration: configuration(
-                        id: id,
-                        fireDate: item.fireDate,
-                        prayer: item.prayer,
-                        soundFile: file,
-                        isPrivate: isPrivate
-                    )
+                    fireDate: item.fireDate,
+                    prayer: item.prayer,
+                    soundFile: file,
+                    isPrivate: isPrivate
                 )
-                signatures[id.uuidString] = wanted[id]
-                made += 1
-            } catch {
-                // The phone refused (for example it holds too many alarms). The nearer alarms
-                // that are already set stay; the caller turns the rest into notifications.
-                break
-            }
+            )
         }
-
-        // Forget signatures of alarms that are gone.
-        let live = Set(wanted.keys.map { $0.uuidString }).union(held.map { $0.uuidString })
-        signatures = signatures.filter { live.contains($0.key) }
-        defaults.set(signatures, forKey: AdhanAlarmKitBridge.signaturesKey)
-        return made
+        guard state == .authorized else {
+            AlarmKeeper.clear(book, defaults: .standard, signaturesKey: AdhanAlarmKitBridge.signaturesKey)
+            return []
+        }
+        let held = await AlarmKeeper.sync(
+            wanted, in: book, defaults: .standard, signaturesKey: AdhanAlarmKitBridge.signaturesKey
+        )
+        return Set(held.compactMap { planned[$0]?.id })
     }
 
     @MainActor
@@ -381,6 +375,9 @@ enum AdhanAlarmKit {
             metadata: AdhanAlarmMetadata(),
             tintColor: Color(hex: 0xE3C27A)
         )
+        // A fixed moment. AlarmKit's other schedule is an hour and a minute with no date ("the time at
+        // which the alarm will alert", once or on weekdays), so it cannot say "5:52 on the 26th".
+        // After a flight these ring at the old place's moment until the app is opened there.
         // The name keeps its extension: without it the system has been seen to play its default tone.
         let sound: AlertConfiguration.AlertSound = .named(soundFile)
         return AlarmManager.AlarmConfiguration<AdhanAlarmMetadata>.alarm(

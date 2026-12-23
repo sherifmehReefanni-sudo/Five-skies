@@ -369,6 +369,7 @@ struct SurahReaderView: View {
                         surah: sura.number,
                         surahName: sura.transliteratedName
                     )
+                    .miniPlayer()
                 } label: {
                     HadithTafsirEntryLabel()
                         .padding(.horizontal, 14)

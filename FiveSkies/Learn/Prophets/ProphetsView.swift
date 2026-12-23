@@ -20,6 +20,7 @@ struct ProphetsView: View {
                 ForEach(Array(ProphetsManifest.entries.enumerated()), id: \.element.id) { index, entry in
                     NavigationLink {
                         ProphetDetailView(data: data, entry: entry, index: index, onOpen: onOpen)
+                            .miniPlayer()
                     } label: {
                         ProphetRow(entry: entry)
                     }

@@ -241,7 +241,7 @@ final class NarrationQueueTests: XCTestCase {
         let queue = NarrationQueue(voice: voice)
         queue.start(id: "list", items: placeholderItems(["a", "b", "c"], log: log))
         await queue.settle()
-        queue.toggleStopsAfterCurrent()
+        queue.setStopsAfterCurrent(true)
         XCTAssertTrue(queue.stopsAfterCurrent)
         XCTAssertNil(queue.upNextTitle)
 

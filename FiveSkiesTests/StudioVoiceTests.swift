@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import FiveSkies
 
@@ -778,6 +779,35 @@ private final class ThrowingStudioSynthesizer: StudioVoiceSynthesizing, @uncheck
     func unload() async {}
 }
 
+/// Answers only when told to, with a failure.
+private final class HeldStudioSynthesizer: StudioVoiceSynthesizing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var isOver = false
+
+    func audio(for text: String, speed: Float) async throws -> Data {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let resumesNow = lock.withLock { () -> Bool in
+                if !isOver { waiting.append(continuation) }
+                return isOver
+            }
+            if resumesNow { continuation.resume() }
+        }
+        throw StudioVoiceEngineError.emptyAudio
+    }
+
+    func unload() async {}
+
+    func fail() {
+        let list = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            isOver = true
+            defer { waiting = [] }
+            return waiting
+        }
+        list.forEach { $0.resume() }
+    }
+}
+
 /// Never answers.
 private final class StuckStudioSynthesizer: StudioVoiceSynthesizing, @unchecked Sendable {
     func audio(for text: String, speed: Float) async throws -> Data {
@@ -978,6 +1008,62 @@ final class StudioVoiceEngineTests: XCTestCase {
         XCTAssertFalse(engine.speak(segment, voiceIdentifier: nil, speed: .normal))
         isLocked = false
         XCTAssertTrue(engine.hasVoice)
+    }
+
+    /// The first load is too slow, then fails: the voice must not stay off until the app restarts.
+    @MainActor
+    func testASlowFirstLoadThatFailsLetsTheVoiceTryAgain() async {
+        let synthesizer = HeldStudioSynthesizer()
+        let engine = StudioVoiceEngine(
+            synthesizer: synthesizer,
+            isInstalled: { true },
+            isWarm: { false },
+            isInBackground: { false },
+            makeLimit: { _ in 0.05 }
+        )
+        var failures = 0
+        engine.onFailure = { failures += 1 }
+        let segment = NarrationSegment(id: "a", text: "A placeholder sentence for the voice.")
+        XCTAssertTrue(engine.speak(segment, voiceIdentifier: nil, speed: .normal))
+        for _ in 0..<300 where failures == 0 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(failures, 1)
+        XCTAssertFalse(engine.hasVoice, "It is still loading")
+        XCTAssertEqual(engine.failureCount, 0)
+
+        synthesizer.fail()
+        for _ in 0..<300 where !engine.hasVoice {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(engine.hasVoice)
+        XCTAssertEqual(engine.failureCount, 1)
+        XCTAssertEqual(failures, 1, "The listener was already handed to the iPhone voice")
+    }
+
+    @MainActor
+    func testComingBackToTheAppEndsTheRestAfterASlowLoad() async {
+        let synthesizer = HeldStudioSynthesizer()
+        let engine = StudioVoiceEngine(
+            synthesizer: synthesizer,
+            isInstalled: { true },
+            isWarm: { false },
+            isInBackground: { false },
+            makeLimit: { _ in 0.05 }
+        )
+        let segment = NarrationSegment(id: "a", text: "A placeholder sentence for the voice.")
+        XCTAssertTrue(engine.speak(segment, voiceIdentifier: nil, speed: .normal))
+        for _ in 0..<300 where engine.hasVoice {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(engine.hasVoice)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        for _ in 0..<300 where !engine.hasVoice {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(engine.hasVoice)
+        XCTAssertEqual(engine.failureCount, 0)
+        synthesizer.fail()
     }
 
     /// A model that never answers: the part goes to the iPhone voice after the limit, once.

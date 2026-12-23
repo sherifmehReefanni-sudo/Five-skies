@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// The bottom of the Quran tab and of the reader: a problem with a surah, one player bar (the
-/// recitation, or the narrator while it reads), and in the reader "Play this surah" when nothing
-/// of it is playing. It takes the place of `miniPlayer()` here, so there are never two player bars.
+/// The bottom of the Quran tab and of the reader: a problem with a surah, and in the reader
+/// "Play this surah" when nothing of it is playing. On versions without the tab bar's accessory it
+/// also holds the one player bar, in place of `miniPlayer()`, so there are never two.
 /// The credit line is on every recitation bar (D9).
 struct QuranPlayBar: View {
     @EnvironmentObject private var player: ListenPlayer
-    @EnvironmentObject private var navigator: QuranNavigator
     @ObservedObject private var queue = NarrationQueue.shared
     @ObservedObject private var narrator = NarrationPlayer.shared
     @ObservedObject private var controls = AudioScreenControls.shared
@@ -15,25 +14,22 @@ struct QuranPlayBar: View {
     /// The surah open in the reader, or nil on the surah list.
     let readerSura: Int?
     let readerSuraName: String?
-    let onOpenPlayer: () -> Void
 
     @State private var taps = 0
 
     init(
         model: QuranListenModel,
         readerSura: Int?,
-        readerSuraName: String?,
-        onOpenPlayer: @escaping () -> Void
+        readerSuraName: String?
     ) {
         self.model = model
         self.readerSura = readerSura
         self.readerSuraName = readerSuraName
-        self.onOpenPlayer = onOpenPlayer
     }
 
     var body: some View {
         let offer = readerOffer
-        let shown = MiniPlayerContent.current(
+        let shown: MiniPlayerContent = MiniPlayerPlace.isSystem ? .nothing : MiniPlayerContent.current(
             recitation: player,
             queue: queue,
             narrator: narrator,
@@ -47,21 +43,11 @@ struct QuranPlayBar: View {
                 if let offer {
                     playSurahCard(reciter: offer.reciter, chapter: offer.chapter, name: offer.name)
                 }
-                // From anywhere else, the recitation's bar takes you to the playing ayah (U4);
-                // inside that surah's reader it opens the full player.
-                MiniPlayerBar(shown: shown, onOpenRecitation: openFromBar)
+                MiniPlayerBar(shown: shown, style: .floating)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .sensoryFeedback(.impact(weight: .light), trigger: taps)
-        }
-    }
-
-    private func openFromBar(_ item: NowPlayingItem) {
-        if readerSura == item.chapter {
-            onOpenPlayer()
-        } else {
-            navigator.open(QuranReaderTarget(sura: item.chapter, aya: player.currentAyah))
         }
     }
 

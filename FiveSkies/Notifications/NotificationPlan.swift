@@ -29,6 +29,7 @@ enum NotificationPlan {
     static let privateBody = "You set this reminder."
     static let privateNightAlarmTitle = "Alarm"
     static let nightAlarmTitle = "Night alarm"
+    static let nightAlarmBody = "This is the wake time you set."
 
     /// Whether an identifier belongs to a notification this app schedules.
     static func isOwned(_ identifier: String) -> Bool {
@@ -57,6 +58,35 @@ enum NotificationPlan {
             + nightAlarmNotifications(nightAlarms.filter { $0.fireDate > now }, isPrivate: isPrivate)
         all.append(contentsOf: extra.filter { !taken.contains($0.id) })
         return capped(all, limit: limit)
+    }
+
+    /// What happens to a waiting alert while nothing may be planned (`NotificationScheduler.hold`).
+    enum HeldChange: Equatable {
+        case remove
+        case keep(isSilent: Bool)
+    }
+
+    /// Removes an alert whose prayer, reminder or night alarm was switched off, and silences one
+    /// whose prayer was set to silent. Everything else waits for the next plan.
+    static func heldChange(id: String, preferences: AlertPreferences) -> HeldChange {
+        if id.hasPrefix(nightPrefix) {
+            return preferences.nightAlarm.isEnabled ? .keep(isSilent: false) : .remove
+        }
+        if id.hasPrefix(reminderPrefix), preferences.reminderMinutesBefore == 0 { return .remove }
+        if id.hasPrefix(endPrefix), preferences.endReminderMinutes == 0 { return .remove }
+        guard let prayer = Prayer.allCases.first(where: { id.hasSuffix("-" + $0.rawValue) }) else {
+            return .keep(isSilent: false)
+        }
+        switch preferences.mode(for: prayer) {
+        case .off: return .remove
+        case .silent: return .keep(isSilent: true)
+        case .sound: return .keep(isSilent: false)
+        }
+    }
+
+    /// The private wording for an alert by its id, the same as a new plan would give it.
+    static func privateWords(id: String) -> (title: String, body: String) {
+        id.hasPrefix(nightPrefix) ? (privateNightAlarmTitle, nightAlarmBody) : (privateTitle, privateBody)
     }
 
     /// The earliest `limit` items, sorted by fire date.
@@ -135,7 +165,7 @@ enum NotificationPlan {
                 id: alarm.id,
                 fireDate: alarm.fireDate,
                 title: isPrivate ? privateNightAlarmTitle : nightAlarmTitle,
-                body: "This is the wake time you set.",
+                body: nightAlarmBody,
                 hasSound: true,
                 isTimeSensitive: true
             )

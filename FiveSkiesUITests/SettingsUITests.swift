@@ -19,7 +19,7 @@ final class SettingsUITests: XCTestCase {
         attachScreenshot(named: "settings-home")
         prayerRow.tap()
         XCTAssertTrue(
-            app.staticTexts["Adhan and alerts"].waitForExistence(timeout: 10),
+            app.staticTexts["Prayer alerts"].waitForExistence(timeout: 10),
             "Settings screen did not appear"
         )
         attachScreenshot(named: "settings")

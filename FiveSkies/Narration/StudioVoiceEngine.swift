@@ -234,12 +234,16 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
     private var makeWatch: Task<Void, Never>?
     /// Failed with the phone locked: not tried again until the app is on the screen.
     private var restsInBackground = false
-    /// Too slow while the model was still loading: not tried again until it has loaded.
+    /// Too slow while the model was still loading: not tried again until it has loaded, that load
+    /// has failed, or the app comes back to the screen.
     private var restsUntilWarm = false
+    /// The call that was too slow, whose answer still says how that load ended.
+    private var slowLoad: Int?
     private var isPaused = false
     private var player: AVAudioPlayer?
     private(set) var failureCount = 0
     private var memoryObserver: NSObjectProtocol?
+    private var foregroundObserver: NSObjectProtocol?
 
     init(
         synthesizer: StudioVoiceSynthesizing?,
@@ -255,6 +259,15 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
         self.isInBackground = isInBackground ?? { StudioVoiceSupport.isInBackground }
         self.makeLimit = makeLimit ?? { StudioVoice.makeLimit(isWarm: $0) }
         super.init()
+        foregroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.endSlowLoad()
+            }
+        }
         if unloadsOnMemoryWarning {
             memoryObserver = NotificationCenter.default.addObserver(
                 forName: UIApplication.didReceiveMemoryWarningNotification,
@@ -362,11 +375,31 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
                 if silence > 0 {
                     sound = StudioVoiceEngine.appendingSilence(to: sound, seconds: silence)
                 }
+                self?.slowLoadAnswered(token, failed: false)
                 self?.made(index, sound, token)
             } catch {
+                self?.slowLoadAnswered(token, failed: true)
                 self?.makingFailed(token)
             }
         }
+    }
+
+    /// The answer to a call that was given up on while the model loaded. Its sound is not used, but
+    /// the voice may read again: with the model loaded now, or by loading it once more.
+    private func slowLoadAnswered(_ token: Int, failed: Bool) {
+        guard token == slowLoad else { return }
+        endSlowLoad()
+        guard failed else { return }
+        if isInBackground() {
+            restsInBackground = true
+        } else {
+            failureCount += 1
+        }
+    }
+
+    private func endSlowLoad() {
+        slowLoad = nil
+        restsUntilWarm = false
     }
 
     private func made(_ index: Int, _ sound: Data, _ token: Int) {
@@ -375,7 +408,7 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
         makeWatch?.cancel()
         makeWatch = nil
         restsInBackground = false
-        restsUntilWarm = false
+        endSlowLoad()
         sounds[index] = sound
         plan.markPrepared(index)
         playIfReady()
@@ -403,7 +436,10 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
             if wasWarm {
                 self.makingFailed(token)
             } else {
-                self.giveWay { $0.restsUntilWarm = true }
+                self.giveWay {
+                    $0.restsUntilWarm = true
+                    $0.slowLoad = token
+                }
             }
         }
     }

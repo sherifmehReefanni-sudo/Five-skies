@@ -33,6 +33,7 @@ struct MoreTabView: View {
                 .padding(.bottom, 24)
             }
             .background(FSColor.ground.ignoresSafeArea())
+            .miniPlayer()
             .onAppear {
                 revealed = true
             }
@@ -72,6 +73,7 @@ struct MoreTabView: View {
     private func tile(for tool: MoreTool) -> some View {
         NavigationLink {
             tool.destination
+                .miniPlayer()
         } label: {
             MoreTile(tool: tool)
         }

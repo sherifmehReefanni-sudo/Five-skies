@@ -391,10 +391,15 @@ final class StoriesStore: ObservableObject {
     /// Remembers the furthest section reached. Never moves backwards while the story keeps its shape.
     func noteReached(section: Int, sectionCount: Int, collection: String, story: String) {
         guard section >= 0 else { return }
-        if let current = furthestSection(collection: collection, story: story, sectionCount: sectionCount),
-           current >= section { return }
         let key = StoriesRules.storyKey(collection: collection, story: story)
-        furthest[key] = [Self.sectionField: section, Self.countField: sectionCount]
+        var reached = section
+        if let current = furthestSection(collection: collection, story: story, sectionCount: sectionCount),
+           current >= section {
+            // A place from before the count was kept gets it now, so a later change of shape shows.
+            guard furthest[key]?[Self.countField] == nil else { return }
+            reached = current
+        }
+        furthest[key] = [Self.sectionField: reached, Self.countField: sectionCount]
         defaults.set(furthest, forKey: Self.furthestKey)
     }
 

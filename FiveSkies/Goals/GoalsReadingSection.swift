@@ -117,6 +117,7 @@ struct GoalsReadingSection: View {
                 ReadingPlanView(data: data) { target in
                     navigator.open(target)
                 }
+                .miniPlayer()
             } label: {
                 HStack {
                     Text(plans.plan == nil ? "Choose a reading plan" : "Plan, month and reminder")

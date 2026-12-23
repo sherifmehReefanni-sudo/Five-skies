@@ -20,6 +20,13 @@ enum PlaceStatusText {
     static let makkahNote = "No place is set, so these are Makkah times. Choose your city or allow location."
     static let lastKnownNote = "Location is off. Times are for the last place this iPhone reported. Choose your city if you have moved."
 
+    /// Shown while alerts wait for a new location after the phone changed clocks.
+    static let movedNote = "Your iPhone's clock has changed and your new location is not known yet. New alerts wait for it. Choose your city to set them now."
+
+    /// Shown on Today when the first location has not arrived: the times are Makkah's, and no alert
+    /// is planned for them.
+    static let noAlertsYetNote = "Your location is not known yet, so prayer alerts are not set. Tap the place above to try again, or choose your city in Settings."
+
     /// Shown while a chosen city's own time zone is not known, naming the zone in use.
     static func zoneNote(deviceZone: TimeZone) -> String {
         "The time zone of this city is not known yet. Times are shown on your iPhone's clock (\(deviceZone.identifier))."
@@ -47,7 +54,14 @@ enum PlaceStatusText {
     }
 
     /// The note under the row, or nil when nothing needs saying.
-    static func note(source: PlaceSource, hasPassedPlace: Bool, isAwaitingFix: Bool, permissionRefused: Bool) -> String? {
+    static func note(
+        source: PlaceSource,
+        hasPassedPlace: Bool,
+        isAwaitingFix: Bool,
+        permissionRefused: Bool,
+        isOnAnotherClock: Bool = false
+    ) -> String? {
+        if isOnAnotherClock { return movedNote }
         switch source {
         case .chosenCity, .device:
             return nil

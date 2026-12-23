@@ -1,6 +1,6 @@
 import XCTest
 
-/// Plan N1, N5 and N6 on the "Adhan and alerts" screen, opened from the gear on Today, then "Prayer and alerts"
+/// Plan N1, N5 and N6 on the "Prayer alerts" screen, opened from the gear on Today, then "Prayer and alerts"
 /// (that screen holds the calculation method row). Fixed clock, Makkah fallback place.
 final class NewToIslamUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -22,7 +22,7 @@ final class NewToIslamUITests: XCTestCase {
         XCTAssertTrue(prayerRow.waitForExistence(timeout: 10), "The settings screen did not appear")
         prayerRow.tap()
         XCTAssertTrue(
-            app.staticTexts["Adhan and alerts"].waitForExistence(timeout: 10),
+            app.staticTexts["Prayer alerts"].waitForExistence(timeout: 10),
             "Settings screen did not appear"
         )
 

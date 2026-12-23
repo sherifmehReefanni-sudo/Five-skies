@@ -82,6 +82,7 @@ struct LearnReviewView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selected) { ref in
             LearnReviewCard(start: ref)
+                .miniPlayer()
         }
     }
 

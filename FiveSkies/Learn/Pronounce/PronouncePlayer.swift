@@ -30,6 +30,8 @@ final class PronouncePlayer: ObservableObject, AudioClient {
 
     /// Called when a stretch that does not repeat reaches its end.
     var onFinished: (@MainActor () -> Void)?
+    /// Called when a stretch ends any other way: stopped, taken over by another sound, or failed.
+    var onCutOff: (@MainActor () -> Void)?
 
     private let player = AVPlayer()
     private let coordinator: AudioCoordinator
@@ -127,6 +129,7 @@ final class PronouncePlayer: ObservableObject, AudioClient {
         generation += 1
         guard coordinator.begin(self) else {
             stop()
+            onCutOff?()
             return
         }
         self.span = span
@@ -158,12 +161,14 @@ final class PronouncePlayer: ObservableObject, AudioClient {
     func stop() {
         cancelGap()
         generation += 1
+        let wasActive = wantsPlayback
         wantsPlayback = false
         player.pause()
         if phase == .playing || phase == .loading {
             phase = isReady ? .ready : (player.currentItem == nil ? .idle : .loading)
         }
         coordinator.end(self)
+        if wasActive { onCutOff?() }
     }
 
     func audioStop() {
@@ -281,11 +286,13 @@ final class PronouncePlayer: ObservableObject, AudioClient {
     private func failed() {
         cancelGap()
         generation += 1
+        let wasActive = wantsPlayback
         wantsPlayback = false
         player.pause()
         isReady = false
         phase = .failed
         coordinator.end(self)
+        if wasActive { onCutOff?() }
     }
 
     private func cancelGap() {

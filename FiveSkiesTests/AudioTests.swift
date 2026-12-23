@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import FiveSkies
 
@@ -387,6 +388,44 @@ final class AudioPlayersTogetherTests: XCTestCase {
         XCTAssertNil(p.stage.coordinator.current)
     }
 
+    /// Offline, or a file that is gone: the word goes dark and the recitation gets the lock screen back.
+    func testAWordThatCannotOpenGivesTheSoundBackByItself() async {
+        let p = makePlayers()
+        let word = AyahWordAudio(coordinator: p.stage.coordinator)
+        p.recitation.play(surah())
+        word.play(position: 3, url: FileManager.default.temporaryDirectory.appendingPathComponent("no-such-word.mp3"))
+        for _ in 0..<1_000 where word.playingPosition != nil {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertNil(word.playingPosition)
+        XCTAssertNil(p.stage.coordinator.current)
+        XCTAssertEqual(p.stage.lockScreen.controls, .recitation)
+    }
+
+    /// "The reciter, then me" ends when the reciter's part is cut off, so the listener's own take
+    /// never plays later by itself.
+    func testACutOffStretchIsNotAFinishedOne() {
+        let p = makePlayers()
+        var finished = 0
+        var cutOff = 0
+        p.practice.onFinished = { finished += 1 }
+        p.practice.onCutOff = { cutOff += 1 }
+
+        practise(p.practice)
+        p.stage.session.onEvent?(.outputDeviceRemoved)
+        XCTAssertFalse(p.practice.isActive)
+        XCTAssertEqual([finished, cutOff], [0, 1])
+
+        practise(p.practice)
+        p.recitation.play(surah())
+        XCTAssertEqual([finished, cutOff], [0, 2])
+
+        practise(p.practice)
+        p.practice.simulateEnd()
+        p.practice.stop()
+        XCTAssertEqual([finished, cutOff], [1, 2])
+    }
+
     func testAPractisedWordPausesTheQueueAndItCanGoOn() async {
         let p = makePlayers()
         p.queue.start(id: "list", items: [item("a"), item("b")])
@@ -482,6 +521,102 @@ final class AudioPlayersTogetherTests: XCTestCase {
 
 @MainActor
 final class MiniPlayerTests: XCTestCase {
+    private static let suiteName = "MiniPlayerTests"
+
+    private func surah(_ chapter: Int) -> NowPlayingItem {
+        NowPlayingItem(
+            reciter: Reciter(id: 7, name: "Test Reciter", style: nil),
+            chapter: chapter,
+            chapterName: "Chapter \(chapter)",
+            audio: ChapterAudio(
+                reciterID: 7,
+                chapter: chapter,
+                url: URL(string: "https://example.com/audio/\(chapter).mp3")!,
+                durationSeconds: 300
+            )
+        )
+    }
+
+    private func wait(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<200 {
+            if condition() { return }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
+    /// The bar over the tab bar is told only what to show: never the position, four times a second.
+    func testTheModelPublishesOnlyWhenTheBarChanges() async {
+        let defaults = UserDefaults(suiteName: Self.suiteName)!
+        defaults.removePersistentDomain(forName: Self.suiteName)
+        let engine = SimulatedEngine(defaultDuration: 300)
+        let recitation = ListenPlayer(engine: engine, defaults: defaults)
+        let voice = SilentNarrationEngine()
+        let narrator = NarrationPlayer(
+            engine: voice,
+            defaults: defaults,
+            voiceSource: {
+                [NarrationVoiceDescriptor(identifier: "a.basic", name: "Voice", language: "en-US", quality: .basic)]
+            },
+            preferredLanguages: { ["en-US"] }
+        )
+        let queue = NarrationQueue(voice: NarrationPlayerQueueVoice(player: narrator))
+        let controls = AudioScreenControls()
+        let model = MiniPlayerModel(recitation: recitation, queue: queue, narrator: narrator, controls: controls)
+        var seen: [MiniPlayerContent] = []
+        let watch = model.$shown.sink { seen.append($0) }
+
+        recitation.play(surah(1))
+        await wait { model.shown == .recitation }
+        for _ in 0..<20 { engine.tick(by: 0.25) }
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        XCTAssertEqual(seen, [.nothing, .recitation])
+
+        // A screen that starts the voice and brings its own controls: the bar goes, and no other
+        // bar flashes up on the way.
+        narrator.play(source: "one", segments: [NarrationSegment(id: "a", text: "Placeholder.")])
+        controls.appeared(.narration(source: "one"))
+        await wait { model.shown == .nothing }
+        XCTAssertEqual(seen, [.nothing, .recitation, .nothing])
+
+        controls.disappeared(.narration(source: "one"))
+        await wait { model.shown == .narration }
+        narrator.stop()
+        await wait { model.shown == .recitation }
+        recitation.stop()
+        await wait { model.shown == .nothing }
+        XCTAssertEqual(seen, [.nothing, .recitation, .nothing, .narration, .recitation, .nothing])
+        watch.cancel()
+    }
+
+    func testATapGoesToTheAyahOrOpensThePlayerInThatSurahsReader() {
+        let desk = MiniPlayerDesk()
+        let navigator = QuranNavigator(route: AppRoute(tab: .learn))
+        var asked = 0
+        let watch = desk.playerRequested.sink { _ in asked += 1 }
+
+        desk.open(surah(2), ayah: 5, navigator: navigator)
+        XCTAssertEqual(navigator.pending, QuranReaderTarget(sura: 2, aya: 5))
+        XCTAssertEqual(navigator.selectedTab, .quran)
+        XCTAssertEqual(asked, 0)
+
+        // A new reader of the same surah appears before the old one goes.
+        let old = UUID(), new = UUID()
+        navigator.pending = nil
+        desk.readerAppeared(old, sura: 2)
+        desk.readerAppeared(new, sura: 2)
+        desk.readerDisappeared(old)
+        desk.open(surah(2), ayah: 5, navigator: navigator)
+        XCTAssertEqual(asked, 1)
+        XCTAssertNil(navigator.pending)
+
+        desk.open(surah(3), ayah: nil, navigator: navigator)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(navigator.pending, QuranReaderTarget(sura: 3, aya: nil))
+        desk.readerDisappeared(new)
+        XCTAssertFalse(desk.isReading(2))
+        watch.cancel()
+    }
+
     func testOneBarAtMostAndNoneWhereTheScreenHasItsOwn() {
         func shown(_ narration: Bool, _ ownNarration: Bool, _ recitation: Bool, _ ownRecitation: Bool) -> MiniPlayerContent {
             MiniPlayerContent.choose(

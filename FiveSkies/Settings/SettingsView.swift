@@ -2,7 +2,7 @@ import CoreLocation
 import SwiftUI
 import UIKit
 
-/// The "Adhan and alerts" screen: New to Islam, per prayer alerts, reminders, the night alarm,
+/// The "Prayer alerts" screen: New to Islam, per prayer alerts, reminders, the night alarm,
 /// and calculation settings. Reads AppSettings and NotificationScheduler from the environment.
 /// `place` is where Today shows times for, when Today opened this screen. The place used for
 /// "Match your mosque" comes from `SettingsPlace.resolve`, so it is the same from Today and from You.
@@ -77,7 +77,7 @@ struct SettingsView: View {
 
                     newToIslamSection
 
-                    sectionTitle("Prayer alerts")
+                    sectionTitle("Each prayer")
                     SettingsCard {
                         ForEach(Prayer.allCases) { prayer in
                             alertRow(for: prayer)
@@ -327,6 +327,7 @@ struct SettingsView: View {
     private var matchMosqueLink: some View {
         NavigationLink {
             MatchMosqueView(place: place, cityName: location.chosenCityName)
+                .miniPlayer()
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -359,13 +360,15 @@ struct SettingsView: View {
             source: location.source,
             hasPassedPlace: hasPassedPlace,
             isAwaitingFix: awaiting,
-            permissionRefused: location.permissionRefused
+            permissionRefused: location.permissionRefused,
+            isOnAnotherClock: launch.requestsLocation && location.isOnAnotherClock
         )
         return VStack(alignment: .leading, spacing: 0) {
             sectionTitle("Place")
             SettingsCard {
                 NavigationLink {
                     CityPickerView(location: location)
+                        .miniPlayer()
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -409,6 +412,7 @@ struct SettingsView: View {
         SettingsCard {
             NavigationLink {
                 AdhanSettingsView()
+                    .miniPlayer()
             } label: {
                 HStack(spacing: 12) {
                     Text(AdhanSettingsText.title)
@@ -537,7 +541,7 @@ struct SettingsView: View {
             .accessibilityLabel(isPushed ? "Back" : "Close")
             .accessibilityIdentifier("settingsBack")
 
-            Text("Adhan and alerts")
+            Text("Prayer alerts")
                 .font(.title.weight(.heavy))
                 .kerning(-0.8)
                 .lineLimit(2)

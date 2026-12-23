@@ -302,6 +302,8 @@ struct GuideStepsView: View {
         .padding(.vertical, 4)
         .background(shape.fill(FSColor.panel))
         .overlay(shape.stroke(FSColor.hairline, lineWidth: 1))
+        // This bar stays through the pauses between steps, so the mini player stays away too.
+        .ownAudioControls(.narration(source: source))
     }
 
     private func barButton(

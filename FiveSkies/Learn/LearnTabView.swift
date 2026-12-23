@@ -44,10 +44,12 @@ struct LearnTabView: View {
             }
             .background(FSColor.ground.ignoresSafeArea())
             .foregroundStyle(FSColor.text)
+            .miniPlayer()
             .navigationTitle("Learn")
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: Destination.self) { destination in
                 screen(destination)
+                    .miniPlayer()
             }
             .task {
                 // At most once a day; with drafts off this asks for headers only.

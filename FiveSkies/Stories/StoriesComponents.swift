@@ -209,6 +209,7 @@ struct StoryRefChips: View {
                         collectionTitle: HadithCatalog.fallbackTitle(collection),
                         number: number
                     )
+                    .miniPlayer()
                 } label: {
                     StoryChipLabel(symbol: "book.closed", text: label)
                 }

@@ -110,8 +110,9 @@ struct HifzSessionView: View {
         .onDisappear {
             releasePlayer()
         }
-        // It plays and stops the recitation itself, so the mini player stays away.
-        .ownAudioControls(.recitation)
+        // It plays and stops the recitation itself, so the mini player stays away. A recitation
+        // this session did not start (from the lock screen, say) keeps its bar.
+        .ownAudioControls(.recitation, isOn: isListening || !recitationIsHeard)
         .onChange(of: player.isWaitingForListener) { _, waiting in
             playerStoppedAfterAyah(waiting)
         }
@@ -135,6 +136,14 @@ struct HifzSessionView: View {
         startedAt = clock.now()
         resetStep()
         listen.loadIfNeeded()
+        // A surah still playing from the Quran tab would talk over the session.
+        if recitationIsHeard {
+            player.pause()
+        }
+    }
+
+    private var recitationIsHeard: Bool {
+        player.state == .playing || player.state == .loading
     }
 
     private func resetStep() {
@@ -586,6 +595,8 @@ struct HifzSessionView: View {
     private func stopAudio() {
         guard isListening else { return }
         isListening = false
+        // Still looking the surah up: it must not start after the stop.
+        listen.cancelPlay()
         if player.item?.chapter == sura.number {
             player.pause()
         }

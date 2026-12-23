@@ -163,6 +163,7 @@ struct HadithDetailView: View {
         if requestedNumber != nil, let book = HadithShare.book(of: hadith), let bookNumber = book.bookNumber {
             NavigationLink {
                 HadithBookView(provider: provider, collection: collection, collectionTitle: collectionTitle, book: book)
+                    .miniPlayer()
             } label: {
                 HadithRowLabel(title: "Open Book \(bookNumber)", detail: nil)
             }

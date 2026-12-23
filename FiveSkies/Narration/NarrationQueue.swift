@@ -225,10 +225,6 @@ final class NarrationQueue: ObservableObject {
         stopsAfterCurrent = on
     }
 
-    func toggleStopsAfterCurrent() {
-        setStopsAfterCurrent(!stopsAfterCurrent)
-    }
-
     /// Waits for loading that is under way. For tests.
     func settle() async {
         while let task = work {

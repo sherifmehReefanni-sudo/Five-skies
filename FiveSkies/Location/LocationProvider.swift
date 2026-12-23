@@ -27,8 +27,8 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var source: PlaceSource = .unknown
     /// "Edison, US" when the person picked a city, otherwise nil.
     @Published private(set) var chosenCityName: String?
-    /// The time zone the times are shown in when it is not the phone's own: a chosen city's
-    /// zone, or the zone a last known place was saved with. Nil means the phone's time zone.
+    /// The time zone the times are shown in: a chosen city's own, or the one the phone was in when
+    /// it was found (now or in an earlier launch). Nil means the phone's time zone.
     @Published private(set) var placeTimeZoneIdentifier: String?
     /// True when a city is chosen but its own time zone is not known yet, so its times are
     /// on the phone's clock. Screens then show `PlaceStatusText.zoneNote`.
@@ -69,6 +69,17 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
+                self?.refreshIfStale()
+            })
+            observers.append(center.addObserver(
+                forName: .NSSystemTimeZoneDidChange,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                // On screen while the clock changes, for example at landing. In the background a
+                // request would fail; coming back to the front asks then.
+                let isOnScreen = MainActor.assumeIsolated { UIApplication.shared.applicationState == .active }
+                guard isOnScreen else { return }
                 self?.refreshIfStale()
             })
         }
@@ -120,12 +131,19 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
 
     /// The place to compute for, or nil when there is none (see `showsMakkahDefault` and
     /// `isAwaitingFix`). A chosen city is shown in the city's own time zone (from the city
-    /// list); the last known place keeps the time zone it was saved with; a fresh location
-    /// uses the phone's time zone. Every screen and every alert takes its place from here.
+    /// list); a fresh location and the last known place keep the time zone the phone was in when
+    /// it found them. Every screen and every alert takes its place from here.
     var knownPlace: Place? {
         guard let coordinate else { return nil }
         let zone = placeTimeZoneIdentifier.flatMap { TimeZone(identifier: $0) } ?? TimeZone.current
         return Place(coordinate: coordinate, timeZone: zone, isFallback: false)
+    }
+
+    /// True when the phone changed clocks since it was last found (`PlaceResolver.isOnAnotherClock`).
+    /// Alerts wait for the new location then.
+    var isOnAnotherClock: Bool {
+        guard let knownPlace else { return false }
+        return PlaceResolver.isOnAnotherClock(place: knownPlace, hasChosenCity: usesChosenCity, now: Date())
     }
 
     /// The line to show while a chosen city's times are on the phone's clock, or nil.
@@ -262,7 +280,11 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
         if chosenCityName != chosen?.cityName {
             chosenCityName = chosen?.cityName
         }
-        let zone = PlaceResolver.ownZone(source: resolved.source, chosenCity: chosen, lastKnown: lastKnown)?.identifier
+        // A fresh location keeps the time zone it was found in. The app can stay in memory through a
+        // flight: the old coordinate must never pass for a place on the new clock.
+        let zone = resolved.source == .device
+            ? fixZone
+            : PlaceResolver.ownZone(source: resolved.source, chosenCity: chosen, lastKnown: lastKnown)?.identifier
         if placeTimeZoneIdentifier != zone {
             placeTimeZoneIdentifier = zone
         }

@@ -99,6 +99,7 @@ struct HadithBooksView: View {
                 collectionTitle: destination.collectionTitle,
                 number: destination.number
             )
+            .miniPlayer()
         }
         .onAppear {
             last = provider.lastOpened(collection: collection)
@@ -116,6 +117,7 @@ struct HadithBooksView: View {
         if let number = book.bookNumber {
             NavigationLink {
                 HadithBookView(provider: provider, collection: collection, collectionTitle: collectionTitle, book: book)
+                    .miniPlayer()
             } label: {
                 HadithRowLabel(
                     title: "Book \(number)",

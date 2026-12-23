@@ -195,6 +195,15 @@ final class QuranListenModel: ObservableObject {
         }
     }
 
+    /// Drops a surah that is still being looked up, so it does not start later. What is already in
+    /// the player is not touched.
+    @MainActor
+    func cancelPlay() {
+        audioTask?.cancel()
+        audioTask = nil
+        fetchingChapter = nil
+    }
+
     /// True only when "Play from this ayah" is known to start at the beginning: the player has
     /// no timings source at all, or this surah is loaded with the chosen reciter and has no timings.
     /// While a surah is still loading this stays false, since its timings may yet arrive.

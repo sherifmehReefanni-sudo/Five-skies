@@ -29,6 +29,17 @@ enum NightAlarmPlan {
         return base.addingTimeInterval(Double(offsetMinutes) * 60)
     }
 
+    /// The nights to send as notifications when AlarmKit holds `held`: the first two it does not.
+    static func notifications(for alarms: [PlannedNightAlarm], held: Set<String>) -> [PlannedNightAlarm] {
+        Array(alarms.filter { !held.contains($0.id) }.prefix(maxScheduled))
+    }
+
+    /// Everything that makes one alarm what it is; one already set with the same is left alone.
+    /// Raise the leading number when the alarm's look changes.
+    static func signature(for alarm: PlannedNightAlarm, isPrivate: Bool) -> String {
+        "1|\(Int(alarm.fireDate.timeIntervalSince1970.rounded()))|\(isPrivate ? "private" : "named")"
+    }
+
     /// The next alarms after `now`, earliest first, at most `limit`.
     /// `schedules` should start with yesterday's, because the night after yesterday can still
     /// be ahead in the small hours. Nights whose ring day is not in `settings.weekdays` are skipped.

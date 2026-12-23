@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 
 /// The small part of a key-value store the backup needs. The app uses iCloud key-value
@@ -114,6 +115,8 @@ final class BackupService {
     static let firstCompressedVersion = 4
     /// iCloud key-value storage allows 1 MB in total; keep well under it.
     static let maxBytes = 900_000
+    /// The most a payload may unpack to. The whole Quran known by heart is under 1 MB.
+    static let maxPlainBytes = 20_000_000
 
     /// Exact keys included in the backup.
     static let includedKeys: Set<String> = [
@@ -255,11 +258,26 @@ final class BackupService {
         )
     }
 
+    /// Inflates a payload into at most `maxPlainBytes`: a small file can unpack to hundreds of
+    /// megabytes, and the phone would end the app. A longer or damaged one is unreadable.
+    private static func decompressed(_ data: Data) throws -> Data {
+        guard !data.isEmpty else { throw BackupError.unreadable }
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: maxPlainBytes)
+        defer { buffer.deallocate() }
+        let count = data.withUnsafeBytes { (source: UnsafeRawBufferPointer) -> Int in
+            guard let start = source.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+            return compression_decode_buffer(buffer, maxPlainBytes, start, source.count, nil, COMPRESSION_ZLIB)
+        }
+        // A full buffer means there was more.
+        guard count > 0, count < maxPlainBytes else { throw BackupError.unreadable }
+        return Data(bytes: buffer, count: count)
+    }
+
     /// The property list inside a backup, whichever version wrote it.
     static func propertyList(in snapshot: BackupSnapshot) throws -> [String: Any] {
         do {
             let list = snapshot.version >= firstCompressedVersion
-                ? try (snapshot.payload as NSData).decompressed(using: .zlib) as Data
+                ? try decompressed(snapshot.payload)
                 : snapshot.payload
             let object = try PropertyListSerialization.propertyList(from: list, options: [], format: nil)
             guard let values = object as? [String: Any] else { throw BackupError.unreadable }

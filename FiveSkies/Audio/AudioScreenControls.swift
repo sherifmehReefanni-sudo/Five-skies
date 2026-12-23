@@ -32,23 +32,32 @@ final class AudioScreenControls: ObservableObject {
 }
 
 private struct OwnAudioControlsModifier: ViewModifier {
-    let controls: OwnAudioControls
+    /// Nil while the screen has no controls to offer.
+    let controls: OwnAudioControls?
 
     func body(content: Content) -> some View {
         content
-            .onAppear { AudioScreenControls.shared.appeared(controls) }
-            .onDisappear { AudioScreenControls.shared.disappeared(controls) }
+            .onAppear { appeared(controls) }
+            .onDisappear { disappeared(controls) }
             .onChange(of: controls) { old, new in
-                AudioScreenControls.shared.disappeared(old)
-                AudioScreenControls.shared.appeared(new)
+                disappeared(old)
+                appeared(new)
             }
+    }
+
+    private func appeared(_ controls: OwnAudioControls?) {
+        if let controls { AudioScreenControls.shared.appeared(controls) }
+    }
+
+    private func disappeared(_ controls: OwnAudioControls?) {
+        if let controls { AudioScreenControls.shared.disappeared(controls) }
     }
 }
 
 extension View {
     /// Marks a view that has its own controls for a sound: the mini player stays away while it is
-    /// on the screen.
-    func ownAudioControls(_ controls: OwnAudioControls) -> some View {
-        modifier(OwnAudioControlsModifier(controls: controls))
+    /// on the screen and `isOn`. Pass `isOn` false whenever the screen cannot stop that sound itself.
+    func ownAudioControls(_ controls: OwnAudioControls, isOn: Bool = true) -> some View {
+        modifier(OwnAudioControlsModifier(controls: isOn ? controls : nil))
     }
 }

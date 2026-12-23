@@ -207,6 +207,7 @@ struct HadithBookView: View {
                     collectionTitle: collectionTitle,
                     hadith: hadith
                 )
+                .miniPlayer()
             } label: {
                 HadithRowLabel(
                     title: "\(collectionTitle) \(number)",

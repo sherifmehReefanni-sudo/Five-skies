@@ -218,6 +218,14 @@ enum PlaceResolver {
         }
     }
 
+    /// True when the phone's clock differs from the clock where it was last found: it has moved and
+    /// nobody knows where to. A chosen city and the Makkah default do not depend on where it is.
+    /// Zones that show the same time now count as the same clock.
+    static func isOnAnotherClock(place: Place, hasChosenCity: Bool, now: Date, phoneZone: TimeZone = .current) -> Bool {
+        !hasChosenCity && !place.isFallback
+            && place.timeZone.secondsFromGMT(for: now) != phoneZone.secondsFromGMT(for: now)
+    }
+
     /// True when the times are for a chosen city whose own time zone is not known yet, so
     /// they are shown on the phone's clock and the screen must say which zone that is.
     static func usesDeviceZoneForCity(chosenCity: SavedPlace?) -> Bool {

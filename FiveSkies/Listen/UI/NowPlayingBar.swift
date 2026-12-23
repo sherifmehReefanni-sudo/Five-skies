@@ -1,22 +1,25 @@
 import SwiftUI
 
-/// The bar at the bottom of every tab and the reader while a surah is loaded in the player:
-/// play or pause, the next surah, close, and a tap to open it. The credit line is always on it (D9).
+/// The bar on every tab while a surah is loaded in the player: play or pause, the next surah,
+/// close, and a tap to open it. The credit line is always on it (D9).
 struct NowPlayingBar: View {
     @EnvironmentObject private var player: ListenPlayer
 
     let item: NowPlayingItem
+    let style: MiniPlayerStyle
     let onOpen: () -> Void
 
     var body: some View {
         HStack(spacing: 2) {
             Button(action: onOpen) {
                 HStack(spacing: 10) {
-                    NowPlayingMark(isPlaying: player.state == .playing)
-                        .ambientMotionWhileOnScreen()
+                    if style == .floating {
+                        NowPlayingMark(isPlaying: player.state == .playing)
+                            .ambientMotionWhileOnScreen()
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 8) {
-                            Text(verbatim: item.chapterName)
+                            Text(verbatim: firstLine)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(FSColor.text)
                                 .lineLimit(1)
@@ -30,7 +33,7 @@ struct NowPlayingBar: View {
                             .foregroundStyle(FSColor.secondary)
                             .lineLimit(2)
                             .minimumScaleFactor(0.7)
-                        if let meaning = player.speakingMeaning {
+                        if style == .floating, let meaning = player.speakingMeaning {
                             Text(verbatim: ListenMeaningText.label(for: meaning))
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(FSColor.accentSmallText)
@@ -60,17 +63,34 @@ struct NowPlayingBar: View {
                 player.stop()
             }
         }
-        // The solid panel colour, so rows scrolling underneath never show through the text.
-        .quranFloatingBar()
+        .miniPlayerSurface(style)
         .overlay(alignment: .bottom) {
-            progressLine
+            if style == .floating {
+                progressLine
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nowPlayingBar")
     }
 
+    /// The surah. The accessory has room for two lines, so there a prayer pause or the meaning
+    /// being read takes this line, and the credit keeps the other one.
+    private var firstLine: String {
+        guard style == .accessory else { return item.chapterName }
+        if let prayer = player.pausedForPrayer {
+            return ListenPlayModeText.prayerPause(prayer)
+        }
+        if let meaning = player.speakingMeaning {
+            return ListenMeaningText.label(for: meaning)
+        }
+        return item.chapterName
+    }
+
     private var accessibilityText: String {
         var parts = ["Now playing", item.chapterName]
+        if let prayer = player.pausedForPrayer {
+            parts.append(ListenPlayModeText.prayerPause(prayer))
+        }
         if player.isWaitingForListener {
             parts.append(ListenPlayModeText.yourTurn)
         }

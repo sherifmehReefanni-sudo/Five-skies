@@ -15,6 +15,8 @@ final class AyahWordAudio: ObservableObject, AudioClient {
     private let player = AVPlayer()
     private var endObserver: NSObjectProtocol?
     private var failObserver: NSObjectProtocol?
+    /// A file that never opens reports it only here, not as "failed to play to its end".
+    private var statusObservation: NSKeyValueObservation?
 
     init(coordinator: AudioCoordinator? = nil) {
         self.coordinator = coordinator ?? .shared
@@ -55,6 +57,13 @@ final class AyahWordAudio: ObservableObject, AudioClient {
                 self?.finished(item)
             }
         }
+        statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            let id = ObjectIdentifier(item)
+            Task { @MainActor [weak self] in
+                self?.couldNotOpen(id)
+            }
+        }
         player.replaceCurrentItem(with: item)
         playingPosition = position
         player.play()
@@ -78,7 +87,14 @@ final class AyahWordAudio: ObservableObject, AudioClient {
         stop()
     }
 
+    private func couldNotOpen(_ id: ObjectIdentifier) {
+        guard let item = player.currentItem, ObjectIdentifier(item) == id else { return }
+        stop()
+    }
+
     private func removeObservers() {
+        statusObservation?.invalidate()
+        statusObservation = nil
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }

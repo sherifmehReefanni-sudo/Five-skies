@@ -33,6 +33,7 @@ struct HisnHomeView: View {
                 if let provider {
                     NavigationLink {
                         HisnIntroductionView(provider: provider)
+                            .miniPlayer()
                     } label: {
                         HadithRowLabel(title: HisnCopy.introduction, detail: nil)
                     }
@@ -65,6 +66,7 @@ struct HisnHomeView: View {
                     collectionTitle: destination.collectionTitle,
                     number: destination.number
                 )
+                .miniPlayer()
             }
         }
         .onAppear {
@@ -145,6 +147,7 @@ struct HisnHomeView: View {
     private func chapterRow(_ row: HisnChapterRow, order: [String], provider: any HadithProviding) -> some View {
         NavigationLink {
             HisnChapterView(provider: provider, chapter: row.chapter, chapterOrder: order, collectionTitle: title)
+                .miniPlayer()
         } label: {
             HadithRowLabel(title: HisnChapters.rowTitle(row.chapter), detail: nil)
         }

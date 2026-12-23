@@ -32,7 +32,7 @@ struct TodayView: View {
                 place: place,
                 service: configured,
                 pillText: pillText,
-                zoneNote: location.cityZoneNote,
+                zoneNote: placeNote,
                 pillOpensSettings: requestsLocation && location.isDenied,
                 requestLocation: requestLocation
             )
@@ -62,6 +62,16 @@ struct TodayView: View {
             return nil
         }
         return Place.makkahFallback
+    }
+
+    /// What to know about the place, above all when alerts are waiting for a location. Without this
+    /// line they would run out with only Settings saying why.
+    private var placeNote: String? {
+        if let note = location.cityZoneNote { return note }
+        guard requestsLocation else { return nil }
+        if location.isOnAnotherClock { return PlaceStatusText.movedNote }
+        if location.knownPlace == nil, locatingTimedOut, location.isAwaitingFix { return PlaceStatusText.noAlertsYetNote }
+        return nil
     }
 
     private var pillText: String {
@@ -223,17 +233,6 @@ private struct TodayScreen: View {
         .onBackupRestored {
             prayed = store.prayers(on: now)
         }
-        .task(id: scheduleKey(for: day)) {
-            // Nothing is scheduled for the fallback's times while the real location may still arrive.
-            guard let place = place else { return }
-            scheduler.reschedule(
-                service: service,
-                place: place,
-                preferences: settings.alertPreferences,
-                now: now,
-                isPrivate: settings.privateReminders
-            )
-        }
         .sheet(isPresented: $showsSettings) {
             SettingsHomeView(place: place, isSheet: true)
                 .environmentObject(settings)
@@ -257,19 +256,6 @@ private struct TodayScreen: View {
         let context = [location, String(describing: settings.calculationMethod), String(describing: settings.asrRule)]
             .joined(separator: "|")
         return SkyPhaseSample(phase: phase, context: context)
-    }
-
-    /// Changes when a new day's times are computed (new day, location, method or Asr rule)
-    /// and when locating ends.
-    private func scheduleKey(for day: PrayerDay) -> String {
-        let times = [day.fajr, day.asr, day.isha].map { String(Int($0.timeIntervalSince1970)) }
-        let state: String
-        if let place = place {
-            state = place.isFallback ? "fallback" : "device"
-        } else {
-            state = "locating"
-        }
-        return ([store.dayKey(for: now), state] + times).joined(separator: "|")
     }
 
     // MARK: - Hero: the living sky with the next prayer

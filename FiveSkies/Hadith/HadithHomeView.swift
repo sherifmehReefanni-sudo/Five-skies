@@ -40,6 +40,7 @@ struct HadithHomeView: View {
                     // Sahih al-Bukhari's Book of Tafsir, by surah as sunnah.com groups it.
                     NavigationLink {
                         HadithTafsirPickerView(provider: provider, collectionTitle: title(HadithTafsirSource.collection))
+                            .miniPlayer()
                     } label: {
                         HadithRowLabel(title: HadithTafsirCopy.homeTitle, detail: HadithTafsirCopy.entryCaption)
                     }
@@ -93,6 +94,7 @@ struct HadithHomeView: View {
                     collectionTitle: destination.collectionTitle,
                     number: destination.number
                 )
+                .miniPlayer()
             }
         }
         .onAppear {
@@ -112,6 +114,7 @@ struct HadithHomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             NavigationLink {
                 HadithBooksView(provider: provider, collection: name, collectionTitle: title(name))
+                    .miniPlayer()
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "books.vertical")

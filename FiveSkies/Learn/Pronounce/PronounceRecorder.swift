@@ -153,6 +153,12 @@ final class PronounceRecorder: NSObject, ObservableObject, AudioClient, AVAudioR
         }
     }
 
+    /// The reciter's part was cut off (another sound, unplugged headphones, no connection): the
+    /// comparison is over, so the person's own take never starts by itself later.
+    func reciterCutOff() {
+        if compareStep == .reciter { compareStep = nil }
+    }
+
     /// Ends a comparison and stops the person's own take if it is playing.
     func cancelCompare() {
         compareStep = nil

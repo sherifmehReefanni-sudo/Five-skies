@@ -149,6 +149,7 @@ struct HadithTafsirSurahView: View {
                     collectionTitle: collectionTitle,
                     hadith: hadith
                 )
+                .miniPlayer()
             } label: {
                 HadithRowLabel(
                     title: "\(collectionTitle) \(number)",
@@ -215,6 +216,7 @@ struct HadithTafsirPickerView: View {
                                 surahName: sura.transliteratedName,
                                 collectionTitle: collectionTitle
                             )
+                            .miniPlayer()
                         } label: {
                             HadithRowLabel(
                                 title: "\(sura.number). \(sura.transliteratedName)",

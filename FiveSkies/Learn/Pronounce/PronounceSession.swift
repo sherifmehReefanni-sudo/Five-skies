@@ -267,6 +267,7 @@ final class PronounceSession: ObservableObject {
     func close() {
         loadCount += 1
         player.onFinished = nil
+        player.onCutOff = nil
         player.unload()
     }
 
