@@ -13,7 +13,7 @@ jobs:
   # Tests and screenshots run on the newest iOS, the one the TestFlight build is made for,
   # so the screenshots show the system look people see on a current iPhone.
   build-and-test:
-    runs-on: macos-26
+    runs-on: macos-15
     permissions:
       contents: write
     timeout-minutes: 60
@@ -182,7 +182,7 @@ jobs:
   # The tests build Debug. This builds Release, the configuration TestFlight ships, so code
   # inside `#if DEBUG` cannot break it unnoticed.
   build-release:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Check out
