@@ -41,6 +41,7 @@ struct RelayAyahWordsProvider: AyahWordsProviding {
     }
 }
 
+#if DEBUG
 /// Made-up words for UI tests and previews (`-FSFakeWords`). No relay calls and no Arabic: placeholder
 /// English and Latin text only. Its audio links follow the real word file pattern, so a tapped play
 /// button streams from the Quran Foundation audio host; the UI test never taps one.
@@ -93,17 +94,22 @@ struct FakeAyahWordsProvider: AyahWordsProviding {
         }.value
     }
 }
+#endif
 
 /// Picks the provider the app uses. Nil means no relay is configured: the sheet says it needs a
 /// connection. Inside unit tests and `-FSFixedPhase` runs `RelayConfig.fromBundle()` gives nil, so no
-/// network is ever used there; `-FSFakeWords` gives the fake, also under `-FSFixedPhase`.
+/// network is ever used there; `-FSFakeWords` gives the fake, also under `-FSFixedPhase`, in debug builds only.
 enum AyahWordsProviderFactory {
+    #if DEBUG
     static let fakeArgument = "-FSFakeWords"
+    #endif
 
     static func live(processInfo: ProcessInfo = .processInfo, bundle: Bundle = .main) -> (any AyahWordsProviding)? {
+        #if DEBUG
         if processInfo.arguments.contains(fakeArgument) {
             return FakeAyahWordsProvider()
         }
+        #endif
         guard let config = RelayConfig.fromBundle(bundle, processInfo: processInfo) else {
             return nil
         }

@@ -12,7 +12,7 @@ struct GlossaryView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     MoreScreenTitle(text: "Words used in the app", identifier: "glossary")
-                    Text("Plain meanings of the words you will see in Five Skies. Where a word has a dotted line under it, tap it to see its meaning.")
+                    Text("Plain meanings of the words you will see in Five Skies. On some screens you can tap a name to see its meaning.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -44,7 +44,6 @@ struct GlossaryView: View {
             .padding(.bottom, 24)
         }
         .moreSkyBackground(.more)
-        .background(GlossaryRecitationLink())
         .onDisappear {
             // A definition being read stops when the glossary closes.
             let player = NarrationPlayer.shared
@@ -135,20 +134,5 @@ private struct GlossaryNarrationNotice: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("glossaryNarrationNotice")
         }
-    }
-}
-
-/// Hands the app's recitation player to the narrator, so the two never play together
-/// (the same link the shared Listen button makes).
-private struct GlossaryRecitationLink: View {
-    @EnvironmentObject private var recitation: ListenPlayer
-
-    var body: some View {
-        Color.clear
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-            .onAppear {
-                NarrationPlayer.shared.attach(recitation: recitation)
-            }
     }
 }

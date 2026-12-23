@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// The words on the location pill, shared by the Today and Qibla tabs.
 enum LocationPillText {
@@ -7,37 +6,53 @@ enum LocationPillText {
     static let fallback = "Makkah \u{00B7} Set location"
     static let currentLocation = "Current location"
 
+    static let changePlaceHint = "Choose a city or use your location"
+    static let useLocationHint = "Uses your location"
+
     /// What the pill says when a real place is in use: the chosen city's name ("Edison, US")
     /// when the person picked one, otherwise "Current location". Screenshots and tests never
     /// read the saved city.
     static var current: String {
-        guard LaunchOptions().requestsLocation,
-              let name = SavedPlaceStore.standard.chosenCity()?.cityName,
-              !name.isEmpty
-        else {
+        guard hasChosenCity, let name = SavedPlaceStore.standard.chosenCity()?.cityName, !name.isEmpty else {
             return currentLocation
         }
         return name
     }
+
+    /// Whether the times are for a city the person picked. False in screenshots and tests.
+    static var hasChosenCity: Bool {
+        LaunchOptions().requestsLocation && SavedPlaceStore.standard.chosenCity() != nil
+    }
 }
 
 /// The capsule in the top row that says where the times are for.
-/// Tapping it opens the app's page in iPhone Settings when location permission was refused,
-/// and otherwise runs `request`, which asks for permission or tries for a fresh fix.
+/// When a city was picked or location permission was refused, tapping it opens the city picker,
+/// which can change either. Otherwise it runs `request`, which asks for permission or tries for a
+/// fresh fix.
 struct LocationPill: View {
     let text: String
+    /// True when location permission was refused.
     let opensSettings: Bool
     let identifier: String
     let request: () -> Void
 
-    @Environment(\.openURL) private var openURL
+    @State private var showsPicker = false
+
+    init(text: String, opensSettings: Bool, identifier: String, request: @escaping () -> Void) {
+        self.text = text
+        self.opensSettings = opensSettings
+        self.identifier = identifier
+        self.request = request
+    }
+
+    private var opensPicker: Bool {
+        opensSettings || LocationPillText.hasChosenCity
+    }
 
     var body: some View {
         Button {
-            if opensSettings {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    openURL(url)
-                }
+            if opensPicker {
+                showsPicker = true
             } else {
                 request()
             }
@@ -55,7 +70,10 @@ struct LocationPill: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint(Text(opensSettings ? "Opens iPhone Settings to allow location" : "Uses your location"))
+        .accessibilityHint(Text(opensPicker ? LocationPillText.changePlaceHint : LocationPillText.useLocationHint))
         .accessibilityIdentifier(identifier)
+        .sheet(isPresented: $showsPicker) {
+            CityPickerSheet()
+        }
     }
 }

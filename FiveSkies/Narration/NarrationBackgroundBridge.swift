@@ -1,114 +1,63 @@
 import Combine
 import Foundation
 
-/// Who holds the audio session, the lock screen text and the remote commands.
-enum NarrationBackgroundOwner: Equatable, Sendable {
-    case nobody
-    case narration
-    case recitation
-}
-
-/// Pure rules for sharing the lock screen with the Quran recitation: whoever is playing owns it.
-enum NarrationBackgroundOwnership {
-    /// What narration must leave alone when it ends.
-    struct Release: Equatable, Sendable {
-        /// Leave play, pause and play/pause switched on (the recitation uses them).
-        let keepsSharedCommands: Bool
-        /// Leave the lock screen text alone (it is the recitation's).
-        let keepsInfo: Bool
-        /// Let the audio session go, so other apps' audio comes back.
-        let deactivatesSession: Bool
-    }
-
-    /// Narration owns while it is reading or paused. The recitation owns when it has a surah
-    /// loaded and narration is idle.
-    static func owner(narrationActive: Bool, recitationLoaded: Bool) -> NarrationBackgroundOwner {
-        if narrationActive { return .narration }
-        return recitationLoaded ? .recitation : .nobody
-    }
-
-    /// True when the recitation must be closed before narration takes the lock screen: its
-    /// handlers on play and pause stay in place while it is only paused, and would answer too.
-    static func closesRecitation(recitationLoaded: Bool) -> Bool {
-        recitationLoaded
-    }
-
-    static func release(recitationLoaded: Bool) -> Release {
-        Release(
-            keepsSharedCommands: recitationLoaded,
-            keepsInfo: recitationLoaded,
-            deactivatesSession: !recitationLoaded
-        )
-    }
-
-    /// A remote button only does something while narration is the owner.
-    static func accepts(_ command: NarrationBackgroundCommand, owner: NarrationBackgroundOwner) -> Bool {
-        owner == .narration
-    }
-}
-
-/// Watches `NarrationPlayer` and drives the audio session, the lock screen text and the remote
-/// commands, so narration keeps reading with the phone locked or the app in the background.
-/// The player itself needs two small calls: `install(on:)` once, and `attach(recitation:)`.
+/// The narrator and its queue as one client of the audio coordinator: takes the sound before the
+/// voice reads, keeps it between two items of a queue, gives it back at the end, fills in the lock
+/// screen text and answers its buttons. Narration goes on with the phone locked.
 @MainActor
-final class NarrationBackgroundBridge {
-    /// The bridge for `NarrationPlayer.shared`, once installed. Nil under `-FSFakeListen` and in tests.
+final class NarrationBackgroundBridge: AudioClient {
+    /// The bridge for `NarrationPlayer.shared`, once installed.
     private(set) static var installed: NarrationBackgroundBridge?
 
-    /// Creates the one live bridge. Safe to call again: the first one stays.
+    /// Creates the one bridge of the app. Safe to call again: the first one stays.
     static func install(on player: NarrationPlayer) {
         guard installed == nil else { return }
-        installed = NarrationBackgroundBridge(
-            player: player,
-            session: LiveNarrationBackgroundSession(),
-            nowPlaying: LiveNarrationBackgroundNowPlaying()
-        )
+        installed = NarrationBackgroundBridge(player: player, coordinator: .shared)
     }
 
+    let audioSource: AudioSource = .narration
+
     private weak var player: NarrationPlayer?
-    private weak var recitation: ListenPlayer?
-    private let session: NarrationBackgroundSessionControlling
-    private let nowPlaying: NarrationBackgroundNowPlayingPublishing
+    private weak var queue: NarrationQueue?
+    private let coordinator: AudioCoordinator
     private let uptime: () -> TimeInterval
 
     private var watches: Set<AnyCancellable> = []
-    private var lastState: NarrationPlayer.State = .idle
-    private var lastInfo: NarrationBackgroundNowPlayingInfo?
+    private var state: NarrationPlayer.State = .idle
+    private var isSampling = false
+    private var queueIsRunning = false
+    /// True from a claim until everything here is quiet.
+    private var hasSound = false
     private var refreshIsPending = false
-    /// Titles handed over by screens, by source id.
-    private var givenTitles: [String: String] = [:]
-    /// When the last change from reading to paused happened.
-    private var pausedAt: TimeInterval?
+    private var lastInfo: NarrationBackgroundNowPlayingInfo?
     private var wasReadingBeforeInterruption = false
     /// The part whose start time is below, as "source#index".
     private var segmentKey: String?
     private var segmentStartedAt: TimeInterval?
 
-    private(set) var owner: NarrationBackgroundOwner = .nobody
-
     init(
         player: NarrationPlayer,
-        session: NarrationBackgroundSessionControlling,
-        nowPlaying: NarrationBackgroundNowPlayingPublishing,
+        coordinator: AudioCoordinator,
         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.player = player
-        self.session = session
-        self.nowPlaying = nowPlaying
+        self.coordinator = coordinator
         self.uptime = uptime
-        self.lastState = player.state
 
-        session.onEvent = { [weak self] event in
-            self?.handle(event)
+        player.claimsSound = { [weak self] in
+            self?.claim() ?? true
         }
-        nowPlaying.onCommand = { [weak self] command in
-            self?.perform(command)
-        }
-        // `$state` gives the new value before the player speaks, so the session and the commands
-        // are ready first.
+        // These give the new value just before it is set.
         player.$state
             .sink { [weak self] newState in
-                self?.stateWillChange(to: newState)
+                self?.state = newState
+                self?.settle()
+            }
+            .store(in: &watches)
+        player.$samplingVoiceID
+            .sink { [weak self] voice in
+                self?.isSampling = voice != nil
+                self?.settle()
             }
             .store(in: &watches)
         player.objectWillChange
@@ -118,74 +67,121 @@ final class NarrationBackgroundBridge {
             .store(in: &watches)
     }
 
-    /// Links the recitation player. Safe to call again.
-    func attach(recitation player: ListenPlayer) {
-        recitation = player
-    }
-
-    /// A screen may hand over a better title for what it reads (for example a surah name).
-    func setTitle(_ title: String?, forSource source: String) {
-        givenTitles[source] = title
-        scheduleRefresh()
-    }
-
-    // MARK: - Player state
-
-    private var recitationLoaded: Bool {
-        recitation?.item != nil
-    }
-
-    private var recitationIsBusy: Bool {
-        guard let recitation else { return false }
-        return recitation.state == .playing || recitation.state == .loading
-    }
-
-    private func stateWillChange(to newState: NarrationPlayer.State) {
-        let oldState = lastState
-        lastState = newState
-        guard newState != oldState else { return }
-        switch newState {
-        case .playing:
-            pausedAt = nil
-            takeOver()
-        case .paused:
-            if oldState == .playing { pausedAt = uptime() }
-        case .idle:
-            release()
-        }
-        scheduleRefresh()
-    }
-
-    /// Narration is about to read: close the recitation (its spot is remembered), then take the
-    /// session and the commands.
-    private func takeOver() {
-        if let recitation, NarrationBackgroundOwnership.closesRecitation(recitationLoaded: recitationLoaded) {
-            recitation.stop()
-        }
-        owner = .narration
-        session.activate()
-        session.startObserving()
-        nowPlaying.connect()
-    }
-
-    /// Narration ended: hand everything back.
-    private func release() {
-        let plan = NarrationBackgroundOwnership.release(recitationLoaded: recitationLoaded)
-        owner = NarrationBackgroundOwnership.owner(narrationActive: false, recitationLoaded: recitationLoaded)
-        session.stopObserving()
-        nowPlaying.disconnect(keepsSharedCommands: plan.keepsSharedCommands, keepsInfo: plan.keepsInfo)
-        if plan.deactivatesSession {
-            session.deactivate { [weak self] in
-                guard let self else { return false }
-                return self.owner == .nobody && !self.recitationIsBusy && !self.recitationLoaded
+    /// Links the queue, so the sound is kept while its next item loads.
+    func attach(queue: NarrationQueue) {
+        self.queue = queue
+        queue.$phase
+            .sink { [weak self] phase in
+                self?.queueIsRunning = phase != .idle
+                self?.settle()
             }
+            .store(in: &watches)
+    }
+
+    // MARK: - Taking and giving back the sound
+
+    private func claim() -> Bool {
+        hasSound = true
+        if coordinator.begin(self) { return true }
+        hasSound = false
+        coordinator.end(self)
+        return false
+    }
+
+    /// Called after every change: keeps the sound while anything here still needs it.
+    private func settle() {
+        guard hasSound else { return }
+        if state == .idle && !isSampling && !queueIsRunning {
+            hasSound = false
+            lastInfo = nil
+            wasReadingBeforeInterruption = false
+            segmentKey = nil
+            segmentStartedAt = nil
+            coordinator.end(self)
+            return
         }
-        lastInfo = nil
-        pausedAt = nil
+        // A sentence being made, or the next item loading, is silent.
+        coordinator.holdThroughSilence(state == .playing || (queueIsRunning && state == .idle), for: self)
+    }
+
+    // MARK: - From the coordinator
+
+    func audioPause() {
+        if state == .idle, queueIsRunning {
+            // Between two items there is nothing to pause, and the next one must not start later.
+            queue?.stop()
+            return
+        }
+        // Reads the part again from its start when resumed.
+        player?.interrupted()
+    }
+
+    func audioStop() {
+        queue?.stop()
+        player?.stop()
+    }
+
+    func audioInterruptionBegan() {
+        wasReadingBeforeInterruption = state == .playing
+        player?.interrupted()
+    }
+
+    func audioInterruptionEnded(shouldResume: Bool) {
+        let resumes = shouldResume && wasReadingBeforeInterruption && state == .paused
         wasReadingBeforeInterruption = false
-        segmentKey = nil
-        segmentStartedAt = nil
-        givenTitles = [:]
+        if resumes { player?.resume() }
+    }
+
+    func audioOutputRemoved() {
+        if state == .idle {
+            audioPause()
+        } else {
+            player?.pause()
+        }
+    }
+
+    func audioCommand(_ command: AudioCommand) {
+        if command == .stop {
+            // Also between two items of a queue.
+            audioStop()
+            return
+        }
+        guard let player, player.state != .idle else { return }
+        switch command {
+        case .play:
+            player.resume()
+        case .pause:
+            player.pause()
+        case .toggle:
+            player.togglePlayPause()
+        case .next:
+            if let queue, queue.isReading(player.sourceID) {
+                queue.next()
+            } else {
+                player.skip()
+            }
+        case .previous:
+            if let queue, queue.isReading(player.sourceID) {
+                queue.previous()
+            } else {
+                readPreviousPart()
+            }
+        case .stop, .skip, .seek:
+            break
+        }
+    }
+
+    private func readPreviousPart() {
+        guard let player, let source = player.sourceID else { return }
+        let now = uptime()
+        let target = NarrationBackgroundPrevious.target(
+            index: player.index,
+            secondsIntoSegment: segmentStartedAt.map { now - $0 }
+        )
+        // Counted from now, so a second press right away goes one part further back.
+        segmentKey = "\(source)#\(target)"
+        segmentStartedAt = now
+        player.play(source: source, segments: player.segments, startAt: target)
     }
 
     // MARK: - Lock screen text
@@ -201,7 +197,7 @@ final class NarrationBackgroundBridge {
 
     private func refresh() {
         refreshIsPending = false
-        guard let player, owner == .narration, player.state != .idle else { return }
+        guard let player, hasSound, player.state != .idle else { return }
         let key = "\(player.sourceID ?? "")#\(player.index)"
         if key != segmentKey {
             segmentKey = key
@@ -210,7 +206,7 @@ final class NarrationBackgroundBridge {
         let title = NarrationBackgroundTitle.title(
             source: player.sourceID,
             segments: player.segments,
-            given: player.sourceID.flatMap { givenTitles[$0] }
+            given: queue.flatMap { $0.isReading(player.sourceID) ? $0.currentItem?.title : nil }
         )
         guard let info = NarrationBackgroundNowPlayingInfo.make(
             title: title,
@@ -218,68 +214,8 @@ final class NarrationBackgroundBridge {
             index: player.index,
             isPlaying: player.state == .playing,
             speed: player.speed
-        ) else { return }
-        guard info != lastInfo else { return }
+        ), info != lastInfo else { return }
         lastInfo = info
-        nowPlaying.publish(info)
-    }
-
-    // MARK: - Remote commands
-
-    /// A lock screen, Control Center or headset button.
-    func perform(_ command: NarrationBackgroundCommand) {
-        guard let player,
-              NarrationBackgroundOwnership.accepts(command, owner: owner),
-              player.state != .idle
-        else { return }
-        switch command {
-        case .play:
-            player.resume()
-        case .pause:
-            player.pause()
-        case .toggle:
-            player.togglePlayPause()
-        case .next:
-            player.skip()
-        case .previous:
-            guard let source = player.sourceID else { return }
-            let now = uptime()
-            let target = NarrationBackgroundPrevious.target(
-                index: player.index,
-                secondsIntoSegment: segmentStartedAt.map { now - $0 }
-            )
-            // Counted from now, so a second press right away goes one part further back.
-            segmentKey = "\(source)#\(target)"
-            segmentStartedAt = now
-            player.play(source: source, segments: player.segments, startAt: target)
-        case .stop:
-            player.stop()
-        }
-    }
-
-    // MARK: - Session events
-
-    private func handle(_ event: NarrationBackgroundSessionEvent) {
-        guard let player, owner == .narration else { return }
-        switch event {
-        case .interruptionBegan:
-            let now = uptime()
-            wasReadingBeforeInterruption = NarrationBackgroundInterruption.wasReading(
-                isPlaying: player.state == .playing,
-                secondsSincePause: pausedAt.map { now - $0 }
-            )
-            // Pauses, and reads the part again from its start afterwards.
-            player.interrupted()
-        case .interruptionEnded(let shouldResume):
-            let resumes = NarrationBackgroundInterruption.resumes(
-                systemSaysResume: shouldResume,
-                wasReading: wasReadingBeforeInterruption,
-                isPaused: player.state == .paused
-            )
-            wasReadingBeforeInterruption = false
-            if resumes { player.resume() }
-        case .outputDeviceRemoved:
-            player.pause()
-        }
+        coordinator.publish(info, for: self)
     }
 }

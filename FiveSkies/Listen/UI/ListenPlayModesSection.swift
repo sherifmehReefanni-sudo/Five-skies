@@ -565,7 +565,7 @@ private struct ListenMeaningVoiceRow: View {
             }
             .padding(.leading, 52)
             .padding(.trailing, 16)
-            .padding(.bottom, 12)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

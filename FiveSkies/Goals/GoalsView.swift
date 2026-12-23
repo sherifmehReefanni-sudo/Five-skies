@@ -73,6 +73,9 @@ struct GoalsView: View {
             revealed = true
             reload()
         }
+        .onBackupRestored {
+            reload()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reload()
@@ -210,20 +213,19 @@ private struct GoalCard: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             bar
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 4) {
                 Text(progress.text)
                     .font(.title3.weight(.black))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(motionEnabled ? .easeOut(duration: 0.25) : nil, value: progress.count)
                     .accessibilityIdentifier("goalProgress-\(goal.kind.rawValue)")
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 if progress.isComplete {
                     Label("Reached. Well done", systemImage: "checkmark.seal.fill")
                         .font(.footnote.weight(.heavy))
                         .foregroundStyle(MorePalette.mint)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fsOneLine(minimumScale: 0.8)
                 }
             }
             if goal.kind == .nightPrayer {
@@ -236,9 +238,11 @@ private struct GoalCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .overlay(
-            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
-                .stroke(MorePalette.goldLight, lineWidth: 3)
-                .blur(radius: 3)
+            FSSoftOutline(
+                shape: RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous),
+                color: MorePalette.goldLight,
+                lineWidth: 3
+            )
                 .modifier(PulseEffect(progress: pulse, growth: 0.03))
                 .allowsHitTesting(false)
         )
@@ -256,6 +260,7 @@ private struct GoalCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(goal.title)
                     .font(.headline.weight(.heavy))
+                    .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(goal.kind.detail)
                     .font(.caption.weight(.semibold))

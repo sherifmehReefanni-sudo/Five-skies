@@ -40,6 +40,7 @@ struct HadithHomeView: View {
                     // Sahih al-Bukhari's Book of Tafsir, by surah as sunnah.com groups it.
                     NavigationLink {
                         HadithTafsirPickerView(provider: provider, collectionTitle: title(HadithTafsirSource.collection))
+                            .miniPlayer()
                     } label: {
                         HadithRowLabel(title: HadithTafsirCopy.homeTitle, detail: HadithTafsirCopy.entryCaption)
                     }
@@ -55,18 +56,20 @@ struct HadithHomeView: View {
                             .foregroundStyle(FSColor.secondary)
                             .accessibilityIdentifier("hadithSavedEmpty")
                     } else {
-                        ForEach(Array(saved.enumerated()), id: \.element.id) { index, bookmark in
-                            Button {
-                                target = HadithTarget(
-                                    collection: bookmark.collection,
-                                    collectionTitle: bookmark.collectionTitle,
-                                    number: bookmark.number
-                                )
-                            } label: {
-                                HadithRowLabel(title: bookmark.reference, detail: nil)
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(saved.enumerated()), id: \.element.id) { index, bookmark in
+                                Button {
+                                    target = HadithTarget(
+                                        collection: bookmark.collection,
+                                        collectionTitle: bookmark.collectionTitle,
+                                        number: bookmark.number
+                                    )
+                                } label: {
+                                    HadithRowLabel(title: bookmark.reference, detail: nil)
+                                }
+                                .buttonStyle(PressScaleButtonStyle())
+                                .accessibilityIdentifier("hadithSaved-\(index)")
                             }
-                            .buttonStyle(PressScaleButtonStyle())
-                            .accessibilityIdentifier("hadithSaved-\(index)")
                         }
                     }
                 } else {
@@ -91,6 +94,7 @@ struct HadithHomeView: View {
                     collectionTitle: destination.collectionTitle,
                     number: destination.number
                 )
+                .miniPlayer()
             }
         }
         .onAppear {
@@ -110,12 +114,13 @@ struct HadithHomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             NavigationLink {
                 HadithBooksView(provider: provider, collection: name, collectionTitle: title(name))
+                    .miniPlayer()
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "books.vertical")
                         .font(.title3.weight(.bold))
                         .foregroundStyle(FSColor.accentSmallText)
-                        .frame(width: 32)
+                        .frame(minWidth: 32)
                         .accessibilityHidden(true)
                     Text(verbatim: title(name))
                         .font(.headline.weight(.heavy))

@@ -6,12 +6,15 @@ struct MoreTabView: View {
     @State private var showsTipJar = false
     /// Turns true on first appearance to play the tile entrance once.
     @State private var revealed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init() {}
 
     /// Three tiles a row, or two when three would leave one tile alone on the last row.
+    /// One a row at the accessibility text sizes, so no title is cut off.
     private func columns(for group: MoreGroup) -> [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 10), count: group.columnCount)
+        let count = typeSize.isAccessibilitySize ? 1 : group.columnCount
+        return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
     }
 
     var body: some View {
@@ -30,6 +33,7 @@ struct MoreTabView: View {
                 .padding(.bottom, 24)
             }
             .background(FSColor.ground.ignoresSafeArea())
+            .miniPlayer()
             .onAppear {
                 revealed = true
             }
@@ -69,6 +73,7 @@ struct MoreTabView: View {
     private func tile(for tool: MoreTool) -> some View {
         NavigationLink {
             tool.destination
+                .miniPlayer()
         } label: {
             MoreTile(tool: tool)
         }
@@ -263,6 +268,8 @@ enum MoreTool: String, CaseIterable, Identifiable {
 private struct MoreTile: View {
     let tool: MoreTool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: tool.symbol)
@@ -275,7 +282,7 @@ private struct MoreTile: View {
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(FSColor.text)
                 .multilineTextAlignment(.center)
-                .lineLimit(3)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
                 .minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 6)

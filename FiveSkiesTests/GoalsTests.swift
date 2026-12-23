@@ -127,7 +127,6 @@ final class GoalsTests: XCTestCase {
         let today = try date(counter, 2026, 11, 10)
         XCTAssertEqual(counter.count(for: goal, today: today, prayedDays: days, dhikr: DhikrTotals()), 2)
         XCTAssertEqual(goal.title, "One prayer a day, 7 days")
-        XCTAssertFalse(GoalKind.onePrayerDays.isManual)
     }
 
     func testAllFiveDaysHasNoDeadlineAndForgivesGaps() throws {

@@ -126,10 +126,17 @@ struct SignatureStarLifecycle: ViewModifier {
 }
 
 /// Draws the signature star when the controller queues one. Sits between the sky and the
-/// content on Today, never takes touches, and draws nothing with motion off.
+/// content on Today, never takes touches, and draws nothing while ambient motion is not allowed.
+/// A star queued before the sky is on screen waits for it (`SignatureStarRules.pendingLifetime`).
 struct SignatureStarOverlay: View {
+    /// What starts the overlay's task again: a new star, or motion being allowed again.
+    private struct Trigger: Equatable {
+        let playCount: Int
+        let isAllowed: Bool
+    }
+
     @EnvironmentObject private var controller: SignatureStarController
-    @Environment(\.motionEnabled) private var motionEnabled
+    @Environment(\.ambientMotionEnabled) private var ambientMotion
     @State private var startedAt: Date?
 
     /// `-FSStarFrame <share>` draws the star frozen at that share (0 to 1) of its crossing,
@@ -153,8 +160,9 @@ struct SignatureStarOverlay: View {
                 Canvas { canvas, size in
                     SignatureStarDrawing.draw(in: &canvas, size: size, elapsed: share * SignatureStarDrawing.duration)
                 }
-            } else if motionEnabled, let start = startedAt {
-                TimelineView(.animation) { context in
+            } else if ambientMotion, let start = startedAt {
+                // Sixty frames a second is enough for a streak, also on 120 Hz screens.
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
                     let elapsed = context.date.timeIntervalSince(start)
                     Canvas { canvas, size in
                         SignatureStarDrawing.draw(in: &canvas, size: size, elapsed: elapsed)
@@ -166,8 +174,8 @@ struct SignatureStarOverlay: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: controller.playCount) {
-            guard frozenShare == nil, motionEnabled, let reason = controller.takePending() else { return }
+        .task(id: Trigger(playCount: controller.playCount, isAllowed: ambientMotion)) {
+            guard frozenShare == nil, ambientMotion, let reason = controller.takePending() else { return }
             // On opening, the headline and tiles rise in first; the star follows them.
             let delay: Double = reason == .appOpened ? 0.7 : 0.15
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))

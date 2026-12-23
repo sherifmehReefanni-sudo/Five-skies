@@ -314,17 +314,20 @@ final class TrackerTests: XCTestCase {
     func testPrayedStoreReportsTheFirstTrackedDay() throws {
         let zone = try utc()
         let store = PrayedStore(defaults: defaults, timeZone: zone)
-        XCTAssertNil(PrayedStore.firstTrackedDayKey(in: defaults))
+        func firstTracked() -> String? {
+            TrackerHistory(days: store.allDays(), pauses: [], calculator: StreakCalculator(timeZone: zone)).firstTrackedKey
+        }
+        XCTAssertNil(firstTracked())
 
         let later = Date(timeIntervalSince1970: 1_800_000_000)
         let earlier = later.addingTimeInterval(-3 * 24 * 3600)
         store.setPrayed(true, .asr, on: later)
         store.setPrayed(true, .fajr, on: earlier)
-        XCTAssertEqual(PrayedStore.firstTrackedDayKey(in: defaults), store.dayKey(for: earlier))
+        XCTAssertEqual(firstTracked(), store.dayKey(for: earlier))
         XCTAssertEqual(store.allDays().count, 2)
 
         store.setPrayed(false, .fajr, on: earlier)
-        XCTAssertEqual(PrayedStore.firstTrackedDayKey(in: defaults), store.dayKey(for: later))
+        XCTAssertEqual(firstTracked(), store.dayKey(for: later))
     }
 
     func testFastingLogFindsAnyLoggedFast() {

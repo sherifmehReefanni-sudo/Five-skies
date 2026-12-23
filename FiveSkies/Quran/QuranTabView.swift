@@ -42,6 +42,10 @@ struct QuranTabView: View {
     @State private var goToTarget: QuranReaderTarget?
     /// Folded once per downloaded translation, so typing does not refold every verse (E2.3).
     @State private var meaningIndex: TranslationSearchIndex?
+    /// The copy `meaningIndex` was built from.
+    @State private var indexedSummary: TranslationSummary?
+    /// The last finished meaning search. Kept on screen until the next one is ready.
+    @State private var meaningResult: MeaningSearchResult?
 
     init() {
         _listen = StateObject(wrappedValue: QuranListenModel(catalog: ListenCatalogFactory.live()))
@@ -55,7 +59,7 @@ struct QuranTabView: View {
         NavigationStack(path: $path) {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    QuranPlayBar(model: listen, readerSura: nil, readerSuraName: nil, onOpenPlayer: openPlayer)
+                    QuranPlayBar(model: listen, readerSura: nil, readerSuraName: nil)
                 }
                 .navigationTitle("Quran")
                 .navigationBarTitleDisplayMode(.large)
@@ -71,6 +75,8 @@ struct QuranTabView: View {
                                 }
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(FSColor.accent)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                             }
                             .accessibilityHint("Jump to a surah, an ayah such as 2:255, a page or a juz")
                             .accessibilityIdentifier("quranGoTo")
@@ -98,10 +104,10 @@ struct QuranTabView: View {
                             QuranPlayBar(
                                 model: listen,
                                 readerSura: target.sura,
-                                readerSuraName: quran.sura(target.sura)?.transliteratedName,
-                                onOpenPlayer: openPlayer
+                                readerSuraName: quran.sura(target.sura)?.transliteratedName
                             )
                         }
+                        .miniPlayerReader(sura: target.sura)
                 }
         }
         .environmentObject(bookmarks)
@@ -112,11 +118,10 @@ struct QuranTabView: View {
             path = [target]
             navigator.pending = nil
         }
+        .onReceive(MiniPlayerDesk.shared.playerRequested) { _ in
+            showsPlayer = true
+        }
         .modifier(QuranListenHost(model: listen, showsReciters: $showsReciters, showsPlayer: $showsPlayer))
-    }
-
-    private func openPlayer() {
-        showsPlayer = true
     }
 
     @ViewBuilder
@@ -157,10 +162,20 @@ struct QuranTabView: View {
                 )
                 .tint(FSColor.accent)
                 .task(id: translations.loaded?.summary) {
-                    let verses = translations.loaded?.verses
-                    meaningIndex = await Task.detached(priority: .utility) {
-                        verses.map { TranslationSearchIndex(verses: $0) }
-                    }.value
+                    // This also runs when the list comes back from the reader: nothing to redo then.
+                    let loaded = translations.loaded
+                    guard meaningIndex == nil || indexedSummary != loaded?.summary else { return }
+                    meaningIndex = nil
+                    meaningResult = nil
+                    guard let loaded else { return }
+                    let built = await TranslationSearchIndex.building(loaded.verses)
+                    guard !Task.isCancelled else { return }
+                    indexedSummary = loaded.summary
+                    meaningIndex = built
+                }
+                // A new letter cancels the search before it, so only the last one finishes.
+                .task(id: MeaningSearchRequest(query: query, indexID: meaningIndex?.id)) {
+                    await searchMeaning()
                 }
         }
     }
@@ -190,13 +205,17 @@ struct QuranTabView: View {
 
             if searching {
                 let suras = QuranSearch.filter(data.suras, query: query)
-                let meaningHits = meaningHits()
-                if !suras.isEmpty || meaningHits == nil || meaningHits?.isEmpty == true {
+                let phase = MeaningSearchPhase.current(
+                    query: query,
+                    hasTranslation: translations.loaded != nil,
+                    result: meaningResult
+                )
+                if !suras.isEmpty || phase.showsNoSurahsLine {
                     suraRows(suras)
                 }
-                if let meaningHits, let loaded = translations.loaded {
+                if phase != .off, let loaded = translations.loaded {
                     TranslationSearchSection(
-                        hits: meaningHits,
+                        phase: phase,
                         translationName: loaded.summary.name,
                         suraName: { data.sura($0)?.transliteratedName },
                         onOpen: { path.append($0) }
@@ -218,11 +237,25 @@ struct QuranTabView: View {
         .foregroundStyle(FSColor.text)
     }
 
-    /// Nil when no translation is loaded or the query is too short to search the meaning.
-    private func meaningHits() -> [TranslationSearchHit]? {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard translations.loaded != nil, let meaningIndex, trimmed.count >= 3 else { return nil }
-        return meaningIndex.search(trimmed)
+    /// Waits for a pause in typing, then searches off the main thread.
+    /// Cancelled as soon as the query changes, so an old answer never replaces a newer one.
+    @MainActor
+    private func searchMeaning() async {
+        let asked = query
+        guard TranslationSearch.queryWords(asked) != nil else {
+            meaningResult = nil
+            return
+        }
+        guard let index = meaningIndex, meaningResult?.answers(query: asked, indexID: index.id) != true else { return }
+        do {
+            try await Task.sleep(for: MeaningSearchRequest.typingPause)
+            let hits = try await index.hits(for: asked)
+            // Another translation may have come in while this ran: its wording is not in these hits.
+            guard meaningIndex?.id == index.id else { return }
+            meaningResult = MeaningSearchResult(query: asked, indexID: index.id, hits: hits)
+        } catch {
+            // Cancelled: a newer query is already on its way.
+        }
     }
 
     // MARK: - Continue reading

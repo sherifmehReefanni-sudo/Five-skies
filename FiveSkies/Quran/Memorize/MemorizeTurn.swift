@@ -3,9 +3,6 @@ import SwiftUI
 /// Which ayah the reader hides right now: the one whose turn it is in Memorize.
 /// Pure, so it can be tested without a player.
 enum MemorizeTurn {
-    /// UI tests freeze a turn with `-FSMemorizeTurn sura:ayah`.
-    static let argument = "-FSMemorizeTurn"
-
     static func hiddenAyah(
         readerChapter: Int,
         playingChapter: Int?,
@@ -16,6 +13,10 @@ enum MemorizeTurn {
         guard hidesAyahWhileWaiting, isWaitingForListener, playingChapter == readerChapter else { return nil }
         return currentAyah
     }
+
+    #if DEBUG
+    /// UI tests freeze a turn with `-FSMemorizeTurn sura:ayah`. Debug builds only.
+    static let argument = "-FSMemorizeTurn"
 
     static func frozenAyah(forChapter chapter: Int, arguments: [String] = ProcessInfo.processInfo.arguments) -> Int? {
         guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1),
@@ -30,6 +31,7 @@ enum MemorizeTurn {
         guard parts.count == 2, parts[0] >= 1, parts[1] >= 1 else { return nil }
         return AyahRef(sura: parts[0], aya: parts[1])
     }
+    #endif
 }
 
 /// Watches the player and hands the reader the hidden ayah, so the reader itself does not
@@ -40,15 +42,23 @@ struct MemorizeTurnWatcher: View {
 
     @EnvironmentObject private var player: ListenPlayer
 
-    var body: some View {
-        let hidden = MemorizeTurn.frozenAyah(forChapter: chapter) ?? MemorizeTurn.hiddenAyah(
+    private var hidden: Int? {
+        #if DEBUG
+        if let frozen = MemorizeTurn.frozenAyah(forChapter: chapter) {
+            return frozen
+        }
+        #endif
+        return MemorizeTurn.hiddenAyah(
             readerChapter: chapter,
             playingChapter: player.item?.chapter,
             hidesAyahWhileWaiting: player.modes.hidesAyahWhileWaiting,
             isWaitingForListener: player.isWaitingForListener,
             currentAyah: player.currentAyah
         )
-        return Color.clear
+    }
+
+    var body: some View {
+        Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .onChange(of: hidden, initial: true) { _, value in

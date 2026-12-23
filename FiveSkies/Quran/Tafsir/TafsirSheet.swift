@@ -212,7 +212,7 @@ struct TafsirSheet: View {
                 .moreGlass(.dark, cornerRadius: 20)
                 .accessibilityIdentifier("tafsirError")
             case .loaded(let text):
-                TafsirParagraphs(text: text, source: narrationSource)
+                TafsirParagraphs(paragraphs: TafsirPlainText.paragraphs(text), source: narrationSource)
                     .textSelection(.enabled)
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,7 +305,8 @@ struct TafsirSheet: View {
 /// The commentary one paragraph at a time, with a soft highlight behind the paragraph the
 /// voice is reading. The strings shown are the same ones as before narration was added.
 private struct TafsirParagraphs: View {
-    let text: String
+    /// Split by the sheet, not here: this view redraws while the voice moves on.
+    let paragraphs: [String]
     /// The narration source of this commentary, or nil when it cannot be read aloud.
     let source: String?
 
@@ -313,8 +314,8 @@ private struct TafsirParagraphs: View {
 
     var body: some View {
         let spokenID = source.flatMap { narration.currentSegmentID(for: $0) }
-        return VStack(alignment: .leading, spacing: 14) {
-            ForEach(Array(TafsirPlainText.paragraphs(text).enumerated()), id: \.offset) { index, paragraph in
+        return LazyVStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(paragraphs.enumerated()), id: \.offset) { index, paragraph in
                 Text(verbatim: paragraph)
                     .font(.body)
                     .lineSpacing(6)

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UserNotifications
 
@@ -140,11 +141,28 @@ final class DailyReminderStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let scheduler: DailyReminderScheduling
+    private var restoreObserver: AnyCancellable?
 
     init(defaults: UserDefaults, scheduler: DailyReminderScheduling) {
         self.defaults = defaults
         self.scheduler = scheduler
         settings = DailyReminderPlan.savedSettings(in: defaults)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
+        }
+    }
+
+    /// Reads the saved choice again after a backup was restored, and schedules it on this phone.
+    func reload() {
+        settings = DailyReminderPlan.savedSettings(in: defaults)
+        let isPrivate = defaults.bool(forKey: AppSettings.Keys.privateReminders)
+        sync(isPrivate: isPrivate)
+        if settings.isOn {
+            // A new phone may not allow alerts yet.
+            askThenSync(isPrivate: isPrivate)
+        } else {
+            wasRefused = false
+        }
     }
 
     /// Turns the reminder on or off. Turning it on asks for permission the first time.
@@ -155,6 +173,11 @@ final class DailyReminderStore: ObservableObject {
             return
         }
         update(DailyReminderSettings(isOn: true, minuteOfDay: settings.minuteOfDay), isPrivate: isPrivate)
+        askThenSync(isPrivate: isPrivate)
+    }
+
+    /// Asks for permission when it has not been asked yet, then schedules again.
+    private func askThenSync(isPrivate: Bool) {
         scheduler.requestPermission { [weak self] granted in
             Task { @MainActor [weak self] in
                 guard let self else { return }

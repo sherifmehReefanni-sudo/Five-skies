@@ -44,10 +44,12 @@ struct LearnTabView: View {
             }
             .background(FSColor.ground.ignoresSafeArea())
             .foregroundStyle(FSColor.text)
+            .miniPlayer()
             .navigationTitle("Learn")
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: Destination.self) { destination in
                 screen(destination)
+                    .miniPlayer()
             }
             .task {
                 // At most once a day; with drafts off this asks for headers only.
@@ -283,11 +285,11 @@ struct LearnTabView: View {
             case .adhkar:
                 HisnHomeView(provider: hadithProvider)
             case .words:
-                CommonWordsView(data: data, provider: wordsProvider, onOpen: open, pauseRecitation: { player.pause() })
+                CommonWordsView(data: data, provider: wordsProvider, onOpen: open)
             case .plan:
                 ReadingPlanView(data: data, onOpen: open)
             case .pronounce:
-                PronounceHomeView(data: data, pauseRecitation: { player.pause() })
+                PronounceHomeView(data: data)
             }
         } else {
             ProgressView()

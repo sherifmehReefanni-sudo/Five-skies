@@ -9,6 +9,9 @@ struct PlannedNotification: Equatable {
     let hasSound: Bool
     /// Asks for time-sensitive delivery. Without the entitlement iOS shows it as a normal alert.
     var isTimeSensitive: Bool = false
+    /// The bundled sound to play, with its extension, or nil for the system tone.
+    /// Read only when `hasSound` is true.
+    var soundFile: String? = nil
 }
 
 /// Works out which notifications to schedule. Pure: no system calls, no clock.
@@ -26,6 +29,7 @@ enum NotificationPlan {
     static let privateBody = "You set this reminder."
     static let privateNightAlarmTitle = "Alarm"
     static let nightAlarmTitle = "Night alarm"
+    static let nightAlarmBody = "This is the wake time you set."
 
     /// Whether an identifier belongs to a notification this app schedules.
     static func isOwned(_ identifier: String) -> Bool {
@@ -56,12 +60,64 @@ enum NotificationPlan {
         return capped(all, limit: limit)
     }
 
+    /// What happens to a waiting alert while nothing may be planned (`NotificationScheduler.hold`).
+    enum HeldChange: Equatable {
+        case remove
+        case keep(isSilent: Bool)
+    }
+
+    /// Removes an alert whose prayer, reminder or night alarm was switched off, and silences one
+    /// whose prayer was set to silent. Everything else waits for the next plan.
+    static func heldChange(id: String, preferences: AlertPreferences) -> HeldChange {
+        if id.hasPrefix(nightPrefix) {
+            return preferences.nightAlarm.isEnabled ? .keep(isSilent: false) : .remove
+        }
+        if id.hasPrefix(reminderPrefix), preferences.reminderMinutesBefore == 0 { return .remove }
+        if id.hasPrefix(endPrefix), preferences.endReminderMinutes == 0 { return .remove }
+        guard let prayer = Prayer.allCases.first(where: { id.hasSuffix("-" + $0.rawValue) }) else {
+            return .keep(isSilent: false)
+        }
+        switch preferences.mode(for: prayer) {
+        case .off: return .remove
+        case .silent: return .keep(isSilent: true)
+        case .sound: return .keep(isSilent: false)
+        }
+    }
+
+    /// The private wording for an alert by its id, the same as a new plan would give it.
+    static func privateWords(id: String) -> (title: String, body: String) {
+        id.hasPrefix(nightPrefix) ? (privateNightAlarmTitle, nightAlarmBody) : (privateTitle, privateBody)
+    }
+
     /// The earliest `limit` items, sorted by fire date.
     static func capped(_ items: [PlannedNotification], limit: Int = NotificationPlan.pendingLimit) -> [PlannedNotification] {
         let sorted = items.sorted { lhs, rhs in
             lhs.fireDate == rhs.fireDate ? lhs.id < rhs.id : lhs.fireDate < rhs.fireDate
         }
         return Array(sorted.prefix(max(0, limit)))
+    }
+
+    /// Added to the very last alert of a plan: alerts stop after it unless the app is opened or
+    /// iOS runs the background refresh. Every refresh writes the plan again, so someone who opens
+    /// the app now and then never sees it.
+    static let lastAlertNote = "Open Five Skies to keep your alerts coming."
+
+    /// `plan` with `lastAlertNote` after the body of its latest alert. No prayer name in it, so
+    /// it is the same in private mode.
+    static func notingTheEnd(of plan: [PlannedNotification]) -> [PlannedNotification] {
+        guard let last = plan.indices.max(by: { plan[$0].fireDate < plan[$1].fireDate }) else { return plan }
+        let item = plan[last]
+        var result = plan
+        result[last] = PlannedNotification(
+            id: item.id,
+            fireDate: item.fireDate,
+            title: item.title,
+            body: item.body + " " + lastAlertNote,
+            hasSound: item.hasSound,
+            isTimeSensitive: item.isTimeSensitive,
+            soundFile: item.soundFile
+        )
+        return result
     }
 
     /// "Asr ends in 15 minutes", for each prayer with alerts on, that many minutes before its
@@ -109,7 +165,7 @@ enum NotificationPlan {
                 id: alarm.id,
                 fireDate: alarm.fireDate,
                 title: isPrivate ? privateNightAlarmTitle : nightAlarmTitle,
-                body: "This is the wake time you set.",
+                body: nightAlarmBody,
                 hasSound: true,
                 isTimeSensitive: true
             )
@@ -185,8 +241,8 @@ enum NotificationPlan {
 /// number of days depends on how many alerts one day needs. Nothing here is a fixed day count:
 /// with five prayers and no reminders it is about twelve days, with both reminders about four.
 enum NotificationHorizon {
-    /// Pending slots other parts of the app may hold: the adhan sound test keeps one request
-    /// of its own (`AdhanLabPlan.notificationID`).
+    /// Pending slots other parts of the app may hold: the "Test in one minute" button on the
+    /// adhan screen keeps one request of its own (`AdhanAlarmPlan.testNotificationID`).
     static let otherPendingSlots = 1
 
     /// The most alerts one day can need: for each prayer with alerts on, the prayer alert,
@@ -234,23 +290,5 @@ enum NotificationHorizon {
         let slots = prayerSlots(preferences, limit: limit)
         guard perDay > 0, slots > 0 else { return 0 }
         return (slots + perDay - 1) / perDay + 1
-    }
-
-    /// One date inside each of `count` calendar days, today first. Noon is used so that a
-    /// clock change (daylight saving) can never skip a day or give the same day twice.
-    static func dates(from now: Date, count: Int, calendar: Calendar) -> [Date] {
-        guard count > 0 else { return [] }
-        let start = calendar.startOfDay(for: now)
-        var result: [Date] = []
-        var seen: Set<String> = []
-        for offset in 0..<count {
-            guard let dayStart = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
-            let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: dayStart) ?? dayStart
-            let key = NotificationPlan.dayKey(for: noon, calendar: calendar)
-            guard !seen.contains(key) else { continue }
-            seen.insert(key)
-            result.append(noon)
-        }
-        return result
     }
 }

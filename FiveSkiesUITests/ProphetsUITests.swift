@@ -27,8 +27,9 @@ final class ProphetsUITests: XCTestCase {
         attachScreenshot(named: "prophets")
 
         let musa = element(app, "prophetRow-10")
-        XCTAssertTrue(musa.waitForExistence(timeout: 10), "The Musa row did not appear")
+        // The list builds its rows as they come on screen, so scroll first.
         bringOnScreen(app, musa)
+        XCTAssertTrue(musa.waitForExistence(timeout: 10), "The Musa row did not appear")
         musa.tap()
 
         let detail = element(app, "prophet-10")
@@ -46,7 +47,7 @@ final class ProphetsUITests: XCTestCase {
     @MainActor
     private func bringOnScreen(_ app: XCUIApplication, _ target: XCUIElement) {
         var swipes = 0
-        while !target.isHittable && swipes < 6 {
+        while !(target.exists && target.isHittable) && swipes < 6 {
             app.swipeUp()
             swipes += 1
         }

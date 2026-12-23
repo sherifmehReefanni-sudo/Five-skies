@@ -17,8 +17,10 @@ struct FiveSkiesApp: App {
     @StateObject private var translations: TranslationStore
     /// Decides when the signature shooting star plays on Today.
     @StateObject private var signatureStar = SignatureStarController()
-    /// The one recitation player, shared by the Quran tab and the lock screen controls.
-    @StateObject private var listenPlayer: ListenPlayer
+    /// The one recitation player, shared by the Quran tab and the lock screen controls. Kept, not
+    /// observed: its position changes several times a second, and only the views that show it
+    /// should be worked out again.
+    @State private var listenPlayer: ListenPlayer
     /// True until the first-run flow closes, so Today does not ask for location behind it.
     @State private var firstRunPending = OnboardingGate.live().shouldShow
     /// Lets any screen open the reader at an ayah and bring the Quran tab forward.
@@ -37,9 +39,11 @@ struct FiveSkiesApp: App {
         let translationStore = TranslationStore.live()
         _translations = StateObject(wrappedValue: translationStore)
         let player = ListenPlayer.live()
+        // A memorize session that was cut off (force quit) gives the play modes back here.
+        HifzBorrowedModes.giveBack(to: player)
         player.timingProvider = SurahTimingFactory.live()
         player.meaningProvider = TranslationMeaningProvider(store: translationStore)
-        _listenPlayer = StateObject(wrappedValue: player)
+        _listenPlayer = State(initialValue: player)
         self.launch = launch
         self.service = service
         _settings = StateObject(wrappedValue: settings)
@@ -68,6 +72,10 @@ struct FiveSkiesApp: App {
         // Before the first scene connects, so a tap on an adhan alert that starts the app is seen.
         // The only notification delegate in the app: the intro's app delegate sets none.
         AdhanAlarmRouter.shared.install(launch: launch)
+        // The App Store sends an unfinished tip once, right after launch, so listen from here.
+        TipStore.shared.startListening()
+        // Exists from launch, so a restored backup reaches the daily reading reminder too.
+        _ = DailyReminderStore.shared
         if let phase = launch.fixedPhase,
            let fixed = AppClock.fixed(
                in: phase,
@@ -103,12 +111,14 @@ struct FiveSkiesApp: App {
                     requestsLocation: launch.requestsLocation && !firstRunPending
                 )
                 .id(firstRunPending)
+                .miniPlayer()
                 .tabArrival()
                 .skinTabBar()
                 .tint(FSColor.accent)
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(AppTab.today)
 
+                // The Quran tab holds its own bar where the tab bar has no accessory (QuranPlayBar).
                 QuranTabView()
                     .tabArrival()
                     .skinTabBar()
@@ -131,9 +141,15 @@ struct FiveSkiesApp: App {
                     .tabItem { Label("You", systemImage: "person.crop.circle") }
                     .tag(AppTab.you)
             }
+            // What is playing, above the tab bar on every tab.
+            .miniPlayerBar(recitation: listenPlayer, navigator: navigator)
             // Colours the selected tab bar item only; each tab sets its own tint for its content.
             .modifier(SkinTabSelectionTint())
-            .firstRunFlow(location: location) { firstRunPending = false }
+            .firstRunFlow(location: location) {
+                firstRunPending = false
+                // The welcome asks for alerts last, so plan them as soon as it closes.
+                scheduler.refreshNow()
+            }
             .whatsNewSheet()
             // The opening moment on a cold launch. Reads the skin from the window, not from here.
             .modifier(IntroOverlay(isFirstRunPending: firstRunPending))
@@ -152,6 +168,9 @@ struct FiveSkiesApp: App {
             .modifier(NewToIslamDefaults(settings: settings, translations: translations))
             .modifier(ReadingAidsFirstRun(translations: translations, isWaitingForWelcome: firstRunPending, isTestLaunch: !launch.requestsLocation))
             .modifier(PrayerPauseWiring(arrivals: arrivals, player: listenPlayer, settings: settings, location: location))
+            // Shows the adhan player over the app after a tap on an adhan alert or alarm.
+            // Inside the motion and skin values below, so the player gets them too.
+            .modifier(AdhanPlaybackHost())
             .modifier(MotionEnvironment(
                 isFixedPhase: launch.fixedPhase != nil,
                 forcesAnimation: MotionPolicy.forcesAnimation()
@@ -160,8 +179,6 @@ struct FiveSkiesApp: App {
             // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
             .modifier(FSSkinEnvironment())
             .environment(\.appClock, clock)
-            // Shows the adhan player over the app after a tap on an adhan alert or alarm.
-            .modifier(AdhanPlaybackHost())
             .environmentObject(settings)
             .environmentObject(scheduler)
             .environmentObject(quran)
@@ -176,9 +193,9 @@ struct FiveSkiesApp: App {
 /// Which place the app-level reschedule uses. Pure.
 enum NotificationPlaceRule {
     /// The known place (chosen city, fresh location or the last one saved). With none:
-    /// nil while the first location may still arrive, so nothing is scheduled for Makkah's
-    /// times by mistake (Today waits the same way); the labelled Makkah default only when
-    /// no location is coming.
+    /// nil while the first location may still arrive, also after a try that failed, so nothing is
+    /// scheduled for Makkah's times by mistake (Today shows them, labelled, after a few seconds;
+    /// alerts do not follow it); the Makkah default only when no location is coming.
     static func place(known: Place?, isAwaitingFix: Bool) -> Place? {
         if let known {
             return known
@@ -216,7 +233,7 @@ private struct NotificationRefresh: ViewModifier {
                 reschedule()
             }
             .onChange(of: location.placeTimeZoneIdentifier) { _, _ in
-                // A chosen city's own time zone became known: the days are read in that zone.
+                // A chosen city's own zone became known, or the phone was found on a new clock.
                 reschedule()
             }
             .onChange(of: location.authorizationStatus) { _, _ in
@@ -249,8 +266,9 @@ private struct NotificationRefresh: ViewModifier {
             }
     }
 
-    /// Uses the settings and place of this moment (`NotificationScheduler.refreshSource`).
-    /// While the first location is still on its way nothing new is planned.
+    /// Uses the settings and place of this moment (`NotificationScheduler.refreshSource`). Nothing
+    /// is planned while the first location is still on its way, or after the phone changed clocks
+    /// until its new location is known (`NotificationScheduler.action`).
     private func reschedule() {
         scheduler.refreshNow(now: clock.now())
     }
@@ -341,7 +359,9 @@ private struct NewToIslamDefaults: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: settings.newToIslam) { _, isOn in
-            if isOn {
+            // Turned on by a restored backup: its own transliteration switch stands.
+            let isRestored = settings.takeNewToIslamCameFromBackup()
+            if isOn, !isRestored {
                 translations.showsTransliteration = true
             }
         }

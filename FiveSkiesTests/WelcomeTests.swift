@@ -47,12 +47,6 @@ final class WelcomeTests: XCTestCase {
         XCTAssertFalse(WelcomeIntent.regular.turnsOnNewToIslam)
     }
 
-    func testGentleStartForNewAndReturningPeople() {
-        XCTAssertTrue(WelcomeIntent.exploring.prefersGentleStart)
-        XCTAssertTrue(WelcomeIntent.returning.prefersGentleStart)
-        XCTAssertFalse(WelcomeIntent.regular.prefersGentleStart)
-    }
-
     func testResolvedFollowsTheNewToIslamSetting() {
         // The setting on always means exploring.
         XCTAssertEqual(WelcomeIntent.resolved(storedRawValue: nil, newToIslam: true), .exploring)

@@ -30,10 +30,9 @@ struct CommonWordDetailSheet: View {
         data: QuranData,
         distinctFormCount: Int?,
         provider: (any AyahWordsProviding)?,
-        onOpen: @escaping (QuranReaderTarget) -> Void,
-        pauseRecitation: (() -> Void)? = nil
+        onOpen: @escaping (QuranReaderTarget) -> Void
     ) {
-        _audio = StateObject(wrappedValue: AyahWordAudio(pauseRecitation: pauseRecitation))
+        _audio = StateObject(wrappedValue: AyahWordAudio())
         self.entry = entry
         self.data = data
         self.distinctFormCount = distinctFormCount
@@ -88,6 +87,7 @@ struct CommonWordDetailSheet: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
+                .arabicSpeech(entry.form)
                 .accessibilityIdentifier("commonWordForm")
             if let url = wordAudio {
                 Button {

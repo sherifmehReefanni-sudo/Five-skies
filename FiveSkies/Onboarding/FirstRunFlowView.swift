@@ -104,10 +104,9 @@ struct FirstRunFlowView: View {
         VStack(spacing: 10) {
             Text(WelcomeIntent.question)
                 .fsDisplayFont(size: 28, relativeTo: .title2)
-                .foregroundStyle(FSColor.onSky)
+                .fsSkyText(shadow: 0.5, radius: 8, y: 2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 8, y: 2)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("welcomeQuestion")
             ForEach(WelcomeIntent.allCases) { intent in
@@ -115,10 +114,9 @@ struct FirstRunFlowView: View {
             }
             Text(WelcomeIntent.note)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(FSColor.onSky.opacity(0.92))
+                .fsSkyText(shadow: 0.6, radius: 6, y: 1)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.6), radius: 6, y: 1)
                 .padding(.top, 2)
         }
     }
@@ -206,12 +204,15 @@ struct FirstRunFlowView: View {
                 .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, minHeight: 58)
                 .background(
-                    shape.fill(
+                    shape.fsFill(
                         LinearGradient(
                             colors: [Self.goldLight, Self.gold],
                             startPoint: UnitPoint(x: 0.33, y: 0),
                             endPoint: UnitPoint(x: 0.67, y: 1)
-                        )
+                        ),
+                        shadow: Self.gold.opacity(0.45),
+                        radius: 15,
+                        y: 10
                     )
                 )
                 .overlay(
@@ -224,7 +225,6 @@ struct FirstRunFlowView: View {
                         lineWidth: 1
                     )
                 )
-                .shadow(color: Color(hex: 0xFBC56A, opacity: 0.45), radius: 15, y: 10)
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.97))
         .accessibilityIdentifier(page.primaryIdentifier)
@@ -339,7 +339,6 @@ private enum OnboardingTone {
     static let ink = Color(hex: 0x120B1F)
     static let gold = Color(hex: 0xFBC56A)
     static let goldLight = Color(hex: 0xFFF1C9)
-    static let shadow = Color(hex: 0x071433)
 }
 
 /// The sky behind one page, with soft darkening at the top for the words and at the
@@ -373,8 +372,6 @@ private struct OnboardingSky: View {
 private struct OnboardingEmblem: View {
     let page: OnboardingPage
 
-    @Environment(\.ambientMotionEnabled) private var animates
-
     private var size: CGFloat {
         page == .welcome ? 64 : 112
     }
@@ -394,13 +391,10 @@ private struct OnboardingEmblem: View {
                     )
                 )
                 .frame(width: size * 1.4, height: size * 1.4)
-            TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !animates)) { context in
-                let turn = animates
-                    ? 360 * MotionWave.fraction(context.date.timeIntervalSinceReferenceDate / 120)
-                    : 0
+            AmbientTimeline { time in
                 FSRosette16(ring: 0)
                     .stroke(OnboardingTone.gold.opacity(0.85), lineWidth: 1)
-                    .rotationEffect(.degrees(turn))
+                    .rotationEffect(.degrees(360 * MotionWave.fraction((time ?? 0) / 120)))
             }
             .frame(width: size, height: size)
             Circle()
@@ -475,11 +469,10 @@ private struct OnboardingPageText: View {
             OnboardingEmblem(page: page)
             Text(page.title)
                 .fsDisplayFont(size: page == .welcome ? 34 : 40, relativeTo: .largeTitle)
-                .foregroundStyle(FSColor.onSky)
+                .fsSkyText(shadow: 0.5, radius: 16, y: 6)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .minimumScaleFactor(0.5)
-                .shadow(color: OnboardingTone.shadow.opacity(0.5), radius: 16, y: 6)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(page.titleIdentifier)
             Rectangle()
@@ -498,10 +491,9 @@ private struct OnboardingPageText: View {
                 .accessibilityHidden(true)
             Text(page.message)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(FSColor.onSky.opacity(0.95))
+                .fsSkyText(shadow: 0.6, radius: 7, y: 2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .shadow(color: OnboardingTone.shadow.opacity(0.6), radius: 7, y: 2)
         }
         .frame(maxWidth: .infinity)
     }
@@ -556,6 +548,8 @@ struct FirstRunFlowModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Today's sky rests behind the welcome.
+            .ambientMotionPaused(isPresented)
             .fullScreenCover(isPresented: $isPresented) {
                 FirstRunFlowView(location: location, gate: gate, finish: finish)
                     .environmentObject(settings)

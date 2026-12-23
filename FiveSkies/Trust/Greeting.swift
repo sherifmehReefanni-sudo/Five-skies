@@ -29,7 +29,7 @@ enum FirstNameStore {
     }
 }
 
-/// "Good morning, Sherif" and friends. Pure, so tests pass a fixed time zone.
+/// "Good morning, Yusuf" and friends. Pure, so tests pass a fixed time zone.
 enum GreetingText {
     /// Morning from 4:00 to 11:59, afternoon from 12:00 to 16:59, evening otherwise.
     static func salutation(hour: Int) -> String {
@@ -71,8 +71,9 @@ struct GreetingLine: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(FSColor.onSky)
                 .shadow(color: Color.black.opacity(0.35), radius: 6, y: 2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .fsOneLine(minimumScale: 0.8)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
                 .accessibilityIdentifier("greetingLine")
         }
     }

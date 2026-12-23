@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 
 /// The small part of a key-value store the backup needs. The app uses iCloud key-value
@@ -58,8 +59,16 @@ final class InMemoryKeyValueStore: BackupKeyValueStore {
     }
 }
 
+extension Notification.Name {
+    /// Posted on the main thread after a backup was written into UserDefaults. Every store that
+    /// keeps a backed up value in memory reads it again now (`RestoreObserver`); otherwise its
+    /// next change would save its old list over the restored one.
+    static let fiveSkiesBackupRestored = Notification.Name("FiveSkies.backup.restored")
+}
+
 /// One backup, stored as JSON under a single key. `payload` is a binary property list of the
 /// included UserDefaults values, so numbers, true or false, text, lists and data keep their types.
+/// From version 4 on the property list is compressed (zlib).
 struct BackupSnapshot: Codable, Equatable {
     let version: Int
     let createdAt: Date
@@ -99,9 +108,15 @@ final class BackupService {
     /// Version 2 (Dec 2026) adds `version2Keys`. The payload format is the same, so a
     /// version 1 backup restores as before: it simply holds fewer keys.
     /// Version 3 (Dec 2026) adds `version3Keys` and `version3Prefixes`, the same way.
-    static let currentVersion = 3
+    /// Version 4 (Dec 2026) compresses the payload, so someone who knows the whole Quran by
+    /// heart still fits, and adds `version4Keys` and `version4Prefixes`.
+    static let currentVersion = 4
+    /// The first version whose payload is compressed.
+    static let firstCompressedVersion = 4
     /// iCloud key-value storage allows 1 MB in total; keep well under it.
     static let maxBytes = 900_000
+    /// The most a payload may unpack to. The whole Quran known by heart is under 1 MB.
+    static let maxPlainBytes = 20_000_000
 
     /// Exact keys included in the backup.
     static let includedKeys: Set<String> = [
@@ -149,6 +164,16 @@ final class BackupService {
         "dailyReading."
     ]
 
+    /// Keys added in version 4: the chosen alert sound.
+    static let version4Keys: Set<String> = [
+        AdhanAlarmStore.Keys.voice     // "adhanAlarm.voice"
+    ]
+
+    /// Key prefixes added in version 4: what each prayer plays.
+    static let version4Prefixes: [String] = [
+        "adhanAlarm.choice."
+    ]
+
     /// Key prefixes included in the backup: settings, tasbih, Ramadan, tracker, and the
     /// goals, dhikr and alerts keys other features add.
     static let includedPrefixes: [String] = [
@@ -162,17 +187,25 @@ final class BackupService {
         "readingPlan."
     ]
 
+    /// HifzBorrowedModes.storageKey: the reader's play modes, set aside while a Memorize session
+    /// runs. It starts with "hifz." but is only for this phone and this moment.
+    static let borrowedModesKey = "hifz.borrowedPlayModes"
+
     /// Whether a backup of `version` holds `key`. The reading plan ("readingPlan.") has been
     /// in the prefix list since version 1.
     static func isIncluded(_ key: String, version: Int = BackupService.currentVersion) -> Bool {
+        guard key != borrowedModesKey else { return false }
         if includedKeys.contains(key) || includedPrefixes.contains(where: { key.hasPrefix($0) }) {
             return true
         }
         if version >= 2 && version2Keys.contains(key) {
             return true
         }
-        guard version >= 3 else { return false }
-        return version3Keys.contains(key) || version3Prefixes.contains(where: { key.hasPrefix($0) })
+        if version >= 3 && (version3Keys.contains(key) || version3Prefixes.contains(where: { key.hasPrefix($0) })) {
+            return true
+        }
+        guard version >= 4 else { return false }
+        return version4Keys.contains(key) || version4Prefixes.contains(where: { key.hasPrefix($0) })
     }
 
     private let defaults: UserDefaults
@@ -206,9 +239,14 @@ final class BackupService {
         for (key, value) in defaults.dictionaryRepresentation() where Self.isIncluded(key) {
             values[key] = value
         }
+        // Mid session the player holds the session's modes; the reader's own go in the backup.
+        if let own = defaults.data(forKey: Self.borrowedModesKey) {
+            values["listen.playModes"] = own
+        }
         let payload: Data
         do {
-            payload = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+            let list = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+            payload = try (list as NSData).compressed(using: .zlib) as Data
         } catch {
             throw BackupError.unreadable
         }
@@ -218,6 +256,35 @@ final class BackupService {
             keys: values.keys.sorted(),
             payload: payload
         )
+    }
+
+    /// Inflates a payload into at most `maxPlainBytes`: a small file can unpack to hundreds of
+    /// megabytes, and the phone would end the app. A longer or damaged one is unreadable.
+    private static func decompressed(_ data: Data) throws -> Data {
+        guard !data.isEmpty else { throw BackupError.unreadable }
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: maxPlainBytes)
+        defer { buffer.deallocate() }
+        let count = data.withUnsafeBytes { (source: UnsafeRawBufferPointer) -> Int in
+            guard let start = source.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+            return compression_decode_buffer(buffer, maxPlainBytes, start, source.count, nil, COMPRESSION_ZLIB)
+        }
+        // A full buffer means there was more.
+        guard count > 0, count < maxPlainBytes else { throw BackupError.unreadable }
+        return Data(bytes: buffer, count: count)
+    }
+
+    /// The property list inside a backup, whichever version wrote it.
+    static func propertyList(in snapshot: BackupSnapshot) throws -> [String: Any] {
+        do {
+            let list = snapshot.version >= firstCompressedVersion
+                ? try decompressed(snapshot.payload)
+                : snapshot.payload
+            let object = try PropertyListSerialization.propertyList(from: list, options: [], format: nil)
+            guard let values = object as? [String: Any] else { throw BackupError.unreadable }
+            return values
+        } catch {
+            throw BackupError.unreadable
+        }
     }
 
     static func encode(_ snapshot: BackupSnapshot) throws -> Data {
@@ -259,25 +326,25 @@ final class BackupService {
 
     /// Writes the backed up values into UserDefaults and returns how many keys were restored.
     /// Keys not in the backup are left as they are. Keys outside the included list are ignored.
+    /// Then tells the running stores to read their values again. Call on the main thread.
     @discardableResult
     func restore() throws -> Int {
         store.synchronize()
         guard let data = store.data(forKey: Self.cloudKey) else { throw BackupError.nothingToRestore }
         let snapshot = try Self.decode(data)
         guard snapshot.version <= Self.currentVersion else { throw BackupError.newerVersion }
-        let object: Any
-        do {
-            object = try PropertyListSerialization.propertyList(from: snapshot.payload, options: [], format: nil)
-        } catch {
-            throw BackupError.unreadable
-        }
-        guard let values = object as? [String: Any] else { throw BackupError.unreadable }
+        let values = try Self.propertyList(in: snapshot)
         var count = 0
         // The list of the backup's own version decides, so nothing outside it is ever written.
         for (key, value) in values where Self.isIncluded(key, version: snapshot.version) {
             defaults.set(value, forKey: key)
             count += 1
         }
+        if values["listen.playModes"] != nil {
+            // Left by a cut off session on this phone, these would replace the restored ones at launch.
+            defaults.removeObject(forKey: Self.borrowedModesKey)
+        }
+        NotificationCenter.default.post(name: .fiveSkiesBackupRestored, object: nil)
         return count
     }
 }

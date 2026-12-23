@@ -45,8 +45,10 @@ struct HisnChapterView: View {
                             )
                         }
                     }
-                    ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                        entryCard(entry, index: index)
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
+                            entryCard(entry, index: index)
+                        }
                     }
                 }
             }
@@ -58,7 +60,6 @@ struct HisnChapterView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("hisnChapterScreen")
-        .narrationQueueBar(for: listenQueueID)
         .sensoryFeedback(.selection, trigger: saved)
         .task(id: request) {
             await load()
@@ -71,7 +72,11 @@ struct HisnChapterView: View {
 
     private func entryCard(_ entry: Hadith, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HisnEntryContent(hadith: entry, showsChapterTitle: false, identifierPrefix: "hisnEntry\(index)")
+            HisnEntryContent(
+                hadith: entry,
+                showsChapterTitle: false,
+                identifierPrefix: "hisnEntry\(index)"
+            )
             if let number = entry.hadithNumber, !number.isEmpty {
                 saveButton(entry, number: number, index: index)
             }

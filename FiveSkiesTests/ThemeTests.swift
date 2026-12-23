@@ -53,20 +53,4 @@ final class ThemeTests: XCTestCase {
         )
         XCTAssertEqual(SkyTheme.effective(stored: .living, arguments: ["-FSTheme", "living"]), .living)
     }
-
-    func testThemeStoreRoundTrip() throws {
-        let suite = "ThemeTests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        XCTAssertEqual(ThemeStore(defaults: defaults).theme, .living)
-        ThemeStore(defaults: defaults).setTheme(.emerald)
-        XCTAssertEqual(ThemeStore(defaults: defaults).theme, .emerald)
-        XCTAssertEqual(defaults.string(forKey: SkyTheme.storageKey), "emerald")
-        XCTAssertEqual(ThemeStore(defaults: defaults).effectiveTheme(arguments: []), .emerald)
-        XCTAssertEqual(ThemeStore(defaults: defaults).effectiveTheme(arguments: ["-FSFixedPhase", "fajr"]), .living)
-
-        defaults.set("unknown", forKey: SkyTheme.storageKey)
-        XCTAssertEqual(ThemeStore(defaults: defaults).theme, .living)
-    }
 }

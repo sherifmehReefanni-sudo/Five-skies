@@ -86,6 +86,133 @@ final class ListenUITests: XCTestCase {
         app.terminate()
     }
 
+    /// The mini player: the surah stays in reach on another tab, and closing it takes the bar away
+    /// everywhere. Never two bars.
+    @MainActor
+    func testTheMiniPlayerFollowsToAnotherTab() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeListen"]
+        app.launch()
+
+        let tab = app.tabBars.buttons["Quran"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), "Quran tab button did not appear")
+        tab.tap()
+        XCTAssertTrue(app.buttons["listenReciterButton"].waitForExistence(timeout: 20), "The fake reciters did not load")
+        let play = app.buttons["quranPlay-1"]
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "The surah play button did not appear")
+        play.tap()
+        let bars = app.descendants(matching: .any).matching(identifier: "nowPlayingBar")
+        XCTAssertTrue(bars.firstMatch.waitForExistence(timeout: 20), "The now playing bar did not appear")
+        XCTAssertEqual(app.buttons.matching(identifier: "nowPlayingClose").count, 1, "Two player bars in the Quran tab")
+
+        app.tabBars.buttons["Learn"].tap()
+        let close = app.buttons["nowPlayingClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "The mini player is missing on the Learn tab")
+        XCTAssertTrue(app.buttons["nowPlayingPlayPause"].exists, "The mini player has no play button")
+        attachScreenshot(named: "mini-player-learn")
+
+        close.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "The mini player did not close")
+        tab.tap()
+        XCTAssertTrue(app.buttons["listenReciterButton"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["nowPlayingClose"].exists, "The bar is still in the Quran tab")
+        app.terminate()
+    }
+
+    /// While a surah is loaded the lists make room for the mini player: the last row of Learn and of
+    /// a pushed screen can be scrolled clear of it and tapped.
+    @MainActor
+    func testTheMiniPlayerNeverCoversTheLastRow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeListen"]
+        app.launch()
+        playFirstSurah(app)
+
+        app.tabBars.buttons["Learn"].tap()
+        let close = app.buttons["nowPlayingClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "The mini player is missing on the Learn tab")
+        let adhkar = app.descendants(matching: .any)["learnOpenAdhkar"].firstMatch
+        XCTAssertTrue(adhkar.waitForExistence(timeout: 20), "The last Learn card did not appear")
+        scrollToTheEnd(app)
+        attachScreenshot(named: "mini-player-learn-end")
+        assertClear(adhkar, of: close, "The last Learn card")
+
+        let prophets = app.descendants(matching: .any)["learnOpenProphets"].firstMatch
+        var swipes = 0
+        while !prophets.isHittable && swipes < 6 {
+            app.swipeDown()
+            swipes += 1
+        }
+        prophets.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["prophets"].waitForExistence(timeout: 20), "The pushed screen did not open")
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "The mini player is missing on a pushed screen")
+        scrollToTheEnd(app)
+        attachScreenshot(named: "mini-player-pushed-end")
+        let footer = app.descendants(matching: .any)["prophetsFooter"].firstMatch
+        XCTAssertTrue(footer.exists, "The end of the pushed screen was not reached")
+        XCTAssertLessThanOrEqual(footer.frame.maxY, close.frame.minY + 1, "The mini player covers the end of a pushed screen")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "prophetRow-"))
+        XCTAssertGreaterThan(rows.count, 0)
+        assertClear(rows.element(boundBy: rows.count - 1), of: close, "The last row of a pushed screen")
+        app.terminate()
+    }
+
+    /// Screens pushed from the reader keep the one player bar, and a list read aloud there can be
+    /// stopped there.
+    @MainActor
+    func testScreensPushedFromTheReaderKeepThePlayer() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSFakeListen", "-FSFakeHadith"]
+        app.launch()
+        playFirstSurah(app)
+
+        app.buttons["suraRow-2"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["readerTitle"].waitForExistence(timeout: 20), "The reader did not open")
+        let entry = app.descendants(matching: .any)["readerSurahHadith"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "The reader has no hadith entry")
+        entry.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["hadithTafsirScreen"].waitForExistence(timeout: 20), "The hadith list did not open")
+        XCTAssertTrue(app.buttons["nowPlayingClose"].waitForExistence(timeout: 10), "No player bar on a screen pushed from the reader")
+        XCTAssertEqual(app.buttons.matching(identifier: "nowPlayingClose").count, 1, "Two player bars")
+
+        let listen = app.buttons["narrationPlayAll"]
+        XCTAssertTrue(listen.waitForExistence(timeout: 20), "The list cannot be read aloud")
+        listen.tap()
+        let stop = app.buttons["narrationQueueStop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "The list is read aloud with no way to stop it")
+        XCTAssertFalse(app.buttons["nowPlayingClose"].exists, "Two player bars while the list is read")
+        attachScreenshot(named: "mini-player-reader-hadith")
+        stop.tap()
+        XCTAssertTrue(listen.waitForExistence(timeout: 10), "The list did not stop")
+        app.terminate()
+    }
+
+    @MainActor
+    private func playFirstSurah(_ app: XCUIApplication) {
+        let tab = app.tabBars.buttons["Quran"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), "Quran tab button did not appear")
+        tab.tap()
+        XCTAssertTrue(app.buttons["listenReciterButton"].waitForExistence(timeout: 20), "The fake reciters did not load")
+        let play = app.buttons["quranPlay-1"]
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "The surah play button did not appear")
+        play.tap()
+        XCTAssertTrue(app.buttons["nowPlayingClose"].waitForExistence(timeout: 20), "The now playing bar did not appear")
+    }
+
+    @MainActor
+    private func scrollToTheEnd(_ app: XCUIApplication) {
+        for _ in 0..<8 {
+            app.swipeUp()
+        }
+    }
+
+    @MainActor
+    private func assertClear(_ row: XCUIElement, of bar: XCUIElement, _ name: String) {
+        XCTAssertTrue(row.isHittable, "\(name) cannot be tapped")
+        XCTAssertLessThanOrEqual(row.frame.maxY, bar.frame.minY + 1, "\(name) is under the mini player")
+    }
+
     /// "Play from this ayah" in the ayah dialog starts this surah in the player.
     @MainActor
     func testReaderPlaysFromAnAyah() throws {

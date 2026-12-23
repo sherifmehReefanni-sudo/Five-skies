@@ -16,6 +16,14 @@ struct HisnEntryContent: View {
     @ScaledMetric(relativeTo: .title2) private var arabicSize: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var instructionsSize: CGFloat = 16
 
+    static func narrationSource(_ hadith: Hadith) -> String {
+        NarrationText.hadithSourceID(
+            collection: HisnCatalog.collection,
+            number: hadith.hadithNumber,
+            urn: hadith.english?.urn
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if showsChapterTitle, let title = HadithDetailView.plainTitle(hadith.english?.chapterTitle) {
@@ -33,11 +41,10 @@ struct HisnEntryContent: View {
                         html: arabic,
                         font: .system(size: arabicSize),
                         lineSpacing: 10,
-                        rightToLeft: true,
+                        isArabic: true,
                         smallFont: .system(size: instructionsSize)
                     )
                     .foregroundStyle(FSColor.arabic)
-                    .quranSpeechLanguage("ar")
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .moreGlass(.dark, cornerRadius: 20)
@@ -56,13 +63,8 @@ struct HisnEntryContent: View {
 
             NarrationListenControl(
                 title: "Listen in English",
-                source: NarrationText.hadithSourceID(
-                    collection: HisnCatalog.collection,
-                    number: hadith.hadithNumber,
-                    urn: hadith.english?.urn
-                ),
-                segments: NarrationText.hadithSegments(englishHTML: hadith.english?.body, isHisn: true),
-                stopsOnDisappear: true
+                source: Self.narrationSource(hadith),
+                segments: NarrationText.hadithSegments(englishHTML: hadith.english?.body, isHisn: true)
             )
 
             Text(HadithCopy.credit(for: HisnCatalog.collection))

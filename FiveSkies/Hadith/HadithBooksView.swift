@@ -64,8 +64,10 @@ struct HadithBooksView: View {
                     if books.isEmpty {
                         HadithMessageCard(text: HadithError.notAvailable.userMessage, symbol: "book.closed", identifier: "hadithBooksEmpty")
                     }
-                    ForEach(Array(books.enumerated()), id: \.offset) { index, book in
-                        bookRow(book, index: index)
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(Array(books.enumerated()), id: \.offset) { index, book in
+                            bookRow(book, index: index)
+                        }
                     }
                     if let moreError {
                         Text(moreError)
@@ -97,6 +99,7 @@ struct HadithBooksView: View {
                 collectionTitle: destination.collectionTitle,
                 number: destination.number
             )
+            .miniPlayer()
         }
         .onAppear {
             last = provider.lastOpened(collection: collection)
@@ -114,6 +117,7 @@ struct HadithBooksView: View {
         if let number = book.bookNumber {
             NavigationLink {
                 HadithBookView(provider: provider, collection: collection, collectionTitle: collectionTitle, book: book)
+                    .miniPlayer()
             } label: {
                 HadithRowLabel(
                     title: "Book \(number)",

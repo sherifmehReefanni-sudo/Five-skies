@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The "Play all" button for one list (a story collection, a hadith book, a chapter).
-/// While that list is playing the button gives way to `NarrationQueueBar`, which the screen pins
-/// at its bottom edge with `narrationQueueBar(for:)`. Shows a short line when the list stopped early.
+/// While that list is playing the button hides: the mini player at the bottom of every tab
+/// (`MiniPlayer`) has the controls. Shows a short line when the list stopped early.
 struct NarrationQueueButton: View {
     let title: String
     let queueID: String
@@ -54,7 +54,6 @@ struct NarrationQueueButton: View {
                 }
             }
         }
-        .background(NarrationQueueRecitationLink())
         .sheet(isPresented: $showsVoiceOffer, onDismiss: {
             // Download, Not now or a swipe: the list starts either way.
             action()
@@ -64,153 +63,233 @@ struct NarrationQueueButton: View {
     }
 }
 
-/// Hands the app's recitation player to the narrator and to the queue, so narration and the Quran
-/// recitation never play together and a recitation starting ends the queue.
-private struct NarrationQueueRecitationLink: View {
-    @EnvironmentObject private var recitation: ListenPlayer
-
-    var body: some View {
-        Color.clear
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-            .onAppear {
-                NarrationPlayer.shared.attach(recitation: recitation)
-                NarrationQueue.shared.attach(recitation: recitation)
-            }
-    }
-}
-
-/// The controls for a playing list: what is being read, what comes next, previous and next item,
-/// play or pause, speed, "stop after this one" and stop.
-struct NarrationQueueBar: View {
+/// The full controls for the narrator, opened from the mini player: what is being read, previous and
+/// next, play or pause, speed, voice, "stop after this one", stop, and the "Up next" list.
+struct NarrationPlayerSheet: View {
     @ObservedObject private var queue = NarrationQueue.shared
     @ObservedObject private var player = NarrationPlayer.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var showsVoice = false
 
     init() {}
 
     private var isLoading: Bool { queue.phase == .loading }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: queue.currentItem?.title ?? "")
-                        .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(FSColor.text)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("narrationQueueTitle")
-                    Spacer(minLength: 4)
-                    if isLoading {
-                        ProgressView()
-                            .tint(FSColor.secondary)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Spacer()
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Done")
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(FSColor.accentSmallText)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    Text(verbatim: queue.positionText)
-                        .font(.caption.weight(.heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(FSColor.secondary)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("narrationQueuePosition")
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Closes the player")
+                    .accessibilityIdentifier("narrationSheetDone")
                 }
-                Text(verbatim: NarrationQueueCopy.upNext(
-                    title: queue.upNextTitle,
-                    stopsAfterCurrent: queue.stopsAfterCurrent,
-                    hasMore: queue.hasNext
-                ))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(FSColor.secondary)
-                .lineLimit(1)
-                .accessibilityIdentifier("narrationUpNext")
-            }
-            .padding(.horizontal, 8)
-            .padding(.top, 6)
 
-            HStack(spacing: 2) {
-                iconButton(symbol: "backward.end.fill", label: "Previous one", identifier: "narrationPrevItem") {
+                nowReading
+                transport
+                extras
+                NarrationFallbackLine()
+                if queue.isRunning {
+                    upNext
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
+        }
+        .foregroundStyle(FSColor.text)
+        .background(FSColor.ground.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showsVoice) {
+            NarrationVoiceSheet()
+        }
+        .accessibilityIdentifier("narrationSheet")
+    }
+
+    private var nowReading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: NarrationNowReading.title(queue: queue, player: player))
+                .font(.title2.weight(.heavy))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("narrationQueueTitle")
+            HStack(spacing: 8) {
+                Text(verbatim: queue.isRunning ? queue.positionText : player.progressText)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(FSColor.secondary)
+                    .accessibilityIdentifier("narrationQueuePosition")
+                if isLoading {
+                    ProgressView()
+                        .tint(FSColor.secondary)
+                        .accessibilityLabel("Loading")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var transport: some View {
+        HStack(spacing: 28) {
+            Spacer(minLength: 0)
+            if queue.isRunning {
+                MiniPlayerIconButton(symbol: "backward.end.fill", label: "Previous one", identifier: "narrationPrevItem") {
                     queue.previous()
                 }
-                iconButton(
-                    symbol: player.isPlaying ? "pause.fill" : "play.fill",
-                    label: player.isPlaying ? "Pause" : "Play",
-                    identifier: "narrationQueuePause"
-                ) {
-                    player.togglePlayPause()
-                }
-                .disabled(isLoading)
-                iconButton(symbol: "forward.end.fill", label: "Next one", identifier: "narrationNextItem") {
+            }
+            NarrationPlayPauseButton(size: 64, identifier: "narrationSheetPause")
+            if queue.isRunning {
+                MiniPlayerIconButton(symbol: "forward.end.fill", label: "Next one", identifier: "narrationSheetNext") {
                     queue.next()
                 }
                 .disabled(!queue.hasNext)
                 .opacity(queue.hasNext ? 1 : 0.4)
-
-                Spacer(minLength: 2)
-
-                Button {
-                    player.cycleSpeed()
-                } label: {
-                    Text(verbatim: player.speed.label)
-                        .font(.subheadline.weight(.heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(FSColor.accentSmallText)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel(Text(verbatim: "Speed \(player.speed.label)"))
-                .accessibilityIdentifier("narrationQueueSpeed")
-
-                Button {
-                    queue.toggleStopsAfterCurrent()
-                } label: {
-                    Image(systemName: queue.stopsAfterCurrent ? "moon.zzz.fill" : "moon.zzz")
-                        .font(.body.weight(.bold))
-                        .foregroundStyle(queue.stopsAfterCurrent ? FSColor.onAccent : FSColor.accent)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .background(
-                            Circle()
-                                .fill(queue.stopsAfterCurrent ? FSColor.accent : Color.clear)
-                                .padding(4)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel(Text(verbatim: "Stop after this one"))
-                .accessibilityAddTraits(queue.stopsAfterCurrent ? .isSelected : [])
-                .accessibilityIdentifier("narrationStopAfterItem")
-
-                iconButton(symbol: "stop.fill", label: "Stop", identifier: "narrationQueueStop") {
-                    queue.stop()
+            } else {
+                MiniPlayerIconButton(symbol: "forward.end.fill", label: "Skip to the next part", identifier: "narrationSheetNext") {
+                    player.skip()
                 }
             }
-
-            NarrationFallbackLine()
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 4)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(FSColor.panel))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FSColor.hairline, lineWidth: 1))
-        .accessibilityIdentifier("narrationQueueBar")
     }
 
-    private func iconButton(
-        symbol: String,
-        label: String,
-        identifier: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
+    private var extras: some View {
+        VStack(spacing: 0) {
+            Button {
+                player.cycleSpeed()
+            } label: {
+                row(symbol: "speedometer", title: "Speed", value: player.speed.label)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "Speed \(player.speed.label)"))
+            .accessibilityHint("Changes the speed")
+            .accessibilityIdentifier("narrationQueueSpeed")
+            divider
+            Button {
+                showsVoice = true
+            } label: {
+                row(symbol: "person.wave.2.fill", title: "Voice", value: nil)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("narrationSheetVoice")
+            if queue.isRunning {
+                divider
+                Toggle(isOn: Binding(
+                    get: { queue.stopsAfterCurrent },
+                    set: { queue.setStopsAfterCurrent($0) }
+                )) {
+                    rowTitle(symbol: "moon.zzz", title: "Stop after this one")
+                }
+                .tint(FSColor.accent)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 48)
+                .accessibilityIdentifier("narrationStopAfterItem")
+            }
+            divider
+            Button {
+                queue.stop()
+                player.stop()
+                dismiss()
+            } label: {
+                row(symbol: "stop.fill", title: "Stop", value: nil)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("narrationSheetStop")
+        }
+        .background(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous).fill(FSColor.panel))
+        .overlay(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous).stroke(FSColor.hairline, lineWidth: 1))
+    }
+
+    private var divider: some View {
+        Divider()
+            .overlay(FSColor.hairline)
+            .padding(.leading, 50)
+    }
+
+    private func rowTitle(symbol: String, title: String) -> some View {
+        HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
                 .foregroundStyle(FSColor.accent)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(verbatim: title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(FSColor.text)
         }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel(Text(verbatim: label))
-        .accessibilityIdentifier(identifier)
+    }
+
+    private func row(symbol: String, title: String, value: String?) -> some View {
+        HStack(spacing: 8) {
+            rowTitle(symbol: symbol, title: title)
+            Spacer(minLength: 8)
+            if let value {
+                Text(verbatim: value)
+                    .font(.subheadline.weight(.heavy))
+                    .monospacedDigit()
+                    .foregroundStyle(FSColor.accentSmallText)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var upNext: some View {
+        Text("Up next")
+            .font(.headline.weight(.heavy))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("narrationUpNextHeader")
+        let coming = queue.upcoming
+        ForEach(coming, id: \.place) { entry in
+            Button {
+                queue.play(at: entry.place)
+            } label: {
+                Text(verbatim: entry.item.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(FSColor.text)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Goes to this one")
+            .accessibilityIdentifier("narrationUpNext-\(entry.place)")
+        }
+        if coming.isEmpty || queue.hasMore {
+            Text(verbatim: NarrationQueueCopy.afterTheList(
+                stopsAfterCurrent: queue.stopsAfterCurrent,
+                hasMore: queue.hasMore
+            ))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(FSColor.secondary)
+            .accessibilityIdentifier("narrationUpNextEnd")
+        }
     }
 }
 
-/// Fixed lines of our own on the queue bar. Pure, for tests.
+/// The title of what the narrator reads: the queue's item, or the single story or hadith.
+@MainActor
+enum NarrationNowReading {
+    static func title(queue: NarrationQueue, player: NarrationPlayer) -> String {
+        if let item = queue.currentItem { return item.title }
+        return NarrationBackgroundTitle.title(source: player.sourceID, segments: player.segments)
+    }
+}
+
+/// Fixed lines of our own for a playing list. Pure, for tests.
 enum NarrationQueueCopy {
     static let stopsAfter = "Stops after this one"
     static let lastOne = "Last one"
@@ -221,54 +300,9 @@ enum NarrationQueueCopy {
         if let title, !title.isEmpty { return "Up next: \(title)" }
         return hasMore ? moreToCome : lastOne
     }
-}
 
-/// Pins the queue bar to the bottom of a screen while one of that screen's lists is playing, and
-/// stops the list when the screen goes away (there are no controls for it anywhere else).
-struct NarrationQueueBarInset: ViewModifier {
-    /// True for the lists this screen starts.
-    let owns: (String) -> Bool
-
-    @ObservedObject private var queue = NarrationQueue.shared
-
-    init(owns: @escaping (String) -> Bool) {
-        self.owns = owns
-    }
-
-    private var isShown: Bool {
-        guard queue.isRunning, let id = queue.queueID else { return false }
-        return owns(id)
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isShown {
-                    NarrationQueueBar()
-                        .padding(.horizontal, 16)
-                        .padding(.top, 6)
-                        .padding(.bottom, 8)
-                        .frame(maxWidth: 640)
-                        .frame(maxWidth: .infinity)
-                        .background(FSColor.ground)
-                }
-            }
-            .onDisappear {
-                if let id = queue.queueID, owns(id) {
-                    queue.stop()
-                }
-            }
-    }
-}
-
-extension View {
-    /// The queue bar for one list id.
-    func narrationQueueBar(for queueID: String) -> some View {
-        modifier(NarrationQueueBarInset(owns: { $0 == queueID }))
-    }
-
-    /// The queue bar for every list whose id starts with `prefix` (the stories home has one per collection).
-    func narrationQueueBar(prefix: String) -> some View {
-        modifier(NarrationQueueBarInset(owns: { $0.hasPrefix(prefix) }))
+    /// The line under the "Up next" list.
+    static func afterTheList(stopsAfterCurrent: Bool, hasMore: Bool) -> String {
+        upNext(title: nil, stopsAfterCurrent: stopsAfterCurrent, hasMore: hasMore)
     }
 }

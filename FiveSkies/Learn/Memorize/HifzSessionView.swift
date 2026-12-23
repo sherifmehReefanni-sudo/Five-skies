@@ -8,7 +8,7 @@ import SwiftUI
 /// Sound comes only from the app's one `ListenPlayer`, through its own ayah repeat and
 /// "recite after me" modes: the player stops by itself after each play, and this screen either
 /// lets it go on or keeps it paused once the count is reached. The reader's own play modes are
-/// put back when the screen closes. The Arabic is always `Ayah.displayText` from the store.
+/// put back when the screen closes (`HifzBorrowedModes`). The Arabic is always `Ayah.displayText` from the store.
 struct HifzSessionView: View {
     let sura: Sura
     let length: HifzSessionLength
@@ -55,8 +55,11 @@ struct HifzSessionView: View {
     @State private var audioKind: AudioKind = .repeatAyah
     @State private var playsDone = 0
     @State private var audioNote: String?
-    /// The reader's own play modes, kept while this screen borrows the player.
-    @State private var savedModes: PlayModes?
+    /// True once this screen has set its own play modes.
+    @State private var hasBorrowed = false
+    /// The word ranges of this step's ayahs, by ayah number. Worked out once a step, because the
+    /// player redraws this screen many times a second.
+    @State private var stepWords: [Int: HifzWords] = [:]
 
     @State private var flagTarget: Ayah?
 
@@ -107,6 +110,9 @@ struct HifzSessionView: View {
         .onDisappear {
             releasePlayer()
         }
+        // It plays and stops the recitation itself, so the mini player stays away. A recitation
+        // this session did not start (from the lock screen, say) keeps its bar.
+        .ownAudioControls(.recitation, isOn: isListening || !recitationIsHeard)
         .onChange(of: player.isWaitingForListener) { _, waiting in
             playerStoppedAfterAyah(waiting)
         }
@@ -130,6 +136,14 @@ struct HifzSessionView: View {
         startedAt = clock.now()
         resetStep()
         listen.loadIfNeeded()
+        // A surah still playing from the Quran tab would talk over the session.
+        if recitationIsHeard {
+            player.pause()
+        }
+    }
+
+    private var recitationIsHeard: Bool {
+        player.state == .playing || player.state == .loading
     }
 
     private func resetStep() {
@@ -137,6 +151,9 @@ struct HifzSessionView: View {
         audioNote = nil
         playsDone = 0
         level = .everySecond
+        stepWords = Dictionary(uniqueKeysWithValues: ayahs(step?.ayahs ?? []).map { ayah in
+            (ayah.number, HifzWords(text: ayah.displayText))
+        })
         if let step, step.isChain {
             phase = .recite
         } else {
@@ -260,7 +277,7 @@ struct HifzSessionView: View {
     }
 
     private func ayahCard(_ ayah: Ayah, step: HifzSessionStep) -> some View {
-        let words = HifzWords(text: ayah.displayText)
+        let words = stepWords[ayah.number] ?? HifzWords(text: ayah.displayText)
         let hidden = hiddenWords(for: words, step: step)
         return VStack(alignment: .leading, spacing: 12) {
             HifzAyahText(words: words, size: size, hidden: hidden, flagged: progress.flagged(for: ayah.ref))
@@ -537,9 +554,8 @@ struct HifzSessionView: View {
 
     /// Borrows the player: keeps the reader's own modes once, then sets the ones this step needs.
     private func borrowPlayer(ayahRepeat: Int, stopsAfterEachPlay: Bool) {
-        if savedModes == nil {
-            savedModes = player.modes
-        }
+        HifzBorrowedModes.keep(player.modes)
+        hasBorrowed = true
         var modes = player.modes
         modes.ayahRepeat = max(1, ayahRepeat)
         modes.reciteAfterMe = stopsAfterEachPlay
@@ -579,6 +595,8 @@ struct HifzSessionView: View {
     private func stopAudio() {
         guard isListening else { return }
         isListening = false
+        // Still looking the surah up: it must not start after the stop.
+        listen.cancelPlay()
         if player.item?.chapter == sura.number {
             player.pause()
         }
@@ -587,14 +605,11 @@ struct HifzSessionView: View {
     /// Pauses first, so giving the modes back can never start the sound again.
     private func releasePlayer() {
         stopAudio()
-        guard let saved = savedModes else { return }
-        savedModes = nil
-        if player.item?.chapter == sura.number, player.isWaitingForListener {
+        if hasBorrowed, player.item?.chapter == sura.number, player.isWaitingForListener {
             player.pause()
         }
-        if player.modes != saved {
-            player.modes = saved
-        }
+        hasBorrowed = false
+        HifzBorrowedModes.giveBack(to: player)
     }
 
     /// "Recite after me" stops the player after every play of the ayah. Count the play; go on

@@ -17,6 +17,14 @@ protocol HadithProviding: Sendable {
     /// "Continue where you left off": the last hadith opened in a collection, by reference only.
     func lastOpened(collection: String) -> HadithResume?
     func noteOpened(collection: String, number: String, book: String?)
+
+    /// Whether the map of Sahih al-Bukhari's Book of Tafsir may be kept on the device.
+    /// False only for made-up data.
+    var keepsTafsirIndex: Bool { get }
+}
+
+extension HadithProviding {
+    var keepsTafsirIndex: Bool { true }
 }
 
 /// sunnah.com through the Five Skies relay (`/sunnah/v1/...`), with the device copy in front.
@@ -126,7 +134,8 @@ struct RelayHadithProvider: HadithProviding {
     }
 }
 
-/// Made-up data for UI tests (`-FSFakeHadith`). No relay calls, no real titles and no religious text.
+#if DEBUG
+/// Made-up data for UI tests (`-FSFakeHadith`). Not compiled into Release builds. No relay calls, no real titles and no religious text.
 /// Numbers 1 to 20 exist in each collection (1 to 5 in hisn); any other number answers "not available".
 final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     static let sampleEnglish = "Sample hadith text for testing."
@@ -136,6 +145,8 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     private let lock = NSLock()
     private var saved: [String: (bookmark: HadithBookmark, hadith: Hadith)] = [:]
     private var opened: [String: HadithResume] = [:]
+
+    let keepsTafsirIndex = false
 
     func lastOpened(collection: String) -> HadithResume? {
         lock.withLock { opened[collection] }
@@ -391,16 +402,22 @@ final class FakeHadithProvider: HadithProviding, @unchecked Sendable {
     }
 }
 
+#endif
+
 /// Picks the provider the app uses. Nil means no relay is configured: the home screen says Hadith
 /// needs a connection. Inside unit tests and `-FSFixedPhase` runs `RelayConfig.fromBundle()` gives nil;
-/// `-FSFakeHadith` gives the fake, also under `-FSFixedPhase`.
+/// `-FSFakeHadith` gives the fake, also under `-FSFixedPhase`, in Debug builds only.
 enum HadithProviderFactory {
+    #if DEBUG
     static let fakeArgument = "-FSFakeHadith"
+    #endif
 
     static func live(processInfo: ProcessInfo = .processInfo, bundle: Bundle = .main) -> (any HadithProviding)? {
+        #if DEBUG
         if processInfo.arguments.contains(fakeArgument) {
             return FakeHadithProvider()
         }
+        #endif
         guard let config = RelayConfig.fromBundle(bundle, processInfo: processInfo) else {
             return nil
         }

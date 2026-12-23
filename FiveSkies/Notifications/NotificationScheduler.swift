@@ -22,16 +22,9 @@ final class NotificationScheduler: ObservableObject {
 
     let isEnabled: Bool
 
-    private struct Context {
-        let service: PrayerTimesService
-        let place: Place
-        var preferences: AlertPreferences
-        let isPrivate: Bool
-    }
-
-    private var lastContext: Context?
-    /// Builds the current settings and place, or nil while the place is not known yet.
-    /// Set once by the app at launch.
+    /// Builds the current settings and place, or nil while the place is not known yet: then nothing
+    /// is planned and nothing changes. Set once by the app at launch. It is the only way a place
+    /// gets in here, so no screen can plan alerts for a place it only shows meanwhile.
     var refreshSource: (() -> NotificationRefreshInput?)?
     /// Counts reschedules so a slower, older refresh never overwrites a newer one.
     private var generation = 0
@@ -54,11 +47,10 @@ final class NotificationScheduler: ObservableObject {
             refreshAuthorizationStatus()
             return
         }
-        lastContext?.preferences = preferences
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
             DispatchQueue.main.async {
                 self.refreshAuthorizationStatus()
-                self.rescheduleLast()
+                self.refreshNow()
             }
         }
     }
@@ -67,7 +59,6 @@ final class NotificationScheduler: ObservableObject {
     /// permission; then asks for notification permission, which is the fallback.
     func nightAlarmTurnedOn(preferences: AlertPreferences) {
         guard isEnabled else { return }
-        lastContext?.preferences = preferences
         Task { @MainActor in
             _ = await NightAlarmBridge.requestAuthorization()
             self.requestAuthorizationIfNeeded(preferences: preferences)
@@ -137,16 +128,14 @@ final class NotificationScheduler: ObservableObject {
     /// the pending limit allows, and refreshes the night alarm. Days and day keys are worked
     /// out in the place's own time zone.
     /// `isPrivate` (plan N6, `AppSettings.privateReminders`) gives every alert the private wording.
-    func reschedule(
+    private func reschedule(
         service base: PrayerTimesService,
         place: Place,
+        hasChosenCity: Bool,
         preferences: AlertPreferences,
         now: Date,
-        isPrivate: Bool = false
+        isPrivate: Bool
     ) {
-        guard isEnabled else { return }
-        lastContext = Context(service: base, place: place, preferences: preferences, isPrivate: isPrivate)
-
         let calendar = place.calendar
         let planned = Self.horizon(service: base, place: place, preferences: preferences, now: now)
         let days = planned.days
@@ -158,13 +147,23 @@ final class NotificationScheduler: ObservableObject {
             // Yesterday's night can still be ahead in the small hours; a week covers any choice of days.
             let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
             let nightSchedules: [DaySchedule] = base.daySchedules(for: place, from: yesterday, count: 9)
-            nights = NightAlarmPlan.upcoming(schedules: nightSchedules, settings: nightSettings, now: now, calendar: calendar)
+            nights = NightAlarmPlan.upcoming(
+                schedules: nightSchedules,
+                settings: nightSettings,
+                now: now,
+                calendar: calendar,
+                limit: NightAlarmPlan.maxAlarms
+            )
         }
 
         // Fixed copies for the task below; captured vars are not allowed in concurrent code.
         let plannedDays = days
         let plannedSchedules = schedules
         let plannedNights = nights
+        let followsPhoneClock = Self.followsPhoneClock(
+            place: place,
+            hasChosenCity: hasChosenCity
+        )
 
         generation += 1
         let current = generation
@@ -173,7 +172,7 @@ final class NotificationScheduler: ObservableObject {
             // One refresh at a time, and only the newest one runs.
             await previous?.value
             guard current == self.generation else { return }
-            let usesAlarmKit = await NightAlarmBridge.sync(
+            let heldNights = await NightAlarmBridge.sync(
                 plannedNights,
                 enabled: nightSettings.isEnabled,
                 isPrivate: isPrivate
@@ -183,108 +182,157 @@ final class NotificationScheduler: ObservableObject {
                 days: plannedDays,
                 schedules: plannedSchedules,
                 preferences: preferences,
-                nightAlarms: usesAlarmKit ? [] : plannedNights,
+                nightAlarms: NightAlarmPlan.notifications(for: plannedNights, held: heldNights),
                 now: now,
                 calendar: calendar,
                 limit: Self.planLimit(),
                 isPrivate: isPrivate
             )
             // Prayers the adhan module announces itself leave this plan; it gets the same days
-            // and no more slots than the alerts it replaced.
+            // and no more slots than the alerts it replaced, sets its alarms, and gives back the
+            // notifications it wants.
             let adhanSettings = AdhanAlarmStore.shared.settings(legacy: preferences)
-            let plan = AdhanAlarmPlan.removingOwnedPrayers(from: ordinary, settings: adhanSettings)
-            AdhanAlarmScheduler.shared.sync(
+            let kept = AdhanAlarmPlan.removingOwnedPrayers(from: ordinary, settings: adhanSettings)
+            let adhan = await AdhanAlarmScheduler.shared.sync(
                 times: plannedDays,
                 settings: adhanSettings,
                 now: now,
                 calendar: calendar,
                 isPrivate: isPrivate,
-                slots: ordinary.count - plan.count
+                slots: ordinary.count - kept.count
             )
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                self.apply(plan) {
-                    continuation.resume()
+            guard current == self.generation else { return }
+            let plan = kept + adhan.map { AdhanAlarmPlan.notification(for: $0, isPrivate: isPrivate) }
+            await self.apply(NotificationPlan.notingTheEnd(of: plan), followsPhoneClock: followsPhoneClock)
+        }
+    }
+
+    /// What a refresh may do. Pure, so the rule is tested without a phone.
+    enum RefreshAction: Equatable {
+        /// No place is known: leave everything as it is.
+        case nothing
+        /// The phone changed clocks and nobody knows where it is now. Alerts keep the moments they
+        /// have; only what was switched off or made quieter in settings is applied.
+        case hold
+        case plan
+    }
+
+    /// A place that was found on another clock than the phone's is where the phone was, not where it
+    /// is, so its times are never planned: the alerts would jump to another city's moments. The
+    /// new location (`LocationProvider`), a chosen city or the old clock coming back ends the wait.
+    static func action(place: Place?, hasChosenCity: Bool, now: Date, phoneZone: TimeZone = .current) -> RefreshAction {
+        guard let place else { return .nothing }
+        let isElsewhere = PlaceResolver.isOnAnotherClock(
+            place: place, hasChosenCity: hasChosenCity, now: now, phoneZone: phoneZone
+        )
+        return isElsewhere ? .hold : .plan
+    }
+
+    /// Plans again with the settings and place of this moment, as far as `action` allows. Called on
+    /// app open, on a change of settings or place, on the clock, time zone and day change notices
+    /// and in the background.
+    func refreshNow(now: Date = Date()) {
+        guard isEnabled, let input = refreshSource?() else { return }
+        let hasChosenCity = SavedPlaceStore.standard.chosenCity() != nil
+        switch Self.action(place: input.place, hasChosenCity: hasChosenCity, now: now) {
+        case .nothing:
+            break
+        case .hold:
+            hold(preferences: input.preferences, isPrivate: input.isPrivate)
+        case .plan:
+            reschedule(
+                service: input.service,
+                place: input.place,
+                hasChosenCity: hasChosenCity,
+                preferences: input.preferences,
+                now: now,
+                isPrivate: input.isPrivate
+            )
+        }
+    }
+
+    /// Sets nothing new and moves nothing: takes away alerts and alarms that were switched off, and
+    /// makes the waiting ones silent or private when settings say so.
+    private func hold(preferences: AlertPreferences, isPrivate: Bool) {
+        generation += 1
+        let current = generation
+        let previous = alarmTask
+        alarmTask = Task { @MainActor in
+            await previous?.value
+            guard current == self.generation else { return }
+            if !preferences.nightAlarm.isEnabled {
+                _ = await NightAlarmBridge.sync([], enabled: false)
+            }
+            AdhanAlarmScheduler.shared.cancelUnwantedAlarms(
+                settings: AdhanAlarmStore.shared.settings(legacy: preferences)
+            )
+            let center = UNUserNotificationCenter.current()
+            self.setDenied(await center.notificationSettings().authorizationStatus == .denied)
+            let pending = await center.pendingNotificationRequests().filter { Self.isManaged($0.identifier) }
+            for request in pending {
+                switch NotificationPlan.heldChange(id: request.identifier, preferences: preferences) {
+                case .remove:
+                    center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
+                case .keep(let isSilent):
+                    let words = isPrivate ? NotificationPlan.privateWords(id: request.identifier) : nil
+                    let isQuieter = isSilent && request.content.sound != nil
+                    let isPlainer = words.map { $0.title != request.content.title } ?? false
+                    guard isQuieter || isPlainer,
+                          let content = request.content.mutableCopy() as? UNMutableNotificationContent
+                    else { continue }
+                    if isSilent {
+                        content.sound = nil
+                    }
+                    if let words {
+                        content.title = words.title
+                        content.body = words.body
+                    }
+                    // The same trigger, so the moment stays exactly as it was.
+                    try? await center.add(UNNotificationRequest(
+                        identifier: request.identifier, content: content, trigger: request.trigger
+                    ))
                 }
             }
         }
     }
 
-    /// Plans again with the current time: from `refreshSource` when the app has set one and it
-    /// knows the place, otherwise from the last place and preferences. Called on app open and
-    /// on the clock, time zone and day change notices.
-    func refreshNow(now: Date = Date()) {
-        guard isEnabled else { return }
-        if let input = refreshSource?() {
-            reschedule(
-                service: input.service,
-                place: input.place,
-                preferences: input.preferences,
-                now: now,
-                isPrivate: input.isPrivate
-            )
-        } else {
-            rescheduleLast()
-        }
-    }
-
-    /// `refreshNow()`, returning once the requests have been handed to the notification center.
-    /// For the background refresh, which must say when it is done.
+    /// `refreshNow()`, returning once the alarms are set and the notification center has every
+    /// request. For the background refresh, which must say when it is done.
     @MainActor
     func refreshAndWait(now: Date = Date()) async {
         refreshNow(now: now)
         await alarmTask?.value
     }
 
-    /// Adds `plan` to the notification center and removes our pending requests that are not in it.
-    /// `completion` runs once, after the requests have been handed over.
-    private func apply(_ plan: [PlannedNotification], completion: @escaping () -> Void = {}) {
-        let requests = plan.map(Self.request(for:))
-        let wanted = Set(plan.map { $0.id })
+    /// Whether an identifier is written by this scheduler: the ordinary alerts and the adhan
+    /// module's. The adhan test and the daily reading reminder are not, and are left alone.
+    static func isManaged(_ identifier: String) -> Bool {
+        NotificationPlan.isOwned(identifier)
+            || (AdhanAlarmPlan.isAdhanNotification(identifier) && identifier != AdhanAlarmPlan.testNotificationID)
+    }
 
+    /// Makes the pending notifications match `plan`: first removes ours that are not in it, then
+    /// adds the rest, so the phone never holds two sets at once and drops the far end of both.
+    /// Returns once the notification center has taken every request.
+    @MainActor
+    private func apply(_ plan: [PlannedNotification], followsPhoneClock: Bool) async {
         let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
-            let status = settings.authorizationStatus
-            let allowed = status == .authorized || status == .provisional || status == .ephemeral
-            DispatchQueue.main.async {
-                self.setDenied(status == .denied)
-            }
-            center.getPendingNotificationRequests { pending in
-                // Requests added with an id that is already pending replace it,
-                // so only ids that are no longer in the plan need removing.
-                let stale = pending
-                    .map { $0.identifier }
-                    .filter { NotificationPlan.isOwned($0) && (!allowed || !wanted.contains($0)) }
-                if !stale.isEmpty {
-                    center.removePendingNotificationRequests(withIdentifiers: stale)
-                }
-                guard allowed else {
-                    completion()
-                    return
-                }
-                for request in requests {
-                    center.add(request, withCompletionHandler: nil)
-                }
-                completion()
-            }
+        let status = await center.notificationSettings().authorizationStatus
+        setDenied(status == .denied)
+        let allowed = status == .authorized || status == .provisional || status == .ephemeral
+
+        // Requests added with an id that is already pending replace it,
+        // so only ids that are no longer in the plan need removing.
+        let wanted = Set(plan.map { $0.id })
+        let pending = await center.pendingNotificationRequests().map { $0.identifier }
+        let stale = pending.filter { Self.isManaged($0) && (!allowed || !wanted.contains($0)) }
+        if !stale.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: stale)
         }
-    }
-
-    /// Whether a place and preferences are known, so `rescheduleLast()` can do its work.
-    var hasContext: Bool {
-        lastContext != nil
-    }
-
-    /// Plans again from the last place and preferences with the current time. For the clock,
-    /// time zone and day change notices and the background refresh, which have no view to ask.
-    func rescheduleLast() {
-        guard isEnabled, let context = lastContext else { return }
-        reschedule(
-            service: context.service,
-            place: context.place,
-            preferences: context.preferences,
-            now: Date(),
-            isPrivate: context.isPrivate
-        )
+        guard allowed else { return }
+        for item in plan {
+            try? await center.add(Self.request(for: item, followsPhoneClock: followsPhoneClock))
+        }
     }
 
     private func setDenied(_ denied: Bool) {
@@ -293,20 +341,53 @@ final class NotificationScheduler: ObservableObject {
         }
     }
 
-    private static func request(for item: PlannedNotification) -> UNNotificationRequest {
+    private static func request(for item: PlannedNotification, followsPhoneClock: Bool) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = item.title
         content.body = item.body
-        content.sound = item.hasSound ? UNNotificationSound.default : nil
+        if item.hasSound {
+            // The file name keeps its extension, as a test on an iPhone found the system needs.
+            content.sound = item.soundFile.map { UNNotificationSound(named: UNNotificationSoundName(rawValue: $0)) }
+                ?? UNNotificationSound.default
+        }
         if item.isTimeSensitive {
             content.interruptionLevel = .timeSensitive
         }
-        let components = Calendar.current.dateComponents(
-            [.year, .month, .day, .hour, .minute, .second],
-            from: item.fireDate
-        )
+        let components = triggerComponents(for: item.fireDate, followsPhoneClock: followsPhoneClock)
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         return UNNotificationRequest(identifier: item.id, content: content, trigger: trigger)
+    }
+
+    /// Whether a notification for `place` moves with the phone's clock when the person travels. True
+    /// when the times are for where the phone is: planned for 5:30, it comes at 5:30 on the new
+    /// clock too. That is still a home time, so it is only a stand in until the app is opened there
+    /// and plans again (`action`). False for a chosen city, or a place under another time zone name
+    /// than the phone's: those are fixed moments. Alarms are always fixed moments (`AdhanAlarmKit`).
+    static func followsPhoneClock(place: Place, hasChosenCity: Bool, phoneZone: TimeZone = .current) -> Bool {
+        !hasChosenCity && place.timeZone.identifier == phoneZone.identifier
+    }
+
+    /// The date parts of a one-time trigger. Without a time zone in them iOS matches the phone's
+    /// own clock at that time; with one the trigger is fixed to that zone. A local time that
+    /// comes twice (the night the clocks go back) would ring at the first one, so when the parts
+    /// do not lead back to `date` they are fixed too.
+    static func triggerComponents(
+        for date: Date,
+        followsPhoneClock: Bool,
+        calendar: Calendar = .current
+    ) -> DateComponents {
+        let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        if followsPhoneClock {
+            let local = calendar.dateComponents(parts, from: date)
+            if let back = calendar.date(from: local), abs(back.timeIntervalSince(date)) < 1 {
+                return local
+            }
+        }
+        var fixed = calendar
+        fixed.timeZone = .gmt
+        var moment = fixed.dateComponents(parts, from: date)
+        moment.timeZone = .gmt
+        return moment
     }
 }
 
@@ -342,10 +423,15 @@ enum NotificationBackgroundRefresh {
             submitNext()
             let work = Task { @MainActor in
                 await scheduler.refreshAndWait()
-                task.setTaskCompleted(success: !Task.isCancelled)
+                // When time ran out iOS has its answer already, from the handler below.
+                guard !Task.isCancelled else { return }
+                task.setTaskCompleted(success: true)
             }
             task.expirationHandler = {
+                // Cancelling does not stop the refresh under way, so iOS is answered at once: an app
+                // that keeps it waiting is stopped and gets fewer refreshes later.
                 work.cancel()
+                task.setTaskCompleted(success: false)
             }
         }
     }

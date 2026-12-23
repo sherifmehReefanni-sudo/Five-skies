@@ -63,6 +63,11 @@ struct TasbihView: View {
         .moreSkyBackground(.tasbih)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reloadTotals)
+        .onBackupRestored {
+            // An undo from before the restore would write the old count over the restored one.
+            undoSnapshot = nil
+            reloadTotals()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reloadTotals()
@@ -116,7 +121,7 @@ struct TasbihView: View {
     }
 
     private var phrasePicker: some View {
-        HStack(spacing: 8) {
+        FSAdaptiveStack(spacing: 8) {
             ForEach(TasbihPhrase.allCases) { item in
                 let selected = item == phrase
                 Button {
@@ -146,8 +151,9 @@ struct TasbihView: View {
         let current = counter
         return Button(action: tap) {
             ZStack {
+                // The glow belongs to the still disc, so counting does not draw it again.
                 Circle()
-                    .fill(FSColor.panel)
+                    .fsFill(FSColor.panel, shadow: MorePalette.gold.opacity(0.18), radius: 30, y: 20)
                 Circle()
                     .strokeBorder(FSColor.hairline, lineWidth: 1)
                 Circle()
@@ -159,9 +165,7 @@ struct TasbihView: View {
                     .rotationEffect(.degrees(-90))
                     .padding(12)
                     .animation(motionEnabled ? .easeOut(duration: 0.25) : nil, value: current.count)
-                Circle()
-                    .stroke(MorePalette.goldLight, lineWidth: 12)
-                    .blur(radius: 4)
+                FSSoftOutline(shape: Circle(), color: MorePalette.goldLight, lineWidth: 12)
                     .padding(12)
                     .modifier(PulseEffect(progress: roundPulse, growth: 0.05))
                     .allowsHitTesting(false)
@@ -188,7 +192,6 @@ struct TasbihView: View {
                 .padding(36)
             }
             .frame(width: circleSize, height: circleSize)
-            .shadow(color: MorePalette.gold.opacity(0.18), radius: 30, y: 20)
             // The whole width of the screen around the ring counts as a tap.
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -202,7 +205,7 @@ struct TasbihView: View {
 
     private var controls: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
+            FSAdaptiveStack(spacing: 8) {
                 ForEach(TasbihCounter.targets, id: \.self) { value in
                     let selected = value == counter.target
                     Button {
@@ -325,8 +328,9 @@ struct TasbihView: View {
         let total = totals.total(on: todayKey)
         let goal = GoalProgress(count: total, target: dailyGoal)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline) {
                 MoreCaption(text: "Today, all phrases")
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 goalMenu
             }
@@ -342,7 +346,7 @@ struct TasbihView: View {
                 .accessibilityIdentifier("dhikrTodayTotal")
             if dailyGoal > 0 {
                 goalBar(goal)
-                HStack {
+                FSAdaptiveStack {
                     Text(verbatim: "\(goal.text) today")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(MorePalette.secondaryText)
@@ -361,9 +365,11 @@ struct TasbihView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
         .overlay(
-            RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
-                .stroke(MorePalette.mint, lineWidth: 3)
-                .blur(radius: 3)
+            FSSoftOutline(
+                shape: RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous),
+                color: MorePalette.mint,
+                lineWidth: 3
+            )
                 .modifier(PulseEffect(progress: goalPulse, growth: 0.03))
                 .allowsHitTesting(false)
         )
@@ -414,7 +420,7 @@ struct TasbihView: View {
         let largest = max(values.max() ?? 0, 1)
         let weekTotal = totals.sum(of: math.weekKeys(containing: now))
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline) {
                 Text("Last 7 days")
                     .font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
@@ -430,6 +436,8 @@ struct TasbihView: View {
                 }
             }
             .frame(height: 132)
+            // Seven bars share the width. VoiceOver reads each day and its count in full.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -474,7 +482,7 @@ struct TasbihView: View {
         let shown = showsAllHistory ? rows : Array(rows.prefix(Self.historyPreview))
         let best = TasbihHistory.best(rows)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline) {
                 Text("History")
                     .font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)

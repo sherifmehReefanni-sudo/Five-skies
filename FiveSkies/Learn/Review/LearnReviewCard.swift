@@ -75,9 +75,6 @@ struct LearnReviewCard: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: answers)
-        .onChange(of: current) { _, _ in
-            isPeeking = false
-        }
         .onAppear {
             if startedAt == nil {
                 startedAt = clock.now()
@@ -197,6 +194,8 @@ struct LearnReviewCard: View {
             dismiss()
             return
         }
+        // Covered before the ayah changes, so the next one is never drawn open.
+        isPeeking = false
         current = next
         if let length, !didOfferStop,
            !length.allowsAnother(done: answers, startedAt: startedAt ?? now, now: now) {

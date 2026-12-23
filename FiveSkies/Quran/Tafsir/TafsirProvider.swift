@@ -55,6 +55,7 @@ struct RelayTafsirProvider: TafsirProviding {
     }
 }
 
+#if DEBUG
 /// Made-up tafsirs for UI tests and previews (`-FSFakeTafsir`). No relay calls and no religious text.
 struct FakeTafsirProvider: TafsirProviding {
     static let sampleText = "Sample commentary for testing."
@@ -72,17 +73,22 @@ struct FakeTafsirProvider: TafsirProviding {
         Self.sampleText
     }
 }
+#endif
 
 /// Picks the provider the app uses. Nil means no relay is configured: the sheet says it needs a
 /// connection. Inside unit tests and `-FSFixedPhase` runs `RelayConfig.fromBundle()` gives nil, so no
-/// network is ever used there; `-FSFakeTafsir` gives the fake, also under `-FSFixedPhase`.
+/// network is ever used there; `-FSFakeTafsir` gives the fake, also under `-FSFixedPhase`, in debug builds only.
 enum TafsirProviderFactory {
+    #if DEBUG
     static let fakeArgument = "-FSFakeTafsir"
+    #endif
 
     static func live(processInfo: ProcessInfo = .processInfo, bundle: Bundle = .main) -> (any TafsirProviding)? {
+        #if DEBUG
         if processInfo.arguments.contains(fakeArgument) {
             return FakeTafsirProvider()
         }
+        #endif
         guard let config = RelayConfig.fromBundle(bundle, processInfo: processInfo) else {
             return nil
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A 300 point compass: a dial with degree ticks that turns with the device, a frosted disc,
+/// A 300 point compass: a dial with degree ticks that turns with the device, a tinted disc,
 /// a needle toward the Kaaba, and a fixed mark at the top for the way the iPhone points.
 /// It is drawn on a sky, so its colours stay light in both skins.
 struct QiblaCompass: View {
@@ -133,10 +133,7 @@ struct QiblaCompass: View {
 
     /// A soft mint ring that swells and fades once when the user comes to face the Qibla.
     private var alignedRing: some View {
-        Circle()
-            .inset(by: 6)
-            .stroke(QiblaPalette.mint.opacity(0.8), lineWidth: 6)
-            .blur(radius: 6)
+        FSSoftOutline(shape: Circle().inset(by: 6), color: QiblaPalette.mint, lineWidth: 8)
             .frame(width: Self.size, height: Self.size)
             .modifier(PulseEffect(progress: alignedPulse, growth: 0.08))
             .allowsHitTesting(false)
@@ -146,10 +143,12 @@ struct QiblaCompass: View {
         let ringColor = isAligned ? QiblaPalette.mint : FSColor.onSky.opacity(0.55)
         return ZStack {
             // Two thin rings at the rim.
+            if isAligned {
+                FSSoftOutline(shape: Circle().inset(by: 3), color: QiblaPalette.mint, lineWidth: 5)
+            }
             Circle()
                 .inset(by: 3)
                 .stroke(ringColor, lineWidth: 1.5)
-                .shadow(color: isAligned ? QiblaPalette.mint.opacity(0.8) : .clear, radius: 8)
             Circle()
                 .inset(by: 8)
                 .stroke(FSColor.onSky.opacity(0.22), lineWidth: 1)
@@ -196,14 +195,20 @@ struct QiblaCompass: View {
             .font(.caption2.weight(.semibold))
             .monospacedDigit()
             .dynamicTypeSize(...DynamicTypeSize.large)
-            .foregroundStyle(FSColor.onSky.opacity(0.7))
+            .foregroundStyle(FSColor.onSky)
             .rotationEffect(.degrees(-dialRotation))
             .offset(x: Self.labelRadius * CGFloat(sin(radians)), y: -Self.labelRadius * CGFloat(cos(radians)))
     }
 
     private var disc: some View {
+        // A plain see-through fill. A system material would blur the moving sky again on every frame.
         Circle()
-            .fill(.ultraThinMaterial)
+            .fsFill(
+                QiblaPalette.ink.opacity(0.3),
+                shadow: Color(hex: 0x071433, opacity: 0.45),
+                radius: 22,
+                y: 18
+            )
             .overlay(Circle().fill(FSColor.onSky.opacity(0.1)))
             .overlay(
                 // A faint eight point star at the centre, under the needle.
@@ -213,16 +218,19 @@ struct QiblaCompass: View {
             )
             .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.22), lineWidth: 1))
             .frame(width: 178, height: 178)
-            .shadow(color: Color(hex: 0x071433, opacity: 0.45), radius: 22, y: 18)
     }
 
     /// A fixed mark above the dial: the way the top of the iPhone points.
     /// The Kaaba marker sits under it when the user faces the Qibla.
     private var headingMark: some View {
         HeadingMark()
-            .fill(isAligned ? QiblaPalette.mint : FSColor.onSky)
+            .fsFill(
+                isAligned ? QiblaPalette.mint : FSColor.onSky,
+                shadow: Color(hex: 0x071433, opacity: 0.5),
+                radius: 4,
+                y: 2
+            )
             .frame(width: 16, height: 11)
-            .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 4, y: 2)
             .offset(y: -(Self.size / 2 + 9))
             .allowsHitTesting(false)
     }

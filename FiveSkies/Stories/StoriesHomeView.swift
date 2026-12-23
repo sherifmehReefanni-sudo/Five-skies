@@ -48,11 +48,13 @@ struct StoriesHomeView: View {
                 if store.showDrafts {
                     NavigationLink {
                         StoriesDraftSettingsView(showsDone: false)
+                            .miniPlayer()
                     } label: {
                         Label("Draft settings", systemImage: "gearshape")
                             .font(.footnote.weight(.heavy))
                             .foregroundStyle(FSColor.accentSmallText)
                             .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("storiesDraftSettingsLink")
                 }
@@ -64,7 +66,6 @@ struct StoriesHomeView: View {
         .background(FSColor.ground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("stories")
-        .narrationQueueBar(prefix: NarrationQueueBuilder.storiesQueuePrefix)
         .refreshable {
             await store.refresh(force: true)
         }
@@ -78,7 +79,7 @@ struct StoriesHomeView: View {
     @MainActor
     private func playAll(_ collection: StoryCollection) {
         let collectionID = collection.id
-        let isRead = collection.items.map { store.progress(collection: collectionID, story: $0.id).isRead }
+        let isRead = collection.items.map { store.progress(collection: collectionID, story: $0.id, sectionCount: $0.sections.count).isRead }
         let items = NarrationQueueBuilder.storyItems(collection) { storyID in
             StoriesStore.shared.setRead(true, collection: collectionID, story: storyID)
         }
@@ -141,20 +142,31 @@ struct StoriesHomeView: View {
                     playAll(collection)
                 }
             }
-            ForEach(collection.items) { story in
-                NavigationLink {
-                    StoryReaderView(
-                        collectionID: collection.id,
-                        story: story,
-                        data: data,
-                        hadithProvider: hadithProvider,
-                        onOpen: onOpen
-                    )
-                } label: {
-                    StoryRow(story: story, progress: store.progress(collection: collection.id, story: story.id))
+            // Only the rows near the screen are built.
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(collection.items) { story in
+                    NavigationLink {
+                        StoryReaderView(
+                            collectionID: collection.id,
+                            story: story,
+                            data: data,
+                            hadithProvider: hadithProvider,
+                            onOpen: onOpen
+                        )
+                        .miniPlayer()
+                    } label: {
+                        StoryRow(
+                            story: story,
+                            progress: store.progress(
+                                collection: collection.id,
+                                story: story.id,
+                                sectionCount: story.sections.count
+                            )
+                        )
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityIdentifier("storyRow-\(collection.id)-\(story.id)")
                 }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityIdentifier("storyRow-\(collection.id)-\(story.id)")
             }
         }
         .padding(.top, 6)

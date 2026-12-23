@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// The translation feature for the views: the catalog, downloaded copies, the selected
@@ -68,6 +69,7 @@ final class TranslationStore: ObservableObject {
     private let now: () -> Date
     private var hasStarted = false
     private var transliterationTask: Task<Void, Never>?
+    private var restoreObserver: AnyCancellable?
 
     /// `engine` keeps the translations; `transliterationEngine` keeps the transliteration
     /// in a storage of its own (see `TranslationStorage.transliterationDirectory()`).
@@ -87,6 +89,9 @@ final class TranslationStore: ObservableObject {
         self.isConnected = client != nil && engine != nil
         selectedID = defaults.object(forKey: Self.selectedIDKey) as? Int
         showsTransliteration = defaults.bool(forKey: Self.transliterationOnKey)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reloadChoices()
+        }
         if autostart {
             Task { @MainActor [weak self] in
                 await self?.start()
@@ -165,6 +170,19 @@ final class TranslationStore: ObservableObject {
     }
 
     // MARK: - Lifecycle
+
+    /// Takes over the choices of a restored backup. A translation that is not on this iPhone
+    /// cannot be shown, so the one in use stays chosen, here and in the saved settings.
+    @MainActor
+    func reloadChoices() {
+        let restored = defaults.object(forKey: Self.selectedIDKey) as? Int
+        if let restored, restored != selectedID, isDownloaded(restored) {
+            select(restored)
+        } else if let current = selectedID {
+            defaults.set(current, forKey: Self.selectedIDKey)
+        }
+        showsTransliteration = defaults.bool(forKey: Self.transliterationOnKey)
+    }
 
     /// Loads what is on the device, then refreshes stale copies. Runs once, at launch.
     @MainActor

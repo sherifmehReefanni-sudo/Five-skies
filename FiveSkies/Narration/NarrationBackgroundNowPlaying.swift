@@ -2,7 +2,7 @@ import Foundation
 import MediaPlayer
 
 /// What the lock screen and Control Center show while the voice reads.
-struct NarrationBackgroundNowPlayingInfo: Equatable, Sendable {
+struct NarrationBackgroundNowPlayingInfo: Equatable, Sendable, AudioNowPlayingInfo {
     /// The line under the title.
     static let subtitle = "Five Skies narration"
     static let album = "Five Skies"
@@ -97,7 +97,7 @@ enum NarrationBackgroundTitle {
         "\(quranPrefix)\(surah)/\(ayah)"
     }
 
-    /// `given` (a title a screen handed over) wins. Otherwise: a story's own title (its first
+    /// `given` (the title of the queue item being read) wins. Otherwise: a story's own title (its first
     /// heading), the collection and hadith number, or the surah and ayah numbers.
     static func title(source: String?, segments: [NarrationSegment], given: String? = nil) -> String {
         if let given, !given.isEmpty { return given }
@@ -130,18 +130,6 @@ enum NarrationBackgroundTitle {
     }
 }
 
-/// A button on the lock screen, in Control Center or on a headset.
-enum NarrationBackgroundCommand: Equatable, Sendable, CaseIterable {
-    case play
-    case pause
-    case toggle
-    /// Next track: skip to the next part.
-    case next
-    /// Previous track: this part again, or the one before when pressed again at once.
-    case previous
-    case stop
-}
-
 /// Pure rules for the previous button.
 enum NarrationBackgroundPrevious {
     /// Pressed this soon after a part began, the button goes to the part before.
@@ -154,84 +142,5 @@ enum NarrationBackgroundPrevious {
             return index
         }
         return index - 1
-    }
-}
-
-/// The lock screen side of background narration. `LiveNarrationBackgroundNowPlaying` talks to
-/// MPNowPlayingInfoCenter and MPRemoteCommandCenter; tests use their own recorder.
-@MainActor
-protocol NarrationBackgroundNowPlayingPublishing: AnyObject {
-    var onCommand: (@MainActor (NarrationBackgroundCommand) -> Void)? { get set }
-    /// Adds narration's handlers to the remote commands. Safe to call again.
-    func connect()
-    /// Removes narration's handlers. `keepsSharedCommands` leaves play, pause and play/pause switched
-    /// on, and `keepsInfo` leaves the lock screen text alone: both true when the recitation has taken over.
-    func disconnect(keepsSharedCommands: Bool, keepsInfo: Bool)
-    func publish(_ info: NarrationBackgroundNowPlayingInfo)
-}
-
-/// The real MPNowPlayingInfoCenter and MPRemoteCommandCenter.
-/// The recitation's `LiveListenSystem` uses the same shared command center. The two never hold it
-/// together: `NarrationBackgroundBridge` closes the recitation before this connects, and this
-/// removes its own handlers the moment narration ends.
-@MainActor
-final class LiveNarrationBackgroundNowPlaying: NarrationBackgroundNowPlayingPublishing {
-    var onCommand: (@MainActor (NarrationBackgroundCommand) -> Void)?
-
-    private var targets: [(MPRemoteCommand, Any)] = []
-    private var isConnected = false
-
-    func connect() {
-        guard !isConnected else { return }
-        isConnected = true
-        let center = MPRemoteCommandCenter.shared()
-        // Seconds make no sense for a voice read in parts: no 15 second skips and no scrubbing.
-        center.skipForwardCommand.isEnabled = false
-        center.skipBackwardCommand.isEnabled = false
-        center.changePlaybackPositionCommand.isEnabled = false
-        add(center.playCommand, .play)
-        add(center.pauseCommand, .pause)
-        add(center.togglePlayPauseCommand, .toggle)
-        add(center.nextTrackCommand, .next)
-        add(center.previousTrackCommand, .previous)
-        add(center.stopCommand, .stop)
-    }
-
-    func disconnect(keepsSharedCommands: Bool, keepsInfo: Bool) {
-        guard isConnected else { return }
-        isConnected = false
-        for (command, target) in targets {
-            command.removeTarget(target)
-        }
-        targets = []
-        let center = MPRemoteCommandCenter.shared()
-        center.nextTrackCommand.isEnabled = false
-        center.previousTrackCommand.isEnabled = false
-        center.stopCommand.isEnabled = false
-        if !keepsSharedCommands {
-            center.playCommand.isEnabled = false
-            center.pauseCommand.isEnabled = false
-            center.togglePlayPauseCommand.isEnabled = false
-        }
-        if !keepsInfo {
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        }
-    }
-
-    func publish(_ info: NarrationBackgroundNowPlayingInfo) {
-        guard isConnected else { return }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info.dictionary
-    }
-
-    private func add(_ command: MPRemoteCommand, _ action: NarrationBackgroundCommand) {
-        command.isEnabled = true
-        let target = command.addTarget { [weak self] _ in
-            let system = self
-            Task { @MainActor in
-                system?.onCommand?(action)
-            }
-            return .success
-        }
-        targets.append((command, target))
     }
 }

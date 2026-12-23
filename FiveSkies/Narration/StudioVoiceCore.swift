@@ -28,6 +28,12 @@ enum StudioVoice {
     /// (until the next launch) and the Apple voice reads instead.
     static let failureLimit = 2
 
+    /// How long one sentence may take to make before the Apple voice reads instead. Longer while
+    /// the model is still loading. Below the time iOS leaves a silent app in the background.
+    static func makeLimit(isWarm: Bool) -> TimeInterval {
+        isWarm ? 12 : 25
+    }
+
     // MARK: Copy (plain words, no em dashes)
 
     static let name = "Five Skies voice"

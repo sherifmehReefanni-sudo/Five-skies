@@ -292,14 +292,14 @@ final class PronounceTests: XCTestCase {
         savedReciter: Int? = nil,
         withTimings: Bool = true,
         wordClipsOnly: Bool = false
-    ) -> (session: PronounceSession, pauses: PauseCounter) {
+    ) -> (session: PronounceSession, stage: AudioStage) {
         let suite = "PronounceTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         if let savedReciter {
             defaults.set(savedReciter, forKey: QuranListenModel.reciterKey)
         }
-        let pauses = PauseCounter()
+        let stage = AudioStage()
         let timings: (any SurahTimingProviding)? = withTimings
             ? FakeSurahTimingProvider(wordCounts: { _ in [3, 3] })
             : nil
@@ -308,11 +308,10 @@ final class PronounceTests: XCTestCase {
             catalog: FakeListenCatalog(),
             timingProvider: timings,
             defaults: defaults,
-            player: PronouncePlayer(isSilent: true),
-            wantsWordClipsOnly: wordClipsOnly,
-            pauseRecitation: { pauses.count += 1 }
+            player: PronouncePlayer(isSilent: true, coordinator: stage.coordinator),
+            wantsWordClipsOnly: wordClipsOnly
         )
-        return (session: session, pauses: pauses)
+        return (session: session, stage: stage)
     }
 
     @MainActor
@@ -330,13 +329,14 @@ final class PronounceTests: XCTestCase {
         XCTAssertEqual(session.selection.scope(wordCount: 3), .word(2))
         XCTAssertTrue(session.player.isActive)
         XCTAssertEqual(session.player.phase, .playing)
-        XCTAssertEqual(made.pauses.count, 1)
+        XCTAssertEqual(made.stage.coordinator.current, .practice)
         XCTAssertEqual(session.playingWord(at: session.player.position + 0.2, isPlaying: true), 2)
         XCTAssertNil(session.playingWord(at: session.player.position + 0.2, isPlaying: false))
 
         session.player.simulateEnd()
         XCTAssertFalse(session.player.isActive)
         XCTAssertEqual(session.player.phase, .ready)
+        XCTAssertNil(made.stage.coordinator.current, "The sound is given back")
     }
 
     @MainActor
@@ -411,9 +411,9 @@ final class PronounceTests: XCTestCase {
     func testRecorderIsHiddenWithoutTheMicrophoneLine() {
         let base = FileManager.default.temporaryDirectory
             .appendingPathComponent("pronounce-tests-\(UUID().uuidString)", isDirectory: true)
-        let recorder = PronounceRecorder(files: PracticeRecordingFiles(base: base), isAvailable: false, usesAudioSession: false)
+        let recorder = PronounceRecorder(files: PracticeRecordingFiles(base: base), isAvailable: false, coordinator: AudioStage().coordinator)
         XCTAssertFalse(recorder.isAvailable)
-        recorder.startRecording {}
+        recorder.startRecording()
         XCTAssertEqual(recorder.phase, .idle)
         XCTAssertFalse(recorder.hasRecording)
         recorder.beginCompare()
@@ -423,9 +423,4 @@ final class PronounceTests: XCTestCase {
         XCTAssertEqual(recorder.phase, .idle)
         recorder.tearDown()
     }
-}
-
-/// Counts calls to the "pause the recitation" hook.
-final class PauseCounter: @unchecked Sendable {
-    var count = 0
 }

@@ -30,16 +30,18 @@ struct GoalCreatorSheet: View {
                     }
                     .font(.headline.weight(.bold))
                     .foregroundStyle(MorePalette.gold)
-                    .frame(minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityIdentifier("goalCancel")
                 }
                 MoreScreenTitle(text: "New goal", identifier: "goalCreatorTitle")
                 MoreCaption(text: "Choose a goal")
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.top, 4)
                 ForEach(GoalKind.allCases) { item in
                     templateRow(item)
                 }
                 MoreCaption(text: "Target")
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.top, 8)
                 targetCard
                 if kind == .custom {

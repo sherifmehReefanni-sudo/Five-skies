@@ -65,7 +65,7 @@ struct GoalsReadingSection: View {
         let summary = ReadingStreak.summary(days: history.days, today: stamp)
         let week = ReadingStreak.week(containing: stamp, firstWeekday: calendar.firstWeekday, days: history.days)
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 16) {
+            FSAdaptiveStack(alignment: .center, spacing: 16) {
                 if let plan = plans.plan {
                     ReadingPlanRing(pagesRead: plan.pagesRead)
                 }
@@ -117,6 +117,7 @@ struct GoalsReadingSection: View {
                 ReadingPlanView(data: data) { target in
                     navigator.open(target)
                 }
+                .miniPlayer()
             } label: {
                 HStack {
                     Text(plans.plan == nil ? "Choose a reading plan" : "Plan, month and reminder")

@@ -34,6 +34,8 @@ struct MosqueMatchRow: Equatable, Identifiable {
 struct MatchMosqueView: View {
     let place: Place
     let service: PrayerTimesService
+    /// The city the person picked, or nil when the times are for where the phone is.
+    let cityName: String?
 
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.appClock) private var clock
@@ -41,8 +43,9 @@ struct MatchMosqueView: View {
     /// Counts selections, for the haptic.
     @State private var selections = 0
 
-    init(place: Place, service: PrayerTimesService = PrayerTimesService()) {
+    init(place: Place, cityName: String? = nil, service: PrayerTimesService = PrayerTimesService()) {
         self.place = place
+        self.cityName = cityName
         self.service = service
     }
 
@@ -108,9 +111,13 @@ struct MatchMosqueView: View {
     }
 
     private var placeLine: String {
-        place.isFallback
-            ? "Today's times in Makkah, because your location is not known yet."
-            : "Today's times where you are."
+        if place.isFallback {
+            return "Today's times in Makkah, because your location is not known yet."
+        }
+        if let cityName {
+            return "Today's times in \(cityName)."
+        }
+        return "Today's times where you are."
     }
 
     private func rowButton(_ row: MosqueMatchRow, format: TileTimeFormat) -> some View {

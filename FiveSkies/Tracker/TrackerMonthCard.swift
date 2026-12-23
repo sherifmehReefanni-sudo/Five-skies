@@ -15,9 +15,9 @@ struct TrackerMonthCard: View {
     /// Only days from the first tracked day up to today can be edited.
     var onSelect: ((Date) -> Void)? = nil
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-    /// Tall enough to tap comfortably.
-    private static let cellHeight: CGFloat = 42
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+    /// Tall enough to tap comfortably. The columns touch, so each day is 44 points wide or more too.
+    private static let cellHeight: CGFloat = 44
 
     var body: some View {
         let todayKey = history.calculator.dayKey(for: today)
@@ -27,7 +27,7 @@ struct TrackerMonthCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             header
             weekdayRow
-            LazyVGrid(columns: columns, spacing: 6) {
+            LazyVGrid(columns: columns, spacing: 4) {
                 // One slot per grid position: leading blanks, then the days, so every id is unique.
                 ForEach(0..<(leading + statuses.count), id: \.self) { slot in
                     if slot < leading {
@@ -71,8 +71,8 @@ struct TrackerMonthCard: View {
                 MoreCaption(text: "History")
                 Text(history.formatter(template: "MMMMy").string(from: month.start))
                     .font(.headline.weight(.heavy))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.center)
+                    .fsOneLine()
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("historyMonthTitle")
             }
@@ -99,10 +99,12 @@ struct TrackerMonthCard: View {
 
     private var weekdayRow: some View {
         let symbols = history.weekdaySymbols
-        return HStack(spacing: 4) {
+        return HStack(spacing: 0) {
             ForEach(Array(symbols.enumerated()), id: \.offset) { item in
                 Text(item.element)
                     .font(.caption2.weight(.heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(MorePalette.secondaryText)
                     .frame(maxWidth: .infinity)
             }
@@ -142,8 +144,11 @@ struct TrackerMonthCard: View {
             Text(verbatim: String(dayNumber))
                 .font(.caption.weight(isToday ? .heavy : .bold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(textColor(status))
         }
+        // Seven columns leave no room for more. A tap opens the day at full size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(height: Self.cellHeight)
         .frame(maxWidth: .infinity)
         .overlay {
@@ -160,6 +165,8 @@ struct TrackerMonthCard: View {
                     .padding(.bottom, 4)
             }
         }
+        // The gap between two days, inside the tap target.
+        .padding(.horizontal, 2)
     }
 
     @ViewBuilder
@@ -180,7 +187,7 @@ struct TrackerMonthCard: View {
             } else if status.isPaused {
                 shape.fill(TrackerPalette.pause.opacity(0.26))
             } else if status.count > 0 {
-                shape.fill(MorePalette.mint.opacity(0.14 + 0.1 * Double(status.count)))
+                shape.fill(MorePalette.mint.opacity(TrackerPalette.partFillOpacity(count: status.count)))
             } else {
                 shape.strokeBorder(FSColor.secondary.opacity(0.45), lineWidth: 1)
             }
@@ -189,10 +196,9 @@ struct TrackerMonthCard: View {
 
     private func textColor(_ status: TrackerDayStatus) -> Color {
         switch status.phase {
-        case .notStarted:
-            return FSColor.secondary.opacity(0.7)
-        case .future:
-            return FSColor.secondary.opacity(0.75)
+        case .notStarted, .future:
+            // Full strength: any fainter and the light skin falls under 4.5 to 1.
+            return FSColor.secondary
         case .active:
             return status.isComplete ? MorePalette.ink : MorePalette.primaryText
         }
@@ -234,7 +240,7 @@ struct TrackerMonthCard: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 8) {
+        FSAdaptiveStack(spacing: 8, stackedSpacing: 4) {
             legendItem("All five") {
                 RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint)
             }
@@ -254,8 +260,7 @@ struct TrackerMonthCard: View {
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(MorePalette.secondaryText)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .fsOneLine()
         .accessibilityHidden(true)
     }
 

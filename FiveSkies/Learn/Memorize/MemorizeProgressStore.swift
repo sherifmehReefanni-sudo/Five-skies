@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// How well an ayah is known, as marked by the reader.
@@ -6,47 +7,10 @@ enum MemorizeStatus: String, Codable, Sendable {
     case learning
 }
 
-/// Splits the stored ayah text for the "First words" mode. Never changes the text itself.
 enum MemorizeText {
-    struct Split: Equatable {
-        /// The stored text up to the end of the last shown word.
-        let prefix: String
-        /// Whether any words follow the prefix.
-        let hasRemainder: Bool
-    }
-
     /// The refs for an ayah range of one sura.
     static func refs(sura: Int, range: ClosedRange<Int>) -> [AyahRef] {
         range.map { AyahRef(sura: sura, aya: $0) }
-    }
-
-    /// The first `count` words, where words are separated by the ASCII space character.
-    /// Works on Unicode scalars so the marks of the text are never touched.
-    static func firstWords(_ text: String, count: Int = 2) -> Split {
-        let scalars = text.unicodeScalars
-        guard count > 0 else {
-            return Split(prefix: "", hasRemainder: scalars.contains { $0 != " " })
-        }
-        var words = 0
-        var inWord = false
-        var index = scalars.startIndex
-        while index < scalars.endIndex {
-            if scalars[index] == " " {
-                if inWord {
-                    inWord = false
-                    if words == count {
-                        let prefix = String(scalars[scalars.startIndex..<index])
-                        let rest = scalars[index...]
-                        return Split(prefix: prefix, hasRemainder: rest.contains { $0 != " " })
-                    }
-                }
-            } else if !inWord {
-                inWord = true
-                words += 1
-            }
-            index = scalars.index(after: index)
-        }
-        return Split(prefix: text, hasRemainder: false)
     }
 }
 
@@ -86,10 +50,12 @@ enum MemorizeReview {
     }
 
     /// Due on or after the day of `nextReview`. No date (an ayah marked known before reviews
-    /// existed) means due today.
+    /// existed) means due today. `nextReview` is a midnight where it was saved; its noon is used,
+    /// so a flight of up to 11 hours either way does not move the review to another day.
     static func isDue(_ nextReview: Date?, now: Date, calendar: Calendar) -> Bool {
         guard let nextReview else { return true }
-        return calendar.startOfDay(for: nextReview) <= calendar.startOfDay(for: now)
+        let noon = nextReview.addingTimeInterval(12 * 3_600)
+        return calendar.startOfDay(for: noon) <= calendar.startOfDay(for: now)
     }
 }
 
@@ -112,8 +78,11 @@ final class MemorizeProgressStore: ObservableObject {
     nonisolated static let activeDaysKey = "hifz.activeDays"
     /// The surah the daily session is working through. Zero or missing means none chosen.
     nonisolated static let currentSuraKey = "hifz.currentSura"
-    /// The most days kept for the streak.
-    nonisolated static let activeDaysLimit = 800
+    /// The most days kept for the streak: ten years.
+    nonisolated static let activeDaysLimit = 3_660
+    /// A copy of a saved list this build could not read in full, so nothing is lost for good
+    /// when the readable part is saved again. Not in the backup.
+    nonisolated static let unreadableKey = "memorizeProgress.unreadable"
 
     static let shared = MemorizeProgressStore.makeShared()
 
@@ -122,6 +91,16 @@ final class MemorizeProgressStore: ObservableObject {
         var knownSince: Date?
         var reviewStage: Int?
         var nextReview: Date?
+    }
+
+    /// One element of the saved list. Nil when this build cannot read it (for example a status
+    /// a newer build added), so one odd entry never costs the others.
+    private struct SavedEntry: Decodable {
+        let entry: Entry?
+
+        init(from decoder: Decoder) throws {
+            entry = try? Entry(from: decoder)
+        }
     }
 
     private struct Entry: Codable {
@@ -146,6 +125,7 @@ final class MemorizeProgressStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let key: String
+    private var restoreObserver: AnyCancellable?
 
     init(
         defaults: UserDefaults = .standard,
@@ -159,8 +139,21 @@ final class MemorizeProgressStore: ObservableObject {
         statuses = loaded.statuses
         schedules = loaded.schedules
         flaggedWords = loaded.flagged
-        activeDays = Set((defaults.array(forKey: Self.activeDaysKey) as? [Int]) ?? [])
+        activeDays = Self.readActiveDays(from: defaults, calendar: calendar)
         migrateLegacyKnown(now: now, calendar: calendar)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
+        }
+    }
+
+    /// Reads everything saved again. Called after a backup was restored, so the next mark is
+    /// added to the restored list and does not replace it.
+    func reload() {
+        let loaded = Self.read(from: defaults, key: key)
+        statuses = loaded.statuses
+        schedules = loaded.schedules
+        flaggedWords = loaded.flagged
+        activeDays = Self.readActiveDays(from: defaults, calendar: .current)
     }
 
     // MARK: - Reading
@@ -215,6 +208,12 @@ final class MemorizeProgressStore: ObservableObject {
         statuses[ref] = .known
         schedules[ref] = Self.firstSchedule(at: date, calendar: calendar)
         save()
+    }
+
+    /// Whether undoing the known mark would lose more than a fresh mark: the ayah has already
+    /// come back at least once, so its gap has grown.
+    func hasReviewProgress(_ ref: AyahRef) -> Bool {
+        statuses[ref] == .known && (schedules[ref]?.reviewStage ?? 0) > 0
     }
 
     /// Removes the mark and its schedule. An ayah with flagged words stays as learning,
@@ -362,6 +361,7 @@ final class MemorizeProgressStore: ObservableObject {
     // MARK: - UI test sample
 
     private static func makeShared() -> MemorizeProgressStore {
+        #if DEBUG
         guard ProcessInfo.processInfo.arguments.contains(sampleArgument) else {
             return MemorizeProgressStore()
         }
@@ -370,8 +370,12 @@ final class MemorizeProgressStore: ObservableObject {
         let defaults = UserDefaults(suiteName: sampleSuiteName)!
         defaults.removePersistentDomain(forName: sampleSuiteName)
         return makeSample(defaults: defaults, now: Date(), calendar: .current)
+        #else
+        return MemorizeProgressStore()
+        #endif
     }
 
+    #if DEBUG
     /// 1:1 and 1:2 known, both due since three days ago.
     static func makeSample(defaults: UserDefaults, now: Date, calendar: Calendar) -> MemorizeProgressStore {
         let store = MemorizeProgressStore(defaults: defaults, now: now, calendar: calendar)
@@ -385,6 +389,7 @@ final class MemorizeProgressStore: ObservableObject {
         store.save()
         return store
     }
+    #endif
 
     // MARK: - Storage
 
@@ -419,14 +424,29 @@ final class MemorizeProgressStore: ObservableObject {
         return list.isEmpty ? nil : list
     }
 
+    /// Days an early build saved in another calendar are changed to Gregorian once, and saved.
+    private static func readActiveDays(from defaults: UserDefaults, calendar: Calendar) -> Set<Int> {
+        let saved = Set((defaults.array(forKey: activeDaysKey) as? [Int]) ?? [])
+        let days = Set(saved.map { HifzDay.gregorian($0, calendar: calendar) })
+        if days != saved {
+            defaults.set(days.sorted(), forKey: activeDaysKey)
+        }
+        return days
+    }
+
+    /// Reads the list entry by entry. When any part cannot be read, the whole list as saved is
+    /// copied to `unreadableKey` first, before a later save can replace it.
     private static func read(
         from defaults: UserDefaults,
         key: String
     ) -> (statuses: [AyahRef: MemorizeStatus], schedules: [AyahRef: Schedule], flagged: [AyahRef: Set<Int>]) {
-        guard let data = defaults.data(forKey: key),
-              let entries = try? JSONDecoder().decode([Entry].self, from: data)
-        else {
+        guard let data = defaults.data(forKey: key) else {
             return ([:], [:], [:])
+        }
+        let saved = (try? JSONDecoder().decode([SavedEntry].self, from: data)) ?? []
+        let entries = saved.compactMap(\.entry)
+        if saved.isEmpty ? data != Data("[]".utf8) : entries.count < saved.count {
+            defaults.set(data, forKey: unreadableKey)
         }
         var statuses: [AyahRef: MemorizeStatus] = [:]
         var schedules: [AyahRef: Schedule] = [:]

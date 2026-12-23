@@ -178,6 +178,11 @@ enum IntroPolicy {
         return shownDecision(arguments: inputs.arguments, reduceMotion: inputs.reduceMotion)
     }
 
+    /// Whether an opening from `source` ends the moment, also when that is learned after it started.
+    static func givesWay(to source: IntroLaunchSource, arguments: [String]) -> Bool {
+        source != .icon && !isForced(arguments: arguments)
+    }
+
     /// Whether a showing is written down as the last one. Forced test showings leave no trace.
     static func recordsShowing(arguments: [String]) -> Bool {
         !isForced(arguments: arguments)

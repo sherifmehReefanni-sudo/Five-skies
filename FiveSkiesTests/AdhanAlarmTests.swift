@@ -108,7 +108,6 @@ final class AdhanAlarmTests: XCTestCase {
         XCTAssertEqual(made.choice(for: .isha), .opening)
         XCTAssertEqual(made.voiceID, "chime")
         XCTAssertEqual(made.sounds, chimeSounds)
-        XCTAssertTrue(made.wantsFullAdhan)
     }
 
     // MARK: - Voices
@@ -163,13 +162,13 @@ final class AdhanAlarmTests: XCTestCase {
         XCTAssertNil(AdhanSoundSet(full: nil, fajr: nil, opening: "open.caf").fullFile(for: .asr))
     }
 
-    func testBundledManifestShipsTheChimeAndOneAdhan() throws {
+    func testBundledManifestShipsOnlyTheChime() throws {
         let bundle = Bundle(for: AppSettings.self)
         let url = try XCTUnwrap(bundle.url(forResource: AdhanVoiceManifest.fileName, withExtension: AdhanVoiceManifest.fileExtension))
         let manifest = try XCTUnwrap(AdhanVoiceManifest.decode(try Data(contentsOf: url)))
-        XCTAssertEqual(manifest.voices.map { $0.id }, [AdhanVoice.chimeID, "fouad-adan"])
+        XCTAssertEqual(manifest.voices.map { $0.id }, [AdhanVoice.chimeID])
         XCTAssertEqual(manifest.voices.first?.name, "Chime")
-        XCTAssertEqual(manifest.voices.filter { $0.isAdhan }.count, 1)
+        XCTAssertTrue(manifest.voices.filter { $0.isAdhan }.isEmpty)
 
         let catalog = AdhanVoiceCatalog.live(bundle: bundle)
         let chime = try XCTUnwrap(catalog.voice(id: AdhanVoice.chimeID))
@@ -177,13 +176,19 @@ final class AdhanAlarmTests: XCTestCase {
         XCTAssertNotNil(sounds.full)
         XCTAssertNotNil(sounds.opening)
         XCTAssertNil(sounds.fajr)
-        XCTAssertTrue(catalog.hasAdhanRecording)
+        XCTAssertFalse(catalog.hasAdhanRecording)
     }
 
     func testComingNoteWording() {
-        XCTAssertEqual(AdhanSettingsText.comingNote, "Adhan recordings are coming. For now you can use the chime.")
-        XCTAssertTrue(AdhanSettingsText.fullExplanation.contains("silent"))
-        XCTAssertTrue(AdhanSettingsText.fullExplanation.contains("alarm"))
+        XCTAssertEqual(
+            AdhanSettingsText.comingNote,
+            "New adhan voices are on the way. Until then, alerts can play a tone or the chime."
+        )
+        for kind in [AdhanVoice.Kind.adhan, .chime] {
+            XCTAssertTrue(AdhanSettingsText.explanation(kind).contains("silent"))
+            XCTAssertTrue(AdhanSettingsText.explanation(kind).contains("alarm"))
+            XCTAssertTrue(AdhanSettingsText.explanation(kind).contains("\(AdhanAlarmPlan.maxAlarms)"))
+        }
     }
 
     // MARK: - Fallback rules
@@ -349,14 +354,17 @@ final class AdhanAlarmTests: XCTestCase {
             now: try date(2026, 12, 3, 0, 0), calendar: newYork
         )
         // The phone took Fajr and Dhuhr and refused the third.
-        let plan = AdhanAlarmPlan.keepingAlarms(2, in: wanted, openingFile: "opening.caf", reason: .schedulingFailed)
+        let plan = AdhanAlarmPlan.keepingAlarms(
+            in: wanted, openingFile: "opening.caf", reason: .schedulingFailed,
+            where: { [.fajr, .dhuhr].contains($0.prayer) }
+        )
         XCTAssertEqual(plan.alarms.map { $0.prayer }, [.fajr, .dhuhr])
         XCTAssertEqual(plan.notifications.map { $0.prayer }, [.asr, .maghrib, .isha])
         XCTAssertEqual(plan.notifications.compactMap { $0.soundFile }, Array(repeating: "opening.caf", count: 3))
         XCTAssertEqual(plan.resolutions[.fajr], AdhanResolution(delivery: .fullAlarm, fallback: nil))
         XCTAssertEqual(plan.resolutions[.asr], AdhanResolution(delivery: .openingNotification, fallback: .schedulingFailed))
         // All made: nothing changes.
-        XCTAssertEqual(AdhanAlarmPlan.keepingAlarms(5, in: wanted, openingFile: "opening.caf", reason: .schedulingFailed), wanted)
+        XCTAssertEqual(AdhanAlarmPlan.keepingAlarms(in: wanted, openingFile: "opening.caf", reason: .schedulingFailed, where: { _ in true }), wanted)
     }
 
     func testTheSameDayTwiceIsPlannedOnce() throws {
@@ -448,13 +456,9 @@ final class AdhanAlarmTests: XCTestCase {
     }
 
     func testOtherAlarmsAreNeverOurs() throws {
-        // The night alarm (NightAlarmKitScheduler.idPrefix, iOS 26 only) and the sound test.
+        // The night alarm (NightAlarmKitScheduler.idPrefix, iOS 26 only).
         let night = try XCTUnwrap(UUID(uuidString: "5E7A1A40-0000-4000-8000-000020261203"))
-        let lab = try XCTUnwrap(AdhanLabPlan.alarmID)
         XCTAssertFalse(AdhanAlarmPlan.isOurs(night))
-        XCTAssertFalse(AdhanAlarmPlan.isOurs(lab))
-        XCTAssertFalse(AdhanLabPlan.isLabAlarm(try XCTUnwrap(AdhanAlarmPlan.testAlarmID)))
-        XCTAssertNotEqual(AdhanAlarmPlan.alarmIDPrefix, AdhanLabPlan.alarmIDPrefix)
     }
 
     func testNotificationIDsBelongToNoOtherPlan() {
@@ -463,7 +467,6 @@ final class AdhanAlarmTests: XCTestCase {
         XCTAssertTrue(AdhanAlarmPlan.isAdhanNotification(id))
         XCTAssertFalse(NotificationPlan.isOwned(id))
         XCTAssertFalse(NotificationPlan.isOwned(AdhanAlarmPlan.testNotificationID))
-        XCTAssertFalse(AdhanAlarmPlan.isAdhanNotification(AdhanLabPlan.notificationID))
         XCTAssertFalse(AdhanAlarmPlan.isAdhanNotification("prayer-2026-12-03-isha"))
         XCTAssertEqual(AdhanAlarmPlan.prayer(fromNotificationID: id), .isha)
         XCTAssertNil(AdhanAlarmPlan.prayer(fromNotificationID: AdhanAlarmPlan.testNotificationID))
@@ -550,9 +553,18 @@ final class AdhanAlarmTests: XCTestCase {
 
     // MARK: - Scheduler and router stay quiet in tests
 
-    func testDisabledSchedulerDoesNothing() throws {
+    @MainActor
+    func testDisabledSchedulerDoesNothing() async throws {
         let scheduler = AdhanAlarmScheduler(isEnabled: false)
-        scheduler.sync(times: [try prayerDay(2026, 12, 3)], settings: settings(everyPrayer(.full)))
+        let wanted = await scheduler.sync(
+            times: [try prayerDay(2026, 12, 3)],
+            settings: settings(everyPrayer(.full)),
+            now: try date(2026, 12, 3, 0, 0),
+            calendar: newYork,
+            isPrivate: false,
+            slots: nil
+        )
+        XCTAssertTrue(wanted.isEmpty)
         XCTAssertTrue(scheduler.resolutions.isEmpty)
         XCTAssertEqual(scheduler.alarmAccess, .unsupported)
     }
@@ -560,9 +572,9 @@ final class AdhanAlarmTests: XCTestCase {
     func testRouterOpensAndCloses() {
         let router = AdhanAlarmRouter()
         XCTAssertNil(router.request)
-        router.open(prayerRawValue: "maghrib")
+        router.openFromAlarm(prayerRawValue: "maghrib", hasRecording: true)
         XCTAssertEqual(router.request?.prayer, .maghrib)
-        router.open(prayerRawValue: "")
+        router.openFromAlarm(prayerRawValue: "", hasRecording: true)
         XCTAssertNil(router.request?.prayer)
         XCTAssertNotNil(router.request)
         router.close()

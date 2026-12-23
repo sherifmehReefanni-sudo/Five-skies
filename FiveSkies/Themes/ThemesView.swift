@@ -6,14 +6,14 @@ struct ThemesView: View {
     @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
     @State private var shareImage: SkySharedImage?
     @State private var renderingWallpaper: ThemeWallpaper?
-    @Environment(\.ambientMotionEnabled) private var ambientMotionEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init() {}
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
+    /// Two cards a row, or one at the accessibility text sizes.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
+    }
 
     /// The card shown as chosen: the `-FSTheme` screenshot choice when present, else the stored one.
     private var selectedTheme: SkyTheme {
@@ -30,6 +30,7 @@ struct ThemesView: View {
                     MoreScreenTitle(text: "Themes", identifier: "themesTitle")
                     appearanceCard
                     MoreCaption(text: "App theme")
+                        .accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(SkyTheme.allCases) { theme in
                             themeCard(theme)
@@ -37,7 +38,8 @@ struct ThemesView: View {
                     }
                     VStack(alignment: .leading, spacing: 14) {
                         MoreCaption(text: "Wallpapers for your phone")
-                        HStack(alignment: .top, spacing: 12) {
+                            .accessibilityAddTraits(.isHeader)
+                        FSAdaptiveStack(alignment: .top, spacing: 12, stackedAlignment: .center) {
                             ForEach(ThemeWallpaper.allCases) { wallpaper in
                                 wallpaperCard(wallpaper)
                             }
@@ -75,7 +77,8 @@ struct ThemesView: View {
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             MoreCaption(text: "Appearance")
-            HStack(alignment: .top, spacing: 12) {
+                .accessibilityAddTraits(.isHeader)
+            FSAdaptiveStack(alignment: .top, spacing: 12) {
                 ForEach(FSSkin.allCases) { skin in
                     skinCard(skin)
                 }
@@ -123,12 +126,11 @@ struct ThemesView: View {
                     Text(SkinPreviewChoice.title(for: skin))
                         .font(.subheadline.weight(.heavy))
                         .foregroundStyle(MorePalette.primaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fsOneLine(minimumScale: 0.8)
                     Text(SkinPreviewChoice.caption(for: skin))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 4)
@@ -158,8 +160,9 @@ struct ThemesView: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 SkyView(phase: .maghrib, showsCelestial: true, themeOverride: theme, fillsScreen: false)
-                    // Only the chosen sky is live, so one card moves at most.
-                    .environment(\.ambientMotionEnabled, selected && ambientMotionEnabled)
+                    // Only the chosen sky is live, so one card moves at most, and only while in sight.
+                    .ambientMotionPaused(!selected)
+                    .ambientMotionWhileOnScreen(inScrollView: true)
                     .frame(height: 120)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -176,23 +179,27 @@ struct ThemesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(theme.title)
                         .font(.subheadline.weight(.heavy))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fsOneLine(minimumScale: 0.8)
                     Text(theme.caption)
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 4)
             }
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(FSColor.panel))
+            .background {
+                if selected {
+                    shape.fsFill(FSColor.panel, shadow: MorePalette.gold.opacity(0.3), radius: 14, y: 10)
+                } else {
+                    shape.fill(FSColor.panel)
+                }
+            }
             .overlay(
                 shape.strokeBorder(selected ? MorePalette.gold : FSColor.hairline, lineWidth: selected ? 2 : 1)
             )
-            .shadow(color: selected ? MorePalette.gold.opacity(0.3) : .clear, radius: 14, y: 10)
             .contentShape(shape)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -209,7 +216,7 @@ struct ThemesView: View {
             wallpaper.sky
                 .environment(\.ambientMotionEnabled, false)
                 .aspectRatio(ThemeWallpaper.pixelSize.width / ThemeWallpaper.pixelSize.height, contentMode: .fit)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? CGFloat(160) : CGFloat.infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)

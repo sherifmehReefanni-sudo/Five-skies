@@ -8,6 +8,7 @@ struct TimetableView: View {
     @StateObject private var location: LocationProvider
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.appClock) private var clock
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var scope: TimetableScope = .month
     /// nil means the month or year containing today.
@@ -298,7 +299,9 @@ struct TimetableView: View {
                 ForEach(months) { month in
                     monthHeading(month)
                         .padding(.top, month.id == months.first?.id ? 0 : 14)
-                    TimetableColumnHeader()
+                    if !typeSize.isAccessibilitySize {
+                        TimetableColumnHeader()
+                    }
                     ForEach(Array(month.rows.enumerated()), id: \.element.id) { index, row in
                         TimetableRowView(
                             row: row,
@@ -328,17 +331,15 @@ struct TimetableView: View {
     }
 
     private func monthHeading(_ month: TimetableMonth) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 8, stackedSpacing: 2) {
             Text(month.title)
                 .font(.headline.weight(.heavy))
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             Text(month.hijriTitle)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(MorePalette.secondaryText)
-                .multilineTextAlignment(.trailing)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .fsOneLine()
         .padding(.horizontal, 6)
         .padding(.bottom, 4)
         .accessibilityElement(children: .combine)
@@ -400,7 +401,50 @@ private struct TimetableRowView: View {
     let isToday: Bool
     let format: TimetableTimeFormat
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private static let timeNames = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
+
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                columns
+            }
+        }
+        .foregroundStyle(MorePalette.primaryText)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                .fill(FSColor.emphasisFill.opacity(isToday ? 1 : (isStriped ? 0.5 : 0)))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                .strokeBorder(MorePalette.gold.opacity(isToday ? 0.9 : 0), lineWidth: 1.5)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(accessibilityText))
+    }
+
+    /// Eight columns cannot hold the accessibility text sizes, so there each day is a short list.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: "\(row.weekdayName) \(row.gregorianDay)")
+                .font(.headline.weight(.heavy))
+            Text(verbatim: "Hijri day \(row.hijriDay)")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(MorePalette.secondaryText)
+            ForEach(Array(zip(Self.timeNames, row.times).enumerated()), id: \.offset) { item in
+                Text(verbatim: "\(item.element.0) \(format.string(item.element.1))")
+                    .font(.body.weight(.semibold).monospacedDigit())
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var columns: some View {
         HStack(spacing: TimetableColumns.spacing) {
             VStack(spacing: 0) {
                 Text(String(row.gregorianDay))
@@ -422,24 +466,10 @@ private struct TimetableRowView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .foregroundStyle(MorePalette.primaryText)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
-                .fill(FSColor.emphasisFill.opacity(isToday ? 1 : (isStriped ? 0.5 : 0)))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
-                .strokeBorder(MorePalette.gold.opacity(isToday ? 0.9 : 0), lineWidth: 1.5)
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(accessibilityText))
     }
 
     private var accessibilityText: String {
-        let names = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
-        let times = zip(names, row.times).map { "\($0.0) \(format.string($0.1))" }.joined(separator: ", ")
+        let times = zip(Self.timeNames, row.times).map { "\($0.0) \(format.string($0.1))" }.joined(separator: ", ")
         let base = "\(row.weekdayName) \(row.gregorianDay), Hijri day \(row.hijriDay), \(times)"
         return isToday ? "Today, " + base : base
     }

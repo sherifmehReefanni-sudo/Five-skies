@@ -43,6 +43,12 @@ enum StudioVoiceSupport {
         isBuiltIn && !ListenLaunch.usesFakes()
     }
 
+    /// True with the phone locked or another app in front.
+    @MainActor
+    static var isInBackground: Bool {
+        UIApplication.shared.applicationState == .background
+    }
+
     /// The model runner for the files in `directory`, or nil on a build without the package.
     static func makeSynthesizer(directory: URL, voiceStyleURL: URL) -> StudioVoiceSynthesizing? {
         #if canImport(FluidAudio)
@@ -200,8 +206,11 @@ actor StudioVoiceSupertonic: StudioVoiceSynthesizing {
 /// Reads one narration segment with the studio voice.
 /// The segment is cut into sentences (`StudioVoiceQueue`). Each sentence is made off the main
 /// thread and played with AVAudioPlayer; the next sentence is made while the current one plays.
-/// Any error ends the segment through `onFailure`, and `StudioVoiceSwitchEngine` reads it again
-/// with the Apple voice.
+/// Any error, and a sentence that takes too long, ends the segment through `onFailure`, and
+/// `StudioVoiceSwitchEngine` reads it again with the Apple voice. iOS may refuse or starve Core ML
+/// work while the phone is locked: that rests the voice until the app is on the screen again, and
+/// does not count as one of the failures that switch it off.
+/// It never touches the audio session: its owner has it from `AudioCoordinator`.
 @MainActor
 final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerDelegate {
     var onFinish: (@MainActor () -> Void)?
@@ -209,7 +218,9 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
 
     private let synthesizer: StudioVoiceSynthesizing?
     private let isInstalled: @MainActor () -> Bool
-    private let managesAudioSession: Bool
+    private let isWarm: @MainActor () -> Bool
+    private let isInBackground: @MainActor () -> Bool
+    private let makeLimit: @MainActor (Bool) -> TimeInterval
 
     private var pieces: [String] = []
     private var plan = StudioVoicePlan(count: 0)
@@ -219,21 +230,45 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
     /// Changes on every `speak` and `stop`, so late results of an old segment are dropped.
     private var generation = 0
     private var isMaking = false
+    /// Gives up on the sentence being made.
+    private var makeWatch: Task<Void, Never>?
+    /// Failed with the phone locked: not tried again until the app is on the screen.
+    private var restsInBackground = false
+    /// Too slow while the model was still loading: not tried again until it has loaded, that load
+    /// has failed, or the app comes back to the screen.
+    private var restsUntilWarm = false
+    /// The call that was too slow, whose answer still says how that load ended.
+    private var slowLoad: Int?
     private var isPaused = false
     private var player: AVAudioPlayer?
     private(set) var failureCount = 0
     private var memoryObserver: NSObjectProtocol?
+    private var foregroundObserver: NSObjectProtocol?
 
     init(
         synthesizer: StudioVoiceSynthesizing?,
         isInstalled: @escaping @MainActor () -> Bool,
-        managesAudioSession: Bool = true
+        unloadsOnMemoryWarning: Bool = true,
+        isWarm: (@MainActor () -> Bool)? = nil,
+        isInBackground: (@MainActor () -> Bool)? = nil,
+        makeLimit: (@MainActor (Bool) -> TimeInterval)? = nil
     ) {
         self.synthesizer = synthesizer
         self.isInstalled = isInstalled
-        self.managesAudioSession = managesAudioSession
+        self.isWarm = isWarm ?? { (synthesizer as? StudioVoiceWarmSynthesizer)?.isWarm ?? true }
+        self.isInBackground = isInBackground ?? { StudioVoiceSupport.isInBackground }
+        self.makeLimit = makeLimit ?? { StudioVoice.makeLimit(isWarm: $0) }
         super.init()
-        if managesAudioSession {
+        foregroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.endSlowLoad()
+            }
+        }
+        if unloadsOnMemoryWarning {
             memoryObserver = NotificationCenter.default.addObserver(
                 forName: UIApplication.didReceiveMemoryWarningNotification,
                 object: nil,
@@ -248,7 +283,11 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
 
     /// True when the studio voice can read right now: built in, downloaded, and not failing.
     var hasVoice: Bool {
-        synthesizer != nil && failureCount < StudioVoice.failureLimit && isInstalled()
+        synthesizer != nil && failureCount < StudioVoice.failureLimit && isInstalled() && !isResting
+    }
+
+    private var isResting: Bool {
+        (restsInBackground && isInBackground()) || (restsUntilWarm && !isWarm())
     }
 
     /// True while a segment is being made or played.
@@ -261,12 +300,6 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
         guard ListenMeaningText.isSpeakable(segment.text) else { return false }
         let cut = StudioVoiceQueue.pieces(segment.text)
         guard !cut.isEmpty else { return false }
-
-        if managesAudioSession {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .spokenAudio)
-            try? session.setActive(true)
-        }
 
         generation += 1
         pieces = cut
@@ -308,12 +341,9 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
         plan = StudioVoicePlan(count: 0)
         sounds = [:]
         isMaking = false
+        makeWatch?.cancel()
+        makeWatch = nil
         isPaused = false
-    }
-
-    func releaseSession() {
-        guard managesAudioSession else { return }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     /// Frees the model (after the files are deleted, or when memory is short and nothing plays).
@@ -337,22 +367,48 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
         let speed = self.speed
         let isLast = index == pieces.count - 1
         let silence = isLast ? pauseAfterSegment : 0
+        let wasWarm = isWarm()
+        startMakeWatch(token, wasWarm: wasWarm)
         Task { [weak self] in
             do {
                 var sound = try await synthesizer.audio(for: text, speed: speed)
                 if silence > 0 {
                     sound = StudioVoiceEngine.appendingSilence(to: sound, seconds: silence)
                 }
+                self?.slowLoadAnswered(token, failed: false)
                 self?.made(index, sound, token)
             } catch {
+                self?.slowLoadAnswered(token, failed: true)
                 self?.makingFailed(token)
             }
         }
     }
 
+    /// The answer to a call that was given up on while the model loaded. Its sound is not used, but
+    /// the voice may read again: with the model loaded now, or by loading it once more.
+    private func slowLoadAnswered(_ token: Int, failed: Bool) {
+        guard token == slowLoad else { return }
+        endSlowLoad()
+        guard failed else { return }
+        if isInBackground() {
+            restsInBackground = true
+        } else {
+            failureCount += 1
+        }
+    }
+
+    private func endSlowLoad() {
+        slowLoad = nil
+        restsUntilWarm = false
+    }
+
     private func made(_ index: Int, _ sound: Data, _ token: Int) {
         guard token == generation else { return }
         isMaking = false
+        makeWatch?.cancel()
+        makeWatch = nil
+        restsInBackground = false
+        endSlowLoad()
         sounds[index] = sound
         plan.markPrepared(index)
         playIfReady()
@@ -362,7 +418,37 @@ final class StudioVoiceEngine: NSObject, StudioVoiceSpeechEngine, AVAudioPlayerD
     private func makingFailed(_ token: Int) {
         guard token == generation else { return }
         isMaking = false
-        fail(token)
+        if isInBackground() {
+            giveWay { $0.restsInBackground = true }
+        } else {
+            fail(token)
+        }
+    }
+
+    /// The model cannot be told to stop, and a call that never answers would leave the listener in
+    /// silence: after the limit its answer is no longer waited for.
+    private func startMakeWatch(_ token: Int, wasWarm: Bool) {
+        let nanoseconds = UInt64(max(0, makeLimit(wasWarm)) * 1_000_000_000)
+        makeWatch?.cancel()
+        makeWatch = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled, let self, self.generation == token, self.isMaking else { return }
+            if wasWarm {
+                self.makingFailed(token)
+            } else {
+                self.giveWay {
+                    $0.restsUntilWarm = true
+                    $0.slowLoad = token
+                }
+            }
+        }
+    }
+
+    /// Ends the segment without counting a failure.
+    private func giveWay(_ rest: (StudioVoiceEngine) -> Void) {
+        rest(self)
+        stop()
+        onFailure?()
     }
 
     // MARK: - Playing
@@ -471,6 +557,9 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
     /// What the studio voice is reading, kept so the Apple voice can read it again on a failure.
     private var studioSegment: NarrationSegment?
     private var studioSpeed: NarrationSpeed = .normal
+    private var isPaused = false
+    /// The studio voice failed while paused: the Apple voice reads this on resume, not before.
+    private var appleWaits: NarrationSegment?
     /// How many times the Apple voice had to take over. For tests.
     private(set) var fallbackCount = 0
     /// True while the Apple voice reads a segment the studio voice was asked to read.
@@ -497,9 +586,7 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
     }
 
     func speak(_ segment: NarrationSegment, voiceIdentifier: String?, speed: NarrationSpeed) -> Bool {
-        apple.stop()
-        studio.stop()
-        studioSegment = nil
+        stop()
         guard voiceIdentifier == StudioVoice.voiceIdentifier else {
             speaker = .apple
             setUsingFallback(false)
@@ -525,6 +612,7 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
     }
 
     func pause() {
+        isPaused = true
         switch speaker {
         case .apple: apple.pause()
         case .studio: studio.pause()
@@ -532,6 +620,12 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
     }
 
     func resume() {
+        isPaused = false
+        if let segment = appleWaits {
+            appleWaits = nil
+            readWithApple(segment)
+            return
+        }
         switch speaker {
         case .apple: apple.resume()
         case .studio: studio.resume()
@@ -540,12 +634,10 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
 
     func stop() {
         studioSegment = nil
+        appleWaits = nil
+        isPaused = false
         apple.stop()
         studio.stop()
-    }
-
-    func releaseSession() {
-        apple.releaseSession()
     }
 
     private func finished(_ who: Speaker) {
@@ -560,6 +652,14 @@ final class StudioVoiceSwitchEngine: NarrationSpeechEngine {
         speaker = .apple
         fallbackCount += 1
         setUsingFallback(true)
+        if isPaused {
+            appleWaits = segment
+        } else {
+            readWithApple(segment)
+        }
+    }
+
+    private func readWithApple(_ segment: NarrationSegment) {
         if !apple.speak(segment, voiceIdentifier: nil, speed: studioSpeed) {
             // No Apple voice either: move on instead of waiting for ever.
             onFinish?()

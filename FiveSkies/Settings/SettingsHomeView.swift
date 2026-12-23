@@ -31,6 +31,7 @@ struct SettingsHomeView: View {
                     }
             }
             .tint(FSColor.accent)
+            .environment(\.miniPlayerIsHidden, true)
         } else {
             content
         }
@@ -49,6 +50,7 @@ struct SettingsHomeView: View {
                         .padding(.top, 12)
                     NavigationLink {
                         destination(for: section)
+                            .miniPlayer()
                     } label: {
                         row(for: section)
                     }
@@ -61,6 +63,7 @@ struct SettingsHomeView: View {
                 if OwnerMode.isOn {
                     NavigationLink {
                         StoriesDraftSettingsView(showsDone: false)
+                            .miniPlayer()
                     } label: {
                         linkRow(
                             symbol: SettingsHomeDraftRow.symbol,

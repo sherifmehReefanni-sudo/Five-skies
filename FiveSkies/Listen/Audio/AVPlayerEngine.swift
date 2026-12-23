@@ -9,6 +9,7 @@ final class AVPlayerEngine: PlaybackEngine {
 
     private let player = AVPlayer()
     private var timeObserver: Any?
+    private var marksObserver: Any?
     private var controlObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
@@ -20,6 +21,9 @@ final class AVPlayerEngine: PlaybackEngine {
     /// so the player's ayah tracking never sees a stale position.
     private var seekTarget: Double?
     private var seekGeneration = 0
+
+    /// Fine enough for timings in milliseconds.
+    private static let timescale: CMTimeScale = 48_000
 
     init() {
         player.actionAtItemEnd = .pause
@@ -44,6 +48,7 @@ final class AVPlayerEngine: PlaybackEngine {
         cancelFade()
         removeItemObservers()
         clearSeeks()
+        clearMarks()
         let item = AVPlayerItem(url: url)
         // Keeps the reciter's pitch when the speed changes.
         item.audioTimePitchAlgorithm = .spectral
@@ -107,7 +112,7 @@ final class AVPlayerEngine: PlaybackEngine {
         seekGeneration += 1
         let generation = seekGeneration
         seekTarget = seconds
-        let target = CMTime(seconds: seconds, preferredTimescale: 600)
+        let target = CMTime(seconds: seconds, preferredTimescale: Self.timescale)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             let engine = self
             Task { @MainActor in
@@ -119,6 +124,28 @@ final class AVPlayerEngine: PlaybackEngine {
     private func seekLanded(generation: Int) {
         guard generation == seekGeneration else { return }
         seekTarget = nil
+    }
+
+    func setMarks(_ seconds: [Double]) {
+        clearMarks()
+        guard player.currentItem != nil else { return }
+        let times = seconds
+            .filter { $0.isFinite && $0 > 0 }
+            .map { NSValue(time: CMTime(seconds: $0, preferredTimescale: Self.timescale)) }
+        guard !times.isEmpty else { return }
+        marksObserver = player.addBoundaryTimeObserver(forTimes: times, queue: .main) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.reportProgress(self.player.currentTime().seconds)
+            }
+        }
+    }
+
+    private func clearMarks() {
+        if let marksObserver {
+            player.removeTimeObserver(marksObserver)
+        }
+        marksObserver = nil
     }
 
     private func clearSeeks() {
@@ -160,6 +187,7 @@ final class AVPlayerEngine: PlaybackEngine {
         player.pause()
         removeItemObservers()
         clearSeeks()
+        clearMarks()
         player.replaceCurrentItem(with: nil)
     }
 

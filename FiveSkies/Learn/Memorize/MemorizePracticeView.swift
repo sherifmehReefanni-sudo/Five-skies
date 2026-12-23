@@ -164,18 +164,21 @@ struct MemorizePracticeView: View {
                     .accessibilityHint(Text("Shows or hides the ayah text"))
                     .accessibilityIdentifier("memorizeReveal")
                 }
-                Button {
-                    flagTarget = ayah
-                } label: {
-                    Image(systemName: progress.flagged(for: ayah.ref).isEmpty ? "flag" : "flag.fill")
-                        .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(FSColor.accentSmallText)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                // The flag sheet draws the whole ayah, so it waits until the words are shown.
+                if showing {
+                    Button {
+                        flagTarget = ayah
+                    } label: {
+                        Image(systemName: progress.flagged(for: ayah.ref).isEmpty ? "flag" : "flag.fill")
+                            .font(.subheadline.weight(.heavy))
+                            .foregroundStyle(FSColor.accentSmallText)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityLabel(Text("Flag a word you keep missing"))
+                    .accessibilityIdentifier("memorizeFlag")
                 }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityLabel(Text("Flag a word you keep missing"))
-                .accessibilityIdentifier("memorizeFlag")
                 statusChip(for: ayah.ref)
                 Spacer(minLength: 4)
                 AyahNumberMarker(number: ayah.number)

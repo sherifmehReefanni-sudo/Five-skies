@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One step of a guide: its drawing (when the content names one), "Step 3 of 9", the heading in
+/// One step of a guide: its drawing (when the content names one), "3 of 9", the heading in
 /// the display font, the paragraphs and their reference chips. The card keeps its size and the
 /// text scrolls inside it, so the largest text sizes still fit.
 struct GuideStepCard: View {
@@ -58,11 +58,11 @@ struct GuideStepCard: View {
                             .frame(maxWidth: .infinity)
                     }
 
-                    Text(verbatim: GuidePresentation.stepText(step: index, count: count))
+                    Text(verbatim: GuidePresentation.cardText(index: index, count: count))
                         .font(.caption.weight(.bold))
                         .tracking(2.5)
-                        .textCase(.uppercase)
                         .foregroundStyle(FSColor.accentSmallText)
+                        .accessibilityLabel(Text(verbatim: GuidePresentation.spokenCardText(index: index, count: count)))
                         .accessibilityIdentifier("guideStepCount-\(index)")
 
                     if let heading = section.heading, !heading.isEmpty {
@@ -215,7 +215,7 @@ struct GuideCompletionCard: View {
 }
 
 /// Progress as a row of small diamonds, one per step, filled up to the step on screen.
-/// Long guides get a plain bar. VoiceOver reads it as "Step 3 of 9".
+/// Long guides get a plain bar. VoiceOver reads it as "Card 3 of 9".
 struct GuideProgressOrnaments: View {
     /// The step on screen; equal to `count` on the completion card.
     let index: Int
@@ -252,6 +252,6 @@ struct GuideProgressOrnaments: View {
     }
 
     private var label: String {
-        index >= count ? "All \(count) steps done" : GuidePresentation.stepText(step: index, count: count)
+        index >= count ? "All \(count) cards done" : GuidePresentation.spokenCardText(index: index, count: count)
     }
 }

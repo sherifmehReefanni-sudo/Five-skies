@@ -62,7 +62,9 @@ enum PlaceDistance {
     }
 }
 
+#if DEBUG
 /// A search that answers from a fixed list, for tests and the fixed screenshot mode.
+/// Not compiled into Release builds.
 /// Distances are worked out from the coordinate the search is given.
 struct FakePlaceSearch: PlaceSearching {
     struct Entry: Sendable {
@@ -122,3 +124,4 @@ struct FakePlaceSearch: PlaceSearching {
         return FakePlaceSearch(entries: entries)
     }
 }
+#endif

@@ -92,7 +92,8 @@ final class MoreToolsTests: XCTestCase {
         }
         store.setPrayed(true, .fajr, on: partial)
 
-        XCTAssertEqual(PrayedStore.completeDayKeys(in: defaults), [store.dayKey(for: full)])
+        let history = TrackerHistory(days: store.allDays(), pauses: [], calculator: StreakCalculator(timeZone: zone))
+        XCTAssertEqual(history.completeKeys, [store.dayKey(for: full)])
     }
 
     // MARK: - Tasbih

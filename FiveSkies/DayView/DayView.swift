@@ -107,6 +107,8 @@ struct DayView: View {
             ZStack {
                 SkyView(phase: skyPhase, showsCelestial: false)
                 SkyLegibilityScrim(phase: skyPhase)
+                // The cards scroll over the bright foot of the day skies too.
+                SkyReadingTint(phase: skyPhase)
             }
         } else {
             Color.clear
@@ -162,16 +164,16 @@ struct DayView: View {
                 VStack(spacing: 3) {
                     Text(date.formatted(titleStyle))
                         .font(.title2.weight(.heavy))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                        .fsOneLine(minimumScale: 0.6)
                         .contentTransition(.opacity)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("dayViewTitle")
                     Text(hijri)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(MorePalette.goldLight)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.center)
+                        .fsOneLine()
                         .contentTransition(.opacity)
                         .accessibilityLabel(Text("Hijri date, \(hijri)"))
                         .accessibilityIdentifier("dayHijriDate")
@@ -181,7 +183,7 @@ struct DayView: View {
                             .accessibilityHidden(true)
                         Text(cityText)
                             .font(.caption.weight(.semibold))
-                            .lineLimit(1)
+                            .fsOneLine()
                     }
                     .foregroundStyle(MorePalette.secondaryText)
                     .accessibilityElement(children: .ignore)
@@ -335,10 +337,10 @@ struct DayView: View {
         return VStack(alignment: .leading, spacing: 10) {
             MoreCaption(text: "Day settings")
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 12) {
+            FSAdaptiveStack(spacing: 12, stackedSpacing: 0) {
                 Text("Isha ends at")
                     .font(.subheadline.weight(.bold))
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 Picker("Isha ends at", selection: $settings.ishaEnd) {
                     ForEach(IshaEndRule.allCases) { rule in
                         Text(rule.displayName).tag(rule)
@@ -398,8 +400,10 @@ private struct DayTimeRowView: View {
     /// Prayer windows are bold; single moments and extra times are a step lighter.
     let isProminent: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        FSAdaptiveStack(alignment: .center, spacing: 10, stackedSpacing: 4) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title)
                     .font(isProminent ? .headline.weight(.heavy) : .subheadline.weight(.bold))
@@ -417,8 +421,8 @@ private struct DayTimeRowView: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(MorePalette.ink.opacity(0.14)))
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 1) {
+            Spacer(minLength: 0)
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 1) {
                 Text(row.start.formatted(format))
                     .font(isProminent ? .headline.weight(.heavy) : .subheadline.weight(.bold))
                     .monospacedDigit()
@@ -432,8 +436,7 @@ private struct DayTimeRowView: View {
                 }
             }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .fsOneLine(minimumScale: 0.75)
         .foregroundStyle(isCurrent ? MorePalette.ink : FSColor.onSky)
         .padding(.horizontal, 12)
         .padding(.vertical, isProminent ? 10 : 8)
@@ -458,8 +461,7 @@ private struct DayTimeRowView: View {
     private var rowBackground: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         if isCurrent {
-            shape.fill(MorePalette.goldGradient)
-                .shadow(color: MorePalette.gold.opacity(0.35), radius: 10, y: 4)
+            shape.fsFill(MorePalette.goldGradient, shadow: MorePalette.gold.opacity(0.35), radius: 10, y: 4)
         } else {
             shape.fill(FSColor.onSky.opacity(0.06))
         }

@@ -30,6 +30,12 @@ enum HisnCopy {
     static let notAvailable = "This is not available from sunnah.com right now."
 }
 
+/// One chapter in the list. The id is its place in the whole list, also while a filter is on.
+struct HisnChapterRow: Identifiable, Equatable {
+    let id: Int
+    let chapter: HadithChapter
+}
+
 /// Chapter titles and the on-device filter. Pure, for tests.
 enum HisnChapters {
     /// The chapter's English title as published, read through `HadithMarkup`, or nil when empty.
@@ -64,11 +70,12 @@ enum HisnChapters {
 
     /// The chapters whose title contains the query, ignoring case and accents, in their order.
     /// An empty query keeps every chapter. Only the titles already on the device are searched.
-    static func filter(_ chapters: [HadithChapter], query: String) -> [HadithChapter] {
+    static func rows(_ chapters: [HadithChapter], query: String) -> [HisnChapterRow] {
+        let all = chapters.enumerated().map { HisnChapterRow(id: $0.offset, chapter: $0.element) }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return chapters }
-        return chapters.filter { chapter in
-            guard let title = title(chapter) else { return false }
+        guard !needle.isEmpty else { return all }
+        return all.filter { row in
+            guard let title = title(row.chapter) else { return false }
             return title.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
     }

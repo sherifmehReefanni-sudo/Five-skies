@@ -46,22 +46,6 @@ struct HadithParagraph: Equatable, Sendable {
     var role: HadithBlockRole = .body
 
     var plainText: String { runs.map(\.text).joined() }
-
-    /// The paragraph with bold and italic as inline presentation intents.
-    var attributed: AttributedString {
-        var result = AttributedString()
-        for run in runs {
-            var piece = AttributedString(run.text)
-            var intent: InlinePresentationIntent = []
-            if run.bold { intent.insert(.stronglyEmphasized) }
-            if run.italic { intent.insert(.emphasized) }
-            if !intent.isEmpty {
-                piece.inlinePresentationIntent = intent
-            }
-            result.append(piece)
-        }
-        return result
-    }
 }
 
 /// Reads the small HTML in sunnah.com bodies, chapter titles and intros (Fable answer 3).
@@ -157,26 +141,45 @@ enum HadithMarkup {
     ]
 
     /// The HTML as paragraphs of styled runs. Empty paragraphs are left out.
+    /// Each text is parsed once: screens ask again on every redraw and get the kept answer.
     static func paragraphs(_ html: String) -> [HadithParagraph] {
+        let key = NSString(string: html)
+        // Checked byte for byte: two texts can count as equal and still differ in their characters.
+        if let kept = parsed.object(forKey: key), kept.html.utf8.elementsEqual(html.utf8) {
+            return kept.paragraphs
+        }
+        let paragraphs = parse(html)
+        parsed.setObject(Parsed(html: html, paragraphs: paragraphs), forKey: key)
+        return paragraphs
+    }
+
+    /// Reads the HTML from scratch, without the kept answers.
+    static func parse(_ html: String) -> [HadithParagraph] {
         var parser = Parser(scalars: Array(html.unicodeScalars))
         return parser.run()
     }
 
+    private final class Parsed {
+        /// The text the paragraphs were read from.
+        let html: String
+        let paragraphs: [HadithParagraph]
+
+        init(html: String, paragraphs: [HadithParagraph]) {
+            self.html = html
+            self.paragraphs = paragraphs
+        }
+    }
+
+    /// In memory only. The system empties it when memory is short.
+    private static let parsed: NSCache<NSString, Parsed> = {
+        let cache = NSCache<NSString, Parsed>()
+        cache.countLimit = 1_000
+        return cache
+    }()
+
     /// Plain text with paragraphs joined by a blank line. For chapter titles and short lines.
     static func plainText(_ html: String) -> String {
         paragraphs(html).map(\.plainText).joined(separator: "\n\n")
-    }
-
-    /// The whole text as one attributed string, paragraphs joined by a blank line.
-    static func attributed(_ html: String) -> AttributedString {
-        var result = AttributedString()
-        for (index, paragraph) in paragraphs(html).enumerated() {
-            if index > 0 {
-                result.append(AttributedString("\n\n"))
-            }
-            result.append(paragraph.attributed)
-        }
-        return result
     }
 
     /// Decodes numeric (`&#65;`, `&#x41;`) and the named entities above. Anything else stays as written.

@@ -159,20 +159,17 @@ struct ListenMoreButton: View {
     let identifier: String
     let source: String
     let segments: [NarrationSegment]
-    var stopsOnDisappear = true
 
     init(
         title: String,
         identifier: String,
         source: String,
-        segments: [NarrationSegment],
-        stopsOnDisappear: Bool = true
+        segments: [NarrationSegment]
     ) {
         self.title = title
         self.identifier = identifier
         self.source = source
         self.segments = segments
-        self.stopsOnDisappear = stopsOnDisappear
     }
 
     var body: some View {
@@ -181,8 +178,7 @@ struct ListenMoreButton: View {
                 title: title,
                 source: source,
                 segments: segments,
-                inlineControls: true,
-                stopsOnDisappear: stopsOnDisappear
+                inlineControls: true
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)

@@ -54,7 +54,16 @@ struct HifzAyahText: View {
             .environment(\.layoutDirection, .rightToLeft)
             .quranSpeechLanguage("ar")
             .transaction { $0.animation = nil }
-            .modifier(HifzHiddenWordsLabel(hidden: hidden.count, total: words.count))
+            .accessibilityLabel(spokenLabel)
+    }
+
+    /// VoiceOver must not read words the screen covers, so any covered word replaces the whole
+    /// text with a count. Otherwise the stored text, in an Arabic voice.
+    private var spokenLabel: Text {
+        if hidden.isEmpty {
+            return ArabicSpeech.text([.arabic(words.text)])
+        }
+        return Text(verbatim: HifzText.hiddenLabel(hidden: hidden.count, of: words.count))
     }
 
     /// The stored string as an AttributedString with drawing attributes on whole word ranges.
@@ -88,21 +97,6 @@ struct HifzAyahText: View {
             }
         }
         return attributed
-    }
-}
-
-/// VoiceOver must not read words the screen covers.
-private struct HifzHiddenWordsLabel: ViewModifier {
-    let hidden: Int
-    let total: Int
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if hidden > 0 {
-            content.accessibilityLabel(Text(HifzText.hiddenLabel(hidden: hidden, of: total)))
-        } else {
-            content
-        }
     }
 }
 

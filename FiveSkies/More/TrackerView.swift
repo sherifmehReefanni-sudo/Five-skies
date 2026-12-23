@@ -59,6 +59,9 @@ struct TrackerView: View {
             revealed = true
             reload()
         }
+        .onBackupRestored {
+            reload()
+        }
         .sheet(isPresented: $showsPauseEditor) {
             PauseEditorView(today: today, calculator: calculator) { pause in
                 pauseStore.save(pause)
@@ -158,6 +161,8 @@ struct TrackerView: View {
                 .foregroundStyle(day.isToday ? MorePalette.gold : MorePalette.secondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                // Seven columns leave no room for more; each dot speaks its whole day.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.top, 4)
                 .padding(.bottom, 6)
                 .accessibilityHidden(true)
@@ -219,7 +224,7 @@ struct TrackerView: View {
     }
 
     private func weekLegend(showsPaused: Bool, showsNotStarted: Bool) -> some View {
-        HStack(spacing: 12) {
+        FSAdaptiveStack(spacing: 12, stackedSpacing: 4) {
             legendItem("Prayed") {
                 Circle().fill(MorePalette.mint)
             }
@@ -239,8 +244,7 @@ struct TrackerView: View {
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(MorePalette.secondaryText)
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .fsOneLine(minimumScale: 0.75)
         .accessibilityHidden(true)
     }
 
@@ -258,30 +262,27 @@ struct TrackerView: View {
         let totals = history.perPrayerTotals()
         let full = history.fullDayCount
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text("Prayers marked")
                     .font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 Text(sinceText)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fsOneLine(minimumScale: 0.8)
             }
-            HStack(spacing: 0) {
+            FSAdaptiveStack(spacing: 0, stackedAlignment: .center, stackedSpacing: 12) {
                 ForEach(Prayer.allCases) { prayer in
                     VStack(spacing: 2) {
                         Text(verbatim: String(totals[prayer] ?? 0))
                             .font(.title2.weight(.black))
                             .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                            .fsOneLine(minimumScale: 0.6)
                         Text(prayer.displayName)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(MorePalette.secondaryText)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .fsOneLine()
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
@@ -441,11 +442,11 @@ struct TrackerView: View {
 
     private var fastingCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text(fasting.isRamadan ? "Ramadan fasts" : "Voluntary fasts")
                     .font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 Text(verbatim: fasting.count == 1 ? "1 logged" : "\(fasting.count) logged")
                     .font(.subheadline.weight(.heavy))
                     .foregroundStyle(MorePalette.mint)

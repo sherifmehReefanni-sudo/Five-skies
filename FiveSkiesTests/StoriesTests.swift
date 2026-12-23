@@ -443,29 +443,29 @@ final class StoriesTests: XCTestCase {
     @MainActor
     func testReadingProgressAndMarkAsRead() {
         let store = makeStore(fetcher: nil)
-        XCTAssertEqual(store.progress(collection: "prophets", story: "item-one"), StoryProgress(furthestSection: nil, isRead: false))
+        XCTAssertEqual(store.progress(collection: "prophets", story: "item-one", sectionCount: 4), StoryProgress(furthestSection: nil, isRead: false))
 
-        store.noteReached(section: 1, collection: "prophets", story: "item-one")
-        store.noteReached(section: 0, collection: "prophets", story: "item-one")
-        var progress = store.progress(collection: "prophets", story: "item-one")
+        store.noteReached(section: 1, sectionCount: 4, collection: "prophets", story: "item-one")
+        store.noteReached(section: 0, sectionCount: 4, collection: "prophets", story: "item-one")
+        var progress = store.progress(collection: "prophets", story: "item-one", sectionCount: 4)
         XCTAssertEqual(progress.furthestSection, 1, "never moves backwards")
         XCTAssertEqual(progress.fraction(sectionCount: 4), 0.5, accuracy: 0.0001)
         XCTAssertEqual(StoryReaderView.resumeSection(progress: progress, sectionCount: 4), 1)
         XCTAssertNil(StoryReaderView.resumeSection(progress: progress, sectionCount: 1), "past the end")
 
         store.setRead(true, collection: "prophets", story: "item-one")
-        progress = store.progress(collection: "prophets", story: "item-one")
+        progress = store.progress(collection: "prophets", story: "item-one", sectionCount: 4)
         XCTAssertTrue(progress.isRead)
         XCTAssertEqual(progress.fraction(sectionCount: 4), 1)
         XCTAssertNil(StoryReaderView.resumeSection(progress: progress, sectionCount: 4))
 
         // Kept across launches, on this device only.
         let again = makeStore(fetcher: nil)
-        XCTAssertTrue(again.progress(collection: "prophets", story: "item-one").isRead)
-        XCTAssertFalse(again.progress(collection: "howto", story: "item-one").isRead, "keys include the collection")
+        XCTAssertTrue(again.progress(collection: "prophets", story: "item-one", sectionCount: 4).isRead)
+        XCTAssertFalse(again.progress(collection: "howto", story: "item-one", sectionCount: 4).isRead, "keys include the collection")
 
         again.setRead(false, collection: "prophets", story: "item-one")
-        XCTAssertEqual(again.progress(collection: "prophets", story: "item-one"), StoryProgress(furthestSection: nil, isRead: false))
+        XCTAssertEqual(again.progress(collection: "prophets", story: "item-one", sectionCount: 4), StoryProgress(furthestSection: nil, isRead: false))
         XCTAssertEqual(StoriesRules.storyKey(collection: "prophets", story: "item-one"), "prophets/item-one")
     }
 

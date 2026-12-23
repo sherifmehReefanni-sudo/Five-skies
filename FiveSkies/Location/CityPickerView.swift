@@ -20,6 +20,13 @@ enum PlaceStatusText {
     static let makkahNote = "No place is set, so these are Makkah times. Choose your city or allow location."
     static let lastKnownNote = "Location is off. Times are for the last place this iPhone reported. Choose your city if you have moved."
 
+    /// Shown while alerts wait for a new location after the phone changed clocks.
+    static let movedNote = "Your iPhone's clock has changed and your new location is not known yet. New alerts wait for it. Choose your city in Settings to set them now."
+
+    /// Shown on Today when the first location has not arrived: the times are Makkah's, and no alert
+    /// is planned for them.
+    static let noAlertsYetNote = "Your location is not known yet, so prayer alerts are not set for where you are. Tap the place above to try again, or choose your city in Settings."
+
     /// Shown while a chosen city's own time zone is not known, naming the zone in use.
     static func zoneNote(deviceZone: TimeZone) -> String {
         "The time zone of this city is not known yet. Times are shown on your iPhone's clock (\(deviceZone.identifier))."
@@ -47,7 +54,14 @@ enum PlaceStatusText {
     }
 
     /// The note under the row, or nil when nothing needs saying.
-    static func note(source: PlaceSource, hasPassedPlace: Bool, isAwaitingFix: Bool, permissionRefused: Bool) -> String? {
+    static func note(
+        source: PlaceSource,
+        hasPassedPlace: Bool,
+        isAwaitingFix: Bool,
+        permissionRefused: Bool,
+        isOnAnotherClock: Bool = false
+    ) -> String? {
+        if isOnAnotherClock { return movedNote }
         switch source {
         case .chosenCity, .device:
             return nil
@@ -180,13 +194,14 @@ struct CityPickerView: View {
 
     private var useMyLocationButton: some View {
         Button {
-            let refused = location.permissionRefused
-            location.useDeviceLocation()
-            if refused {
+            if location.permissionRefused {
+                // The place in use stays until location is allowed; then this row says
+                // "Use my location".
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     openURL(url)
                 }
             } else {
+                location.useDeviceLocation()
                 dismiss()
             }
         } label: {
@@ -201,7 +216,7 @@ struct CityPickerView: View {
                     .foregroundStyle(FSColor.text)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                if !location.usesChosenCity, !location.showsMakkahDefault {
+                if !location.usesChosenCity, !location.showsMakkahDefault, !location.permissionRefused {
                     Image(systemName: "checkmark")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(FSColor.accent)
@@ -254,6 +269,7 @@ struct CityPickerView: View {
             .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("cityRow-\(index)")
     }
 
@@ -265,5 +281,29 @@ struct CityPickerView: View {
             .padding(.horizontal, 4)
             .padding(.top, 4)
             .accessibilityIdentifier("citySearchMessage")
+    }
+}
+
+/// The city picker on its own, for the location pill on Today and Qibla: its own navigation
+/// bar with Done, and its own provider (every provider follows a choice through the store).
+struct CityPickerSheet: View {
+    @StateObject private var location = LocationProvider()
+    @Environment(\.dismiss) private var dismiss
+
+    init() {}
+
+    var body: some View {
+        NavigationStack {
+            CityPickerView(location: location)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") {
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("cityPickerDone")
+                    }
+                }
+        }
+        .tint(FSColor.accent)
     }
 }

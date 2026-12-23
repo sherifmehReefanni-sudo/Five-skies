@@ -125,9 +125,13 @@ final class HifzUpgradeTests: XCTestCase {
             XCTAssertEqual(level.hiddenWords(wordCount: 0), [])
             XCTAssertEqual(level.hiddenWords(wordCount: -1), [])
         }
-        XCTAssertEqual(HifzHideLevel.everySecond.hiddenWords(wordCount: 1), [])
-        XCTAssertEqual(HifzHideLevel.firstWordOnly.hiddenWords(wordCount: 1), [])
+        // One word: any level but "All" covers it, or the whole ayah would show.
+        XCTAssertEqual(HifzHideLevel.showAll.hiddenWords(wordCount: 1), [])
+        XCTAssertEqual(HifzHideLevel.everySecond.hiddenWords(wordCount: 1), [0])
+        XCTAssertEqual(HifzHideLevel.firstWordOnly.hiddenWords(wordCount: 1), [0])
         XCTAssertEqual(HifzHideLevel.hideAll.hiddenWords(wordCount: 1), [0])
+        XCTAssertEqual(HifzHideLevel.everySecond.hiddenWords(wordCount: 2), [1])
+        XCTAssertEqual(HifzHideLevel.firstWordOnly.hiddenWords(wordCount: 2), [1])
     }
 
     func testLevelsGetHarderInOrder() {
@@ -234,8 +238,6 @@ final class HifzUpgradeTests: XCTestCase {
         for step in long {
             XCTAssertLessThanOrEqual(step.ayahs.count, HifzSessionPlan.longestChain)
         }
-        XCTAssertEqual(HifzSessionPlan.learnedCount(before: 3, in: long), 2)
-        XCTAssertEqual(HifzSessionPlan.learnedCount(before: 0, in: long), 0)
     }
 
     // MARK: - Session length
@@ -330,7 +332,6 @@ final class HifzUpgradeTests: XCTestCase {
         XCTAssertEqual(summary.surahsCompleted, 1)
         XCTAssertEqual(summary.surahsStarted, 3)
         XCTAssertEqual(summary.juzStarted, 2)
-        XCTAssertEqual(summary.juzCompleted, 0)
         XCTAssertEqual(summary.streak, 2)
         XCTAssertEqual(summary.fraction, 4.0 / 9.0, accuracy: 0.0001)
     }
@@ -341,10 +342,6 @@ final class HifzUpgradeTests: XCTestCase {
         XCTAssertEqual(HifzProgressMath.fraction(known: 9, total: 7), 1)
         XCTAssertEqual(HifzProgressMath.fraction(known: -2, total: 7), 0)
         XCTAssertEqual(HifzProgressMath.fraction(known: 7, total: 7), 1)
-        var full = HifzProgressSummary()
-        full.juzKnown = [4, 1]
-        full.juzSizes = [4, 2]
-        XCTAssertEqual(full.juzCompleted, 1)
     }
 
     // MARK: - Words on screen

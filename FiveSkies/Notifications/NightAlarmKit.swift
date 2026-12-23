@@ -21,20 +21,29 @@ enum NightAlarmBridge {
     }
 
     /// Makes this app's AlarmKit alarms match `alarms`. When `enabled` is false, cancels ours.
-    /// Returns true when AlarmKit now holds the night alarm, so no notification is needed.
+    /// Returns the plan ids of the nights AlarmKit now holds; the others need a notification.
     /// `isPrivate` (plan N6) titles the alarm "Alarm" instead of "Night alarm".
     @MainActor
-    static func sync(_ alarms: [PlannedNightAlarm], enabled: Bool, isPrivate: Bool = false) async -> Bool {
+    static func sync(_ alarms: [PlannedNightAlarm], enabled: Bool, isPrivate: Bool = false) async -> Set<String> {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             return await NightAlarmKitScheduler.sync(alarms, enabled: enabled, isPrivate: isPrivate)
         }
         #endif
-        return false
+        return []
     }
 }
 
 #if canImport(AlarmKit)
+@available(iOS 26.0, *)
+extension Alarm {
+    /// True while the alarm is sounding.
+    var isRinging: Bool {
+        if case .alerting = state { return true }
+        return false
+    }
+}
+
 /// No extra data; AlarmKit requires a metadata type.
 @available(iOS 26.0, *)
 struct NightAlarmMetadata: AlarmMetadata {}
@@ -44,6 +53,8 @@ enum NightAlarmKitScheduler {
     /// Our alarm ids share this prefix; the rest of the id is the ring day as digits,
     /// so the same night always gets the same id.
     static let idPrefix = "5E7A1A40-0000-4000-8000-"
+    /// UserDefaults key: what each night alarm on the phone was made from (id to signature).
+    static let signaturesKey = "nightAlarm.scheduledSignatures"
 
     /// A stable id for an alarm, from its "night-yyyy-MM-dd" plan id.
     static func alarmID(for alarm: PlannedNightAlarm) -> UUID? {
@@ -70,44 +81,37 @@ enum NightAlarmKitScheduler {
     }
 
     @MainActor
-    static func sync(_ alarms: [PlannedNightAlarm], enabled: Bool, isPrivate: Bool) async -> Bool {
-        let manager = AlarmManager.shared
-        let state = manager.authorizationState
+    static func sync(_ alarms: [PlannedNightAlarm], enabled: Bool, isPrivate: Bool) async -> Set<String> {
+        let state = AlarmManager.shared.authorizationState
         // Never asked: nothing of ours can exist, and asking happens only from settings.
-        if state == .notDetermined { return false }
+        if state == .notDetermined { return [] }
 
-        let existing = ((try? manager.alarms) ?? []).filter { isOurs($0.id) }
-        guard enabled, state == .authorized else {
-            for alarm in existing {
-                try? manager.cancel(id: alarm.id)
-            }
-            return false
-        }
-
-        // Leave an alarm that is ringing right now alone; replace the rest.
-        var ringing: Set<UUID> = []
-        for alarm in existing {
-            if case .alerting = alarm.state {
-                ringing.insert(alarm.id)
-            } else {
-                try? manager.cancel(id: alarm.id)
-            }
-        }
-
+        var items: [UUID: PlannedNightAlarm] = [:]
+        var wanted: [WantedAlarm] = []
         for item in alarms {
-            guard let id = alarmID(for: item), !ringing.contains(id) else { continue }
-            do {
-                _ = try await manager.schedule(id: id, configuration: configuration(for: item, isPrivate: isPrivate))
-            } catch {
-                // Fall back to notifications rather than leave a half-made set.
-                let current = ((try? manager.alarms) ?? []).filter { isOurs($0.id) }
-                for alarm in current where !ringing.contains(alarm.id) {
-                    try? manager.cancel(id: alarm.id)
-                }
-                return false
-            }
+            guard let id = alarmID(for: item) else { continue }
+            items[id] = item
+            wanted.append(WantedAlarm(id: id, signature: NightAlarmPlan.signature(for: item, isPrivate: isPrivate)))
         }
-        return true
+        let planned = items
+        let book = AlarmBook(
+            entries: {
+                ((try? AlarmManager.shared.alarms) ?? [])
+                    .filter { isOurs($0.id) }
+                    .map { AlarmBook.Entry(id: $0.id, isRinging: $0.isRinging) }
+            },
+            cancel: { try? AlarmManager.shared.cancel(id: $0) },
+            add: { id in
+                guard let item = planned[id] else { return }
+                _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration(for: item, isPrivate: isPrivate))
+            }
+        )
+        guard enabled, state == .authorized else {
+            AlarmKeeper.clear(book, defaults: .standard, signaturesKey: signaturesKey)
+            return []
+        }
+        let held = await AlarmKeeper.sync(wanted, in: book, defaults: .standard, signaturesKey: signaturesKey)
+        return Set(held.compactMap { planned[$0]?.id })
     }
 
     private static func configuration(for item: PlannedNightAlarm, isPrivate: Bool) -> AlarmManager.AlarmConfiguration<NightAlarmMetadata> {

@@ -163,6 +163,7 @@ struct HadithDetailView: View {
         if requestedNumber != nil, let book = HadithShare.book(of: hadith), let bookNumber = book.bookNumber {
             NavigationLink {
                 HadithBookView(provider: provider, collection: collection, collectionTitle: collectionTitle, book: book)
+                    .miniPlayer()
             } label: {
                 HadithRowLabel(title: "Open Book \(bookNumber)", detail: nil)
             }
@@ -175,9 +176,8 @@ struct HadithDetailView: View {
     private func arabicBlock(_ arabic: HadithText) -> some View {
         let gradeLines = HadithGradeText.arabicLines(arabic.grades)
         if let text = arabic.body, !text.isEmpty {
-            HadithMarkupText(html: text, font: .system(size: arabicSize), lineSpacing: 10, rightToLeft: true)
+            HadithMarkupText(html: text, font: .system(size: arabicSize), lineSpacing: 10, isArabic: true)
                 .foregroundStyle(FSColor.arabic)
-                .quranSpeechLanguage("ar")
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .moreGlass(.dark, cornerRadius: 20)
@@ -192,10 +192,10 @@ struct HadithDetailView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .hadithArabicSpeech(line)
                 }
             }
             .environment(\.layoutDirection, .rightToLeft)
-            .quranSpeechLanguage("ar")
             .accessibilityIdentifier("hadithArabicGrade")
         }
     }
@@ -228,8 +228,7 @@ struct HadithDetailView: View {
         NarrationListenControl(
             title: "Listen in English",
             source: NarrationText.hadithSourceID(collection: collection, number: requestedNumber, urn: english.urn),
-            segments: NarrationText.hadithSegments(englishHTML: english.body, isHisn: false),
-            stopsOnDisappear: true
+            segments: NarrationText.hadithSegments(englishHTML: english.body, isHisn: false)
         )
     }
 

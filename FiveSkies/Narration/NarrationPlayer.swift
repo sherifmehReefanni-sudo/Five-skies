@@ -48,7 +48,7 @@ enum NarrationSpeed: String, CaseIterable, Equatable, Sendable {
 }
 
 /// The voice itself. `LiveNarrationEngine` speaks with AVSpeechSynthesizer;
-/// `SilentNarrationEngine` makes no sound (unit tests and `-FSFakeListen`).
+/// `SilentNarrationEngine` (debug builds only) makes no sound (unit tests and `-FSFakeListen`).
 @MainActor
 protocol NarrationSpeechEngine: AnyObject {
     /// Called once when a segment ends by itself. Never called for a segment that was stopped.
@@ -61,12 +61,10 @@ protocol NarrationSpeechEngine: AnyObject {
     func resume()
     /// Stops at once. Safe to call when nothing is being read.
     func stop()
-    /// Lets other apps' audio come back. Called only when the recitation is not using the session.
-    func releaseSession()
 }
 
 /// Reads with AVSpeechSynthesizer on the device. No network and no stored audio.
-/// Uses the app's audio session the way `LiveListenSystem` does (`.playback`, `.spokenAudio`).
+/// Uses the app's audio session, which `AudioCoordinator` has set up before anything is read.
 @MainActor
 final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthesizerDelegate {
     /// The same calm pace as the Quran meaning reader.
@@ -82,6 +80,8 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
     private var currentID: ObjectIdentifier?
     /// Kept so the identifier above stays unique while it is read.
     private var current: AVSpeechUtterance?
+    /// Ends a part that iOS accepted but never started, so a story cannot hang on it.
+    private var startWatch: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -101,10 +101,6 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
         guard let voice = chosen ?? LiveMeaningSpeaker.englishVoice() else { return false }
         guard ListenMeaningText.isEnglish(voice.language) else { return false }
 
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio)
-        try? session.setActive(true)
-
         let utterance = AVSpeechUtterance(string: segment.text)
         utterance.voice = voice
         utterance.rate = speed.rate(
@@ -121,8 +117,14 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
             utterance.postUtteranceDelay = Self.paragraphPause
         }
         current = utterance
-        currentID = ObjectIdentifier(utterance)
+        let id = ObjectIdentifier(utterance)
+        currentID = id
         synthesizer.speak(utterance)
+        startWatch = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(ListenMeaningText.appleStartLimit * 1_000_000_000))
+            guard !Task.isCancelled, let self, !self.synthesizer.isPaused else { return }
+            self.finished(id)
+        }
         return true
     }
 
@@ -139,15 +141,19 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
     }
 
     func stop() {
-        currentID = nil
-        current = nil
+        endPart()
         if synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
         }
     }
 
-    func releaseSession() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, id == self.currentID else { return }
+            self.startWatch?.cancel()
+            self.startWatch = nil
+        }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
@@ -157,15 +163,31 @@ final class LiveNarrationEngine: NSObject, NarrationSpeechEngine, AVSpeechSynthe
         }
     }
 
+    /// Cancelled by iOS: goes on instead of waiting for ever. A stop asked for here has cleared
+    /// `currentID` first, so it is not counted.
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            self?.finished(id)
+        }
+    }
+
     private func finished(_ id: ObjectIdentifier) {
         guard id == currentID else { return }
+        endPart()
+        onFinish?()
+    }
+
+    private func endPart() {
+        startWatch?.cancel()
+        startWatch = nil
         currentID = nil
         current = nil
-        onFinish?()
     }
 }
 
-/// Silent: records what it was asked to read. Tests end a segment with `finish()`.
+#if DEBUG
+/// Debug builds only. Silent: records what it was asked to read. Tests end a segment with `finish()`.
 /// With `finishesAfter` (used under `-FSFakeListen`) a segment ends by itself after that many seconds.
 @MainActor
 final class SilentNarrationEngine: NarrationSpeechEngine {
@@ -181,7 +203,6 @@ final class SilentNarrationEngine: NarrationSpeechEngine {
     private(set) var isSpeaking = false
     private(set) var isPaused = false
     private(set) var stopCount = 0
-    private(set) var releaseCount = 0
 
     private let finishesAfter: Double?
     private var generation = 0
@@ -222,10 +243,6 @@ final class SilentNarrationEngine: NarrationSpeechEngine {
         isPaused = false
     }
 
-    func releaseSession() {
-        releaseCount += 1
-    }
-
     /// Ends the current segment as if the voice had finished it.
     func finish() {
         guard isSpeaking else { return }
@@ -234,15 +251,15 @@ final class SilentNarrationEngine: NarrationSpeechEngine {
         onFinish?()
     }
 }
+#endif
 
 /// The one narrator for the app: reads a list of segments in order, in English, on the device.
 /// Stories, hadith and adhkar screens all use `NarrationPlayer.shared`.
 /// It reads with the Five Skies voice. While that voice is not downloaded, or cannot run, the
 /// best English voice of the iPhone reads instead: nobody chooses that voice, and the screen
 /// says so in one line (`NarrationFallback`).
-/// It never plays over the Quran recitation: starting narration pauses the recitation, and the
-/// recitation starting stops narration (see `attach(recitation:)`).
-/// No lock screen controls: when the app goes to the background narration pauses.
+/// It never plays over another sound, and it goes on with the phone locked:
+/// `NarrationBackgroundBridge` asks `AudioCoordinator` for the sound before anything is read.
 @MainActor
 final class NarrationPlayer: ObservableObject {
     enum State: Equatable, Sendable {
@@ -254,20 +271,21 @@ final class NarrationPlayer: ObservableObject {
     /// A neutral sentence for trying a voice. Never religious text.
     static let sampleSentence = "This is how this voice sounds."
     static let noVoiceMessage = "No English voice is installed on this iPhone."
+    static let soundBusyMessage = "The sound is in use right now. Try again in a moment."
 
     /// The one narrator the app uses: silent under `-FSFakeListen`, the device voice otherwise.
     static let shared: NarrationPlayer = {
         let player = NarrationPlayer.live()
-        if !ListenLaunch.usesFakes(processInfo: .processInfo) {
-            NarrationBackgroundBridge.install(on: player)
-        }
+        NarrationBackgroundBridge.install(on: player)
         return player
     }()
 
     static func live(processInfo: ProcessInfo = .processInfo) -> NarrationPlayer {
+        #if DEBUG
         if ListenLaunch.usesFakes(processInfo: processInfo) {
             return NarrationPlayer(engine: SilentNarrationEngine(finishesAfter: 3))
         }
+        #endif
         guard StudioVoiceSupport.isBuiltIn else {
             return NarrationPlayer(engine: LiveNarrationEngine(), observesSystem: true)
         }
@@ -329,9 +347,10 @@ final class NarrationPlayer: ObservableObject {
     private var restartsOnResume = false
     /// Set when a segment ended while paused, so resume moves on.
     private var finishedWhilePaused = false
-    private weak var recitation: ListenPlayer?
-    private var recitationWatch: AnyCancellable?
+    /// Asks for the sound before anything is read. False means not now. Set by the bridge.
+    var claimsSound: (@MainActor () -> Bool)?
     private var observers: [NSObjectProtocol] = []
+    private var restoreObserver: AnyCancellable?
 
     init(
         engine: NarrationSpeechEngine,
@@ -358,6 +377,22 @@ final class NarrationPlayer: ObservableObject {
         if observesSystem {
             addSystemObservers()
         }
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reloadChoices()
+        }
+    }
+
+    /// A backup was restored: the restored speed replaces the one in memory.
+    private func reloadChoices() {
+        NarrationVoice.migrateSavedChoice(in: defaults)
+        let restored = NarrationSpeed.saved(in: defaults)
+        guard restored != speed else { return }
+        speed = restored
+        restartCurrentSegment()
+    }
+
+    private func mayStart() -> Bool {
+        claimsSound?() ?? true
     }
 
     // MARK: - What the screens read
@@ -420,7 +455,11 @@ final class NarrationPlayer: ObservableObject {
             notice = Self.noVoiceMessage
             return
         }
-        pauseRecitation()
+        guard mayStart() else {
+            clear()
+            notice = Self.soundBusyMessage
+            return
+        }
         sourceID = source
         segments = newSegments
         index = min(max(0, startAt), newSegments.count - 1)
@@ -439,7 +478,7 @@ final class NarrationPlayer: ObservableObject {
     func resume() {
         guard state == .paused else { return }
         endSample()
-        pauseRecitation()
+        guard mayStart() else { return }
         state = .playing
         if finishedWhilePaused {
             finishedWhilePaused = false
@@ -466,19 +505,21 @@ final class NarrationPlayer: ObservableObject {
     func skip() {
         guard state != .idle else { return }
         endSample()
+        if state == .paused {
+            guard mayStart() else { return }
+            state = .playing
+        }
         engine.stop()
         finishedWhilePaused = false
         restartsOnResume = false
-        if state == .paused {
-            pauseRecitation()
-            state = .playing
-        }
         advance()
     }
 
     /// Stops and forgets what was being read.
     func stop() {
-        stop(releasesSession: true)
+        endSample()
+        engine.stop()
+        clear()
     }
 
     /// Stops only if `source` is the one being read (a screen going away).
@@ -518,19 +559,18 @@ final class NarrationPlayer: ObservableObject {
             engine.stop()
             restartsOnResume = !finishedWhilePaused
         }
-        pauseRecitation()
+        guard mayStart() else { return }
         let sample = NarrationSegment(id: "narrationSample", text: Self.sampleSentence, kind: .paragraph)
         if engine.speak(sample, voiceIdentifier: voiceIdentifier, speed: .normal) {
             samplingVoiceID = voiceIdentifier
+        } else {
+            // Said again although it has not changed: whoever gave us the sound takes it back.
+            samplingVoiceID = nil
         }
     }
 
     func stopSample() {
-        let wasSampling = samplingVoiceID != nil
         endSample()
-        if wasSampling, state == .idle, !recitationIsBusy {
-            engine.releaseSession()
-        }
     }
 
     // MARK: - Studio voice
@@ -557,42 +597,6 @@ final class NarrationPlayer: ObservableObject {
         objectWillChange.send()
     }
 
-    // MARK: - Quran recitation
-
-    /// Links the recitation player so the two never play together. Safe to call again.
-    func attach(recitation player: ListenPlayer) {
-        guard recitation !== player else { return }
-        recitation = player
-        NarrationBackgroundBridge.installed?.attach(recitation: player)
-        recitationWatch = player.objectWillChange.sink { [weak self] _ in
-            // The change has not happened yet: look after it has.
-            Task { @MainActor [weak self] in
-                self?.recitationChanged()
-            }
-        }
-    }
-
-    private var recitationIsBusy: Bool {
-        guard let recitation else { return false }
-        return recitation.state == .playing || recitation.state == .loading
-    }
-
-    private func pauseRecitation() {
-        guard let recitation, recitationIsBusy else { return }
-        recitation.pause()
-    }
-
-    /// The recitation started while the voice was reading: the voice gives way.
-    private func recitationChanged() {
-        guard recitationIsBusy else { return }
-        if samplingVoiceID != nil {
-            endSample()
-        }
-        if state != .idle {
-            stop(releasesSession: false)
-        }
-    }
-
     // MARK: - Internals
 
     private func speakCurrent() {
@@ -604,7 +608,7 @@ final class NarrationPlayer: ObservableObject {
             if index + 1 >= segments.count { break }
             index += 1
         }
-        stop(releasesSession: true)
+        stop()
     }
 
     /// Called with the source id when a source has been read to its end (not when stopped by hand).
@@ -616,7 +620,7 @@ final class NarrationPlayer: ObservableObject {
             speakCurrent()
         } else {
             let finished = sourceID
-            stop(releasesSession: true)
+            stop()
             if let finished { onSourceFinished?(finished) }
         }
     }
@@ -624,9 +628,6 @@ final class NarrationPlayer: ObservableObject {
     private func segmentFinished() {
         if samplingVoiceID != nil {
             samplingVoiceID = nil
-            if state == .idle, !recitationIsBusy {
-                engine.releaseSession()
-            }
             return
         }
         switch state {
@@ -659,16 +660,6 @@ final class NarrationPlayer: ObservableObject {
         engine.stop()
     }
 
-    private func stop(releasesSession: Bool) {
-        let wasActive = state != .idle || samplingVoiceID != nil
-        samplingVoiceID = nil
-        engine.stop()
-        clear()
-        if wasActive, releasesSession, !recitationIsBusy {
-            engine.releaseSession()
-        }
-    }
-
     private func clear() {
         state = .idle
         sourceID = nil
@@ -680,7 +671,7 @@ final class NarrationPlayer: ObservableObject {
 
     // MARK: - System
 
-    /// A phone call or another app took the sound: pause, and read the segment again on resume.
+    /// Something else took the sound: pause, and read the segment again on resume.
     func interrupted() {
         endSample()
         guard state == .playing else { return }
@@ -691,20 +682,6 @@ final class NarrationPlayer: ObservableObject {
 
     private func addSystemObservers() {
         let center = NotificationCenter.default
-        observers.append(center.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            queue: .main
-        ) { [weak self] note in
-            let typeValue = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            MainActor.assumeIsolated {
-                guard let typeValue,
-                      let type = AVAudioSession.InterruptionType(rawValue: typeValue),
-                      type == .began
-                else { return }
-                self?.interrupted()
-            }
-        })
         observers.append(center.addObserver(
             forName: UIApplication.willEnterForegroundNotification,
             object: nil,

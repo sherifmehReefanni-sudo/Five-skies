@@ -852,33 +852,33 @@ Still open: Fajr adhan file (Reef reruns `19_Get_Adhan.bat`), memorization diff 
 
 Reef asked for one handoff covering the Opus phase and the Fable phase, to run a full revamp on Opus with parallel teams. It is `docs/REVAMP_HANDOFF.md`: goal, state, everything never finished, team ownership, what goes ahead and what stops, decisions to ask him once. Nothing else changed. No commits were made between Dec 3 and today; build 24 is still the latest. Start there.
 
-## Revamp PAUSED mid round 0 (Dec 23, 2026, 08:10 ET, Opus). Reef paused it to save usage. START HERE.
+## Revamp round 0 (Dec 23, 2026, Opus). Fixes and leftovers. START HERE.
 
-State: `main` has no app changes since build 24. All round 0 code is on branch `revamp-r0-wip`: 160 or so files, HALF FINISHED. It passes a syntax check only. Never compiled with SwiftUI, never tested, not reviewed. Do not merge or ship it as it is.
+Bottom line: the "must fix or verify first" list in `docs/REVAMP_HANDOFF.md` section 4 is closed in code, except the items under Open. CI green on 87078d6 with Xcode 26.3 and iOS 26.2: 1,654 unit tests, 51 UI tests. One small commit followed it. Every area was built by one agent and rejected or passed by another. Nothing of this round has been confirmed on Reef's phone yet.
 
-Reef's answers (do not ask again):
-1. Minimum iOS is 18 (done in project.yml on the branch).
-2. Give page: add Doctors Without Borders USA, IRC, PCRF, Zakat Foundation of America. The other four stay out.
-3. Adhan: he does NOT want the Fouad Adan recording any more. No letter to that reciter. He wants several better quality options, or one we make ourselves. Not free to buy one.
-4. No work was done after Dec 3 outside this repo.
-5. AMJA: not now, he wants to keep building. Their online question page is down for a rebuild; the live routes are a phone hotline and a typed chat. A comparison of what AMJA already published with the app's values is on his PC (`amja-published.md`). The gate on outside testers stands.
+Reef's answers (do not ask again): minimum iOS 18. Give page gets Doctors Without Borders USA, IRC, PCRF and Zakat Foundation of America. No work was done elsewhere after Dec 3. AMJA is parked: he wants to keep building; the gate on outside testers stands. Adhan: he rejected Fouad Adan, then three free recordings by one amateur (Dec 23). Free recordings are exhausted and an AI adhan is advised against (`adhan-options.md` on his PC). He is open to paying a professional; a freelance reciter was suggested to him and he does the contacting, ordering and paying.
 
-Reports, the builders' brief and the guide text are on his PC in `ClaudeWork\FiveSkies\revamp-2026-12-23\`. Read BRIEF.md there first.
+What was built
+- Audio: one coordinator (`FiveSkies/Audio`) owns every sound, the session and the lock screen. Mini player above the tab bar on every tab: the system's bottom accessory on iOS 26.1 and later, an inset inside each stack before that. Story and hadith queues go on across screens, with "Up next".
+- Alerts: one writer. No more Makkah times when the first location is slow or fails. After a flight nothing moves until a real location is known; Today says so. A refused alarm no longer rings twice or leaves a prayer or night without anything. The Fouad Adan recording and the adhan sound test are gone; only the chime ships, and the screens say so.
+- Backup: restore reloads every running store, so memorization progress is no longer lost. Version 4, compressed, with a size limit.
+- Quran and Learn: VoiceOver reads Arabic as Arabic, meaning search waits and cancels, lists are lazy, one-word ayahs are hidden in memorization, the reader can never draw another surah's follow-along text.
+- Library: lazy hadith and dua lists with unique rows, tips heard from launch, guides say "5 of 14".
+- Motion: one policy (Reduce Motion, Low Power Mode, off screen, inactive), cheaper shadows, large text layouts, contrast fixes, nothing on Today overlaps in either skin.
+- Fakes are out of Release builds. Icon has dark and tinted versions.
+- CI: tests run on the newest Xcode and iOS, the look people really see, plus a Release build. GitHub was short of Mac machines on Dec 23: jobs were cancelled after 15 minutes without starting. Just run them again.
 
-Round 0, by builder (each owns its own folders, see the brief):
-- Library (Hadith, Stories, Give, Tips, Glossary, Places): FINISHED, report `r0-library.md`. Not reviewed. Needs one launch hook in FiveSkiesApp.swift: `TipStore.shared.startListening()` right after `AdhanAlarmRouter.shared.install(launch: launch)`.
-- Quran and Learn: code and a report (`r0-quran.md`) are there, but the agent was stopped while still running its checks. Needs the Quran text rule review (checkpoint 1).
-- Audio (new `FiveSkies/Audio/`, Listen, Narration): STOPPED MIDWAY. No report. The app-wide mini player and the coordinator exist but the app root is not wired.
-- Alerts, Settings, Trust: STOPPED MIDWAY. No report. Fouad Adan and the adhan sound test are removed; the backup restore fix is part done.
-- Motion, battery, accessibility (Today, App, Design, More and others): STOPPED MIDWAY. No report.
-- Better adhan research: STOPPED, nothing written.
-- Lead: icon dark and tinted versions done.
+What the checkers rejected, all fixed and checked again: repeated row ids that could mix up hadith rows; a lost tip thank you; the daily reminder not coming back after a restore; seven alert faults (above); five audio faults, among them sound with no stop button; five motion and contrast faults; 18 faults in the reshaped guides.
 
-Independent checks done:
-- Memorization (`review-hifz.md`): hidden words never alter the stored Quran text: PASS. It found real bugs, the worst being that Restore from backup can lose memorization progress when the app stays open. The fixes were handed to the Quran, alerts and audio builders; confirm each one.
-- How-to guides, one step per card (`stories_2026-12-23b.json`): rejected once, fixed, then PASSED. NOT deployed. Deploy only together with an app build that has the new "5 of 14" card label. Two wording points wait for Reef or a scholar (S5 and C6 in `check-guides.md`).
+Needs Fable review before release (checkpoint 1). A separate verifier ran the real drawing code over all 6,236 ayahs with no character changed. Files: `Quran/SurahReaderView.swift` (`ReaderAyahText`), `Translations/ArabicSpeech.swift`, `Learn/Memorize/Hifz*.swift`.
 
-Found: the cloud tests ran on an iOS 18 simulator while the app is used on newer iOS, so the screenshots never showed the look he sees. Branch `revamp-ci` moves tests to the newest Xcode and iOS and adds a Release build. Run 51338164028 was still going at the pause: check it first.
+Known gaps
+- After landing, if the app is opened before the iPhone changes its own clock and then closed, alerts are hours off until it is opened again.
+- Chime alarms are fixed moments: after a flight they ring at the old city's times until the app is opened (AlarmKit has no dated wall clock alarm).
+- iOS 18 to 26.0 is not seen in CI. PCRF opened as its donation page; Zakat Foundation and USA for UNHCR links were not confirmed.
+- Light skin, Today: the clock and battery at the top are dark on a dark sky at night. Goes into round 1.
 
-To resume, in order: (1) read run 51338164028; (2) finish the three stopped builders and the Quran checks on `revamp-r0-wip`, one agent per folder set; (3) wire the hooks in FiveSkiesApp.swift; (4) a separate verifier per area; (5) CI, both skins; (6) TestFlight to Reef only; (7) deploy the guides; (8) restart the adhan research; then round 1.
-Moved from round 0 to round 2: glossary text out of Swift into the reviewed content file.
+Open
+- Now: Reef's phone checks (list in the round 0 report to him). Guides `stories_2026-12-23b.json` (passed by a checker) can be deployed with the first build that has the new card label.
+- Next: round 1 (teams A, B, D, G). The design direction is in `ROUND1.md` with the other notes on his PC, `ClaudeWork\FiveSkies\revamp-2026-12-23\`.
+- Later: glossary text out of Swift into the reviewed content file (round 2); two frozen-text wording points in the guides (S5 and C6 in `check-guides.md`).

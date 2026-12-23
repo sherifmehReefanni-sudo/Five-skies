@@ -157,8 +157,8 @@ struct HijriCalendarView: View {
                 VStack(spacing: 2) {
                     Text(math.hijriMonthTitle(for: adjusted(titleDate)))
                         .fsDisplayFont(size: 26, relativeTo: .title2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                        .fsOneLine(minimumScale: 0.6)
                         .accessibilityIdentifier("hijriMonthTitle")
                     Text(math.gregorianMonthTitle(for: monthStart))
                         .font(.footnote.weight(.semibold))
@@ -223,6 +223,8 @@ struct HijriCalendarView: View {
             ForEach(Array(symbols.enumerated()), id: \.offset) { item in
                 Text(item.element)
                     .font(.caption.weight(.heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(MorePalette.secondaryText)
                     .frame(maxWidth: .infinity)
             }
@@ -260,11 +262,12 @@ struct HijriCalendarView: View {
             .frame(width: 40, height: 46)
             .background(dayBackground(shape, isToday: isToday, isRamadan: isRamadan))
             .overlay(shape.strokeBorder(MorePalette.gold, lineWidth: isSelected && !isToday ? 1.5 : 0))
-            .shadow(color: isToday ? MorePalette.gold.opacity(0.4) : .clear, radius: 10, y: 6)
             .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Seven columns leave no room for more. The card under the grid shows the date at full size.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel(Text(dayLabel(cell, hijriDay: hijriDay, cards: cards, isToday: isToday)))
         .accessibilityAddTraits(isSelected ? AccessibilityTraits.isSelected : AccessibilityTraits())
         .accessibilityIdentifier("hijriDay-\(cell.gregorianDay)")
@@ -273,7 +276,7 @@ struct HijriCalendarView: View {
     @ViewBuilder
     private func dayBackground(_ shape: RoundedRectangle, isToday: Bool, isRamadan: Bool) -> some View {
         if isToday {
-            shape.fill(MorePalette.goldGradient)
+            shape.fsFill(MorePalette.goldGradient, shadow: MorePalette.gold.opacity(0.4), radius: 10, y: 6)
         } else if isRamadan {
             shape.fill(FSColor.emphasisFill)
         } else {
@@ -291,7 +294,7 @@ struct HijriCalendarView: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 14) {
+        FSAdaptiveStack(spacing: 14, stackedSpacing: 4) {
             legendItem("Today") {
                 RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.goldGradient)
             }
@@ -310,8 +313,7 @@ struct HijriCalendarView: View {
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(MorePalette.secondaryText)
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .fsOneLine(minimumScale: 0.75)
         .padding(.horizontal, 4)
         .padding(.top, 2)
         .accessibilityHidden(true)
@@ -333,6 +335,7 @@ struct HijriCalendarView: View {
         let hijriText = RamadanCalendar(timeZone: math.gregorian.timeZone).hijriDateText(for: adjusted(date))
         return VStack(alignment: .leading, spacing: 6) {
             MoreCaption(text: isToday ? "Today" : "Selected day")
+                .accessibilityAddTraits(.isHeader)
             Text(verbatim: hijriText)
                 .fsDisplayFont(size: 24, relativeTo: .title2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -383,16 +386,16 @@ struct HijriCalendarView: View {
                 Button {
                     selectedDate = row.date
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 10, stackedSpacing: 2) {
                         Image(systemName: row.card.symbol)
                             .font(.footnote.weight(.bold))
                             .foregroundStyle(MorePalette.gold)
-                            .frame(width: 22)
+                            .frame(minWidth: 22)
                             .accessibilityHidden(true)
                         Text(row.title)
                             .font(.subheadline.weight(.bold))
                             .multilineTextAlignment(.leading)
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 0)
                         Text(math.gregorianDayTitle(for: row.date))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(MorePalette.secondaryText)

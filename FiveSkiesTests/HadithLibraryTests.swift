@@ -97,18 +97,6 @@ final class HadithLibraryTests: XCTestCase {
         XCTAssertEqual(HadithLibraryText.reference(collectionTitle: "Sample Collection", number: "8 a"), "Sample Collection 8 a")
     }
 
-    func testSavedByCollection() {
-        let date = Date(timeIntervalSince1970: 1_800_000_000)
-        let all = [
-            HadithBookmark(collection: "bukhari", number: "1", collectionTitle: "One", savedAt: date),
-            HadithBookmark(collection: "muslim", number: "8 a", collectionTitle: "Two", savedAt: date),
-            HadithBookmark(collection: "bukhari", number: "3", collectionTitle: "One", savedAt: date),
-        ]
-        XCTAssertEqual(HadithLibraryText.saved(all, in: "bukhari").map(\.number), ["1", "3"])
-        XCTAssertEqual(HadithLibraryText.saved(all, in: "muslim").map(\.number), ["8 a"])
-        XCTAssertTrue(HadithLibraryText.saved(all, in: "hisn").isEmpty)
-    }
-
     // MARK: - Continue where you left off
 
     func testResumeIsKeptPerCollection() {
@@ -126,10 +114,6 @@ final class HadithLibraryTests: XCTestCase {
 
         let again = HadithResumeStore(defaults: defaults)
         XCTAssertEqual(again.resume(collection: "bukhari")?.number, "15", "a new store reads the same entry")
-
-        store.clear(collection: "bukhari")
-        XCTAssertNil(store.resume(collection: "bukhari"))
-        XCTAssertEqual(store.resume(collection: "muslim")?.number, "8 a")
     }
 
     func testResumeIgnoresOtherCollectionsAndOddNumbers() {

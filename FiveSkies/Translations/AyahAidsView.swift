@@ -57,6 +57,7 @@ struct QuranAyahWithAids: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
+                .arabicSpeech(ayah.displayText)
             AyahAidsView(sura: ayah.sura, ayah: ayah.number, lineLimit: lineLimit, showsNotice: showsNotice)
         }
     }

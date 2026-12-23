@@ -4,8 +4,8 @@ import Foundation
 /// Reads an ayah's English meaning aloud between ayahs (docs/LEARN_LISTEN_PLAN.md section 6:
 /// an English computer voice for English text only, never for any Arabic, Quran or dua).
 /// `LiveMeaningSpeaker` reads with the Five Skies voice when it is downloaded, otherwise
-/// with AVSpeechSynthesizer; `SimulatedMeaningSpeaker` is silent and is used in unit tests and
-/// under `-FSFakeListen`, so tests and screenshots never speak.
+/// with AVSpeechSynthesizer; `SimulatedMeaningSpeaker` (debug builds only) is silent and is used in
+/// unit tests and under `-FSFakeListen`, so tests and screenshots never speak.
 @MainActor
 protocol MeaningSpeaking: AnyObject {
     /// Starts reading `text`. Calls `completion` once when the reading ends by itself, or when
@@ -91,9 +91,8 @@ enum ListenMeaningText {
             .first
     }
 
-    /// "Device voice" hint for the Reading sheet, when only the compact voice is installed.
-    /// Path from Apple's iPhone support page "Adjust voice and speed for VoiceOver and Speak Screen".
-    static let betterVoiceHint = "For a more natural voice, download an Enhanced or Premium English voice in Settings > Accessibility > Spoken Content > Voices."
+    /// How long the Apple voice may take to start. It normally starts in well under a second.
+    static let appleStartLimit: TimeInterval = 6
 
     /// How long the studio voice may take for `text` (making the sound and playing it) before
     /// the Apple voice takes over, so a stuck model can never stall the recitation.
@@ -111,8 +110,8 @@ enum ListenMeaningText {
 /// The voice of the Quran meaning reader. It reads with the Five Skies voice when it is
 /// downloaded (the same rule as `NarrationPlayer`), and with the best Apple voice
 /// otherwise, or when the Five Skies voice is still loading or fails. Nobody chooses the Apple voice.
-/// It uses the app's audio session (`.playback`, `.spokenAudio`, set by `LiveListenSystem`) and
-/// never changes or releases it, so it keeps reading with the screen locked, like the recitation.
+/// It is a guest of the recitation (`AudioCoordinator.admits`): it uses the audio session the
+/// recitation holds and never takes the sound from it, so it keeps reading with the screen locked.
 @MainActor
 final class LiveMeaningSpeaker: MeaningSpeaking {
     /// A little slower than the system default.
@@ -120,16 +119,20 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
     static let pauseAround: TimeInterval = 0.3
 
     private let route: MeaningSpeaking
+    private let coordinator: AudioCoordinator
+    /// Changes on every `speak` and `stop`, so a late "not now" ending is dropped.
+    private var generation = 0
 
-    init() {
+    init(coordinator: AudioCoordinator? = nil) {
+        self.coordinator = coordinator ?? .shared
         let apple = AppleMeaningSpeaker()
         #if canImport(FluidAudio)
         let shared = StudioVoiceSupport.sharedSynthesizer
-        // The recitation player holds the audio session, so this engine leaves it alone.
+        // The narrator's engine frees the model when memory is short; this one shares that model.
         let studio = StudioVoiceEngine(
             synthesizer: shared,
             isInstalled: { StudioVoiceStore.shared.isReady },
-            managesAudioSession: false
+            unloadsOnMemoryWarning: false
         )
         route = StudioMeaningSpeaker(
             apple: apple,
@@ -141,7 +144,12 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
                 )
             },
             isWarm: { shared?.isWarm ?? false },
-            warmUp: { shared?.warmUp() }
+            warmUp: {
+                // Loading a model with the screen locked may be refused, and a refusal would count
+                // against the voice: it loads the next time the app is on the screen.
+                guard !StudioVoiceSupport.isInBackground else { return }
+                shared?.warmUp()
+            }
         )
         #else
         route = apple
@@ -151,10 +159,22 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
     /// The speech string gets the same cleaning as narration (`NarrationText.speechString`).
     /// The text on screen is never built from it.
     func speak(_ text: String, completion: @escaping @MainActor () -> Void) {
+        generation += 1
+        guard coordinator.admits(.meaning) else {
+            // Something else has the sound: say nothing over it.
+            route.stop()
+            let token = generation
+            Task { @MainActor [weak self] in
+                guard let self, self.generation == token else { return }
+                completion()
+            }
+            return
+        }
         route.speak(NarrationText.speechString(text), completion: completion)
     }
 
     func stop() {
+        generation += 1
         route.stop()
     }
 
@@ -168,12 +188,6 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
             return nil
         }
         return voices.first { $0.identifier == best.identifier }
-    }
-
-    /// True when the best English voice on the phone is only the compact one.
-    static func hasOnlyCompactEnglishVoice() -> Bool {
-        let best = ListenMeaningText.bestVoice(installedEnglishVoices().map(Self.candidate), preferred: Locale.preferredLanguages)
-        return (best?.qualityRank ?? 1) <= 1
     }
 
     private static func installedEnglishVoices() -> [AVSpeechSynthesisVoice] {
@@ -197,7 +211,7 @@ final class LiveMeaningSpeaker: MeaningSpeaking {
 
 /// Reads with AVSpeechSynthesizer in an English voice, at a calm pace.
 /// The completion is called once when the reading ends by itself, also when there was nothing
-/// to read or no voice, and never after `stop()`.
+/// to read, no voice, or iOS cut the reading short or never started it, and never after `stop()`.
 @MainActor
 final class AppleMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
@@ -207,6 +221,9 @@ final class AppleMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerD
     private var completion: (@MainActor () -> Void)?
     /// Changes on every `speak` and `stop`, so a late "nothing to read" ending is dropped.
     private var generation = 0
+    private var hasStarted = false
+    /// Ends a reading that iOS accepted but never started or never finished.
+    private var watch: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -233,13 +250,13 @@ final class AppleMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerD
         current = utterance
         currentID = ObjectIdentifier(utterance)
         synthesizer.speak(utterance)
+        startWatch(ObjectIdentifier(utterance), text)
     }
 
     func stop() {
         generation += 1
         completion = nil
-        currentID = nil
-        current = nil
+        endReading()
         if synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
         }
@@ -250,6 +267,45 @@ final class AppleMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerD
         Task { @MainActor [weak self] in
             self?.finished(id)
         }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            guard let self, id == self.currentID else { return }
+            self.hasStarted = true
+        }
+    }
+
+    /// Cancelled by iOS. A stop asked for here has cleared `currentID` first, so it is not counted.
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor [weak self] in
+            self?.finished(id)
+        }
+    }
+
+    private func startWatch(_ id: ObjectIdentifier, _ text: String) {
+        let limit = ListenMeaningText.studioStallLimit(for: text)
+        watch = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(ListenMeaningText.appleStartLimit * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.currentID == id else { return }
+            if self.hasStarted {
+                try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+                guard !Task.isCancelled, self.currentID == id else { return }
+            }
+            let completion = self.completion
+            self.stop()
+            completion?()
+        }
+    }
+
+    private func endReading() {
+        watch?.cancel()
+        watch = nil
+        hasStarted = false
+        currentID = nil
+        current = nil
     }
 
     private func nothingToRead(_ token: Int) {
@@ -263,8 +319,7 @@ final class AppleMeaningSpeaker: NSObject, MeaningSpeaking, AVSpeechSynthesizerD
         guard id == currentID, let completion else { return }
         generation += 1
         self.completion = nil
-        currentID = nil
-        current = nil
+        endReading()
         completion()
     }
 }
@@ -408,7 +463,8 @@ final class StudioMeaningSpeaker: MeaningSpeaking {
     }
 }
 
-/// Silent: records what it was asked to read. Tests end a reading with `finish()`.
+#if DEBUG
+/// Debug builds only. Silent: records what it was asked to read. Tests end a reading with `finish()`.
 /// With `finishesAfter` (used under `-FSFakeListen`) a reading ends by itself after that many
 /// seconds, so screenshots can show the meaning line without any sound.
 @MainActor
@@ -455,3 +511,4 @@ final class SimulatedMeaningSpeaker: MeaningSpeaking {
         completion()
     }
 }
+#endif

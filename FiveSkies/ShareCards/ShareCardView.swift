@@ -290,7 +290,11 @@ struct ShareCardView: View {
                 RoundedRectangle(cornerRadius: 22 * scale + 6, style: .continuous)
                     .strokeBorder(FSColor.hairline, lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(0.4), radius: 18, y: 12)
+            .background {
+                // Under the picture, so the shadow is not worked out from the whole card.
+                RoundedRectangle(cornerRadius: 22 * scale + 6, style: .continuous)
+                    .fsFill(Color.black, shadow: Color.black.opacity(0.4), radius: 18, y: 12)
+            }
             .frame(maxWidth: .infinity, minHeight: height)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Card preview, \(reference)"))
@@ -338,6 +342,7 @@ struct ShareCardView: View {
     private var swatches: some View {
         VStack(alignment: .leading, spacing: 8) {
             MoreCaption(text: "Sky")
+                .accessibilityAddTraits(.isHeader)
             HStack(spacing: 12) {
                 ForEach(Prayer.allCases) { prayer in
                     let selected = prayer == sky
@@ -370,7 +375,8 @@ struct ShareCardView: View {
     private var formats: some View {
         VStack(alignment: .leading, spacing: 8) {
             MoreCaption(text: "Format")
-            HStack(spacing: 8) {
+                .accessibilityAddTraits(.isHeader)
+            FSAdaptiveStack(spacing: 8) {
                 ForEach(ShareCardFormat.allCases) { item in
                     let selected = item == format
                     Button {

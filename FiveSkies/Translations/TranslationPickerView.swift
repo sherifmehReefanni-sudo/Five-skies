@@ -69,8 +69,12 @@ struct TranslationPickerView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(verbatim: text)
                             .foregroundStyle(MorePalette.secondaryText)
-                        Button("Retry") {
+                        Button {
                             Task { await translations.loadCatalog(force: true) }
+                        } label: {
+                            Text("Retry")
+                                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
                         .font(.headline)
@@ -143,6 +147,7 @@ struct TranslationPickerView: View {
                         .accessibilityHidden(true)
                 }
             }
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -222,8 +227,12 @@ private struct TranslationRow: View {
                     Text(verbatim: text)
                         .font(.caption)
                         .foregroundStyle(FSColor.error)
-                    Button("Retry") {
+                    Button {
                         retry(summary: summary)
+                    } label: {
+                        Text("Retry")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .font(.caption.weight(.heavy))
@@ -270,6 +279,8 @@ private struct TranslationRow: View {
                             .font(.subheadline.weight(.bold))
                             .frame(width: 34, height: 34)
                             .background(Circle().fill(FSColor.emphasisFill))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(FSColor.error)
@@ -293,6 +304,8 @@ private struct TranslationRow: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(MorePalette.goldGradient))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier(identifier)

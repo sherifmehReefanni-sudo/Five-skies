@@ -111,7 +111,7 @@ final class MihrabSkinUITests: XCTestCase {
         attachScreenshot(named: "mihrab-settings-home")
         prayerRow.tap()
         XCTAssertTrue(
-            app.staticTexts["Adhan and alerts"].waitForExistence(timeout: 10),
+            app.staticTexts["Prayer alerts"].waitForExistence(timeout: 10),
             "Prayer and alerts did not appear"
         )
         attachScreenshot(named: "mihrab-settings-prayer")

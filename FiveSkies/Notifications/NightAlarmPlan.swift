@@ -10,8 +10,12 @@ struct PlannedNightAlarm: Equatable {
 /// Works out when the night alarm rings. Pure: no system calls, no clock.
 enum NightAlarmPlan {
     static let idPrefix = "night-"
-    /// Only the next one or two alarms are scheduled; each reschedule refreshes them.
+    /// How many nights are kept as notifications, where they share the 64 pending slots with
+    /// the prayer alerts. Each refresh moves them on.
     static let maxScheduled = 2
+    /// How many nights are kept as AlarmKit alarms, which take no notification slot. A week, so
+    /// the alarm still rings on the third night when nobody opened the app since the first.
+    static let maxAlarms = 7
 
     /// The alarm time for the night that follows `schedule`'s day:
     /// the last third of that night, or the next morning's Fajr, moved by `offsetMinutes`
@@ -23,6 +27,17 @@ enum NightAlarmPlan {
         case .fajr: base = schedule.day.tomorrowFajr
         }
         return base.addingTimeInterval(Double(offsetMinutes) * 60)
+    }
+
+    /// The nights to send as notifications when AlarmKit holds `held`: the first two it does not.
+    static func notifications(for alarms: [PlannedNightAlarm], held: Set<String>) -> [PlannedNightAlarm] {
+        Array(alarms.filter { !held.contains($0.id) }.prefix(maxScheduled))
+    }
+
+    /// Everything that makes one alarm what it is; one already set with the same is left alone.
+    /// Raise the leading number when the alarm's look changes.
+    static func signature(for alarm: PlannedNightAlarm, isPrivate: Bool) -> String {
+        "1|\(Int(alarm.fireDate.timeIntervalSince1970.rounded()))|\(isPrivate ? "private" : "named")"
     }
 
     /// The next alarms after `now`, earliest first, at most `limit`.

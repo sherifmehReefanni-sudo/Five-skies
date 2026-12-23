@@ -69,7 +69,11 @@ final class NarrationQueue: ObservableObject {
     static let nothingToRead = "There is nothing to read aloud here."
 
     /// The one queue the app uses, on top of the one narrator.
-    static let shared = NarrationQueue(voice: NarrationPlayerQueueVoice(player: NarrationPlayer.shared))
+    static let shared: NarrationQueue = {
+        let queue = NarrationQueue(voice: NarrationPlayerQueueVoice(player: NarrationPlayer.shared))
+        NarrationBackgroundBridge.installed?.attach(queue: queue)
+        return queue
+    }()
 
     @Published private(set) var phase: Phase = .idle
     /// Which list is playing, for example one book. Nil when idle.
@@ -124,6 +128,18 @@ final class NarrationQueue: ObservableObject {
     var upNextTitle: String? {
         guard phase != .idle, !stopsAfterCurrent, items.indices.contains(index + 1) else { return nil }
         return items[index + 1].title
+    }
+
+    /// The known items after the current one, with their places in `items`, for "Up next".
+    var upcoming: [(place: Int, item: NarrationQueueItem)] {
+        guard phase != .idle, !stopsAfterCurrent, index + 1 < items.count else { return [] }
+        return items[(index + 1)...].enumerated().map { (index + 1 + $0.offset, $0.element) }
+    }
+
+    /// True when `source` (the narrator's) is this queue's item and not other content.
+    func isReading(_ source: String?) -> Bool {
+        guard phase != .idle, let source else { return false }
+        return source.hasPrefix(Self.sourcePrefix)
     }
 
     var hasNext: Bool {
@@ -192,29 +208,21 @@ final class NarrationQueue: ObservableObject {
         begin(at: max(0, index - 1), step: -1, fallback: index)
     }
 
+    /// Goes straight to one of the known items (a tap in "Up next").
+    func play(at place: Int) {
+        guard phase != .idle, items.indices.contains(place) else { return }
+        stopsAfterCurrent = false
+        begin(at: place, step: 1, fallback: nil)
+    }
+
     /// Stops and forgets the list.
     func stop() {
         halt()
     }
 
-    /// Stops only if `id` is the list that is playing (a screen going away).
-    func stop(ifQueue id: String) {
-        if queueID == id { halt() }
-    }
-
     func setStopsAfterCurrent(_ on: Bool) {
         guard phase != .idle else { return }
         stopsAfterCurrent = on
-    }
-
-    func toggleStopsAfterCurrent() {
-        setStopsAfterCurrent(!stopsAfterCurrent)
-    }
-
-    /// Passes the recitation player to the voice adapter, so a recitation starting ends the queue
-    /// and is never read as "the item finished". Safe to call again.
-    func attach(recitation: ListenPlayer) {
-        (voice as? NarrationPlayerQueueVoice)?.attach(recitation: recitation)
     }
 
     /// Waits for loading that is under way. For tests.
@@ -404,12 +412,9 @@ final class NarrationQueue: ObservableObject {
     }
 }
 
-/// Connects the queue to `NarrationPlayer` through the player's public API only.
-///
-/// The player has no "finished" callback yet, so this watches its published state: an item counts
-/// as finished when the player goes idle from playing its last segment. A stop from the queue's own
-/// bar goes through `stop()` here and is never mistaken for that. When the player gains
-/// `onSourceFinished` (see the round report), `watch()` can be replaced by that one callback.
+/// Connects the queue to `NarrationPlayer`. The player says when a source was read to its end; any
+/// other way its item stops being read (stopped elsewhere, or replaced by other content) counts as
+/// an interruption. A stop from the queue itself goes through `stop()` here and is neither.
 @MainActor
 final class NarrationPlayerQueueVoice: NarrationQueueVoice {
     var onFinished: (@MainActor (String) -> Void)?
@@ -419,25 +424,19 @@ final class NarrationPlayerQueueVoice: NarrationQueueVoice {
     private let player: NarrationPlayer
     /// The source this adapter started and still expects to be playing.
     private var expected: String?
-    /// The player as it was just before its latest change.
-    private var lastSource: String?
-    private var lastState: NarrationPlayer.State = .idle
-    private var lastWasFinalSegment = false
     private var watch: AnyCancellable?
-    private weak var recitation: ListenPlayer?
 
     init(player: NarrationPlayer) {
         self.player = player
+        player.onSourceFinished = { [weak self] source in
+            self?.sourceFinished(source)
+        }
         watch = player.objectWillChange.sink { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.playerWillChange()
+            // The change has not happened yet: look after it has.
+            Task { @MainActor [weak self] in
+                self?.playerChanged()
             }
         }
-    }
-
-    /// The recitation player, so a recitation starting is never read as "the item finished".
-    func attach(recitation player: ListenPlayer) {
-        recitation = player
     }
 
     func play(source: String, segments: [NarrationSegment]) -> Bool {
@@ -459,43 +458,25 @@ final class NarrationPlayerQueueVoice: NarrationQueueVoice {
         }
     }
 
-    private var recitationIsBusy: Bool {
-        guard let recitation else { return false }
-        return recitation.state == .playing || recitation.state == .loading
-    }
-
-    private func playerWillChange() {
-        // The change has not happened yet: keep the state before it, then look after it.
-        if player.state != .idle, let source = player.sourceID {
-            lastSource = source
-            lastState = player.state
-            lastWasFinalSegment = player.index >= player.segments.count - 1
-        }
-        Task { @MainActor [weak self] in
-            self?.playerChanged()
-        }
+    private func sourceFinished(_ source: String) {
+        guard source == expected else { return }
+        expected = nil
+        onFinished?(source)
     }
 
     private func playerChanged() {
-        guard let expected else {
-            // Between two items: if other content took the voice meanwhile, the queue gives way.
-            if player.state != .idle, let source = player.sourceID, !source.hasPrefix(NarrationQueue.sourcePrefix) {
+        guard player.state != .idle, let source = player.sourceID else {
+            // Quiet although nothing said the item was read to its end: it was stopped.
+            if expected != nil {
+                expected = nil
                 onInterrupted?()
             }
             return
         }
-        if player.state != .idle, player.sourceID == expected {
-            return
-        }
-        self.expected = nil
-        let endedByItself = player.state == .idle
-            && lastSource == expected
-            && lastState == .playing
-            && lastWasFinalSegment
-            && !recitationIsBusy
-        if endedByItself {
-            onFinished?(expected)
-        } else {
+        if source == expected { return }
+        // Other content took the voice, also between two items: the queue gives way.
+        if expected != nil || !source.hasPrefix(NarrationQueue.sourcePrefix) {
+            expected = nil
             onInterrupted?()
         }
     }

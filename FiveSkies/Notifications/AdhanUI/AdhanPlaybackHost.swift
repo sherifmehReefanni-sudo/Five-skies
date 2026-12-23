@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Shows the adhan player over the whole app when `AdhanAlarmRouter` asks for it: after a tap
-/// on an adhan notification or on an alarm's Open button. Attach once at the root of the window,
-/// below the environment objects, so the player can reach the recitation player.
+/// Acts on what `AdhanAlarmRouter` asks for after a tap on an alert or on an alarm's Open button:
+/// shows the adhan player over the whole app, or brings a tab forward. Attach once at the root of
+/// the window, below the environment objects: it uses the navigator, and the player the
+/// recitation player.
 struct AdhanPlaybackHost: ViewModifier {
     @ObservedObject private var router = AdhanAlarmRouter.shared
+    @EnvironmentObject private var navigator: QuranNavigator
 
     // Written out because the private property above would make the memberwise init private.
     init() {
@@ -14,6 +16,15 @@ struct AdhanPlaybackHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The app's sky rests under the player.
+            .ambientMotionPaused(router.request != nil)
+            // `initial`: on a cold launch the tap can arrive before this view exists.
+            .onChange(of: router.tab, initial: true) { _, tab in
+                guard let tab else { return }
+                // Also closes Qibla, which would otherwise stay on top of Today.
+                navigator.show(AppRoute(tab: tab))
+                router.tab = nil
+            }
             .fullScreenCover(item: $router.request) { request in
                 AdhanPlayerView(request: request) {
                     router.close()

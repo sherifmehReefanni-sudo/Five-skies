@@ -179,12 +179,13 @@ final class HadithTests: XCTestCase {
         XCTAssertEqual(paragraphs(""), [])
     }
 
-    func testPlainTextAndAttributedHelpers() {
+    func testPlainTextAndStyledText() {
         XCTAssertEqual(HadithMarkup.plainText(#"Chapter <a href="/x">name</a>"#), "Chapter name")
         XCTAssertEqual(HadithMarkup.plainText("<p>One</p><p>Two</p>"), "One\n\nTwo")
 
-        let attributed = HadithMarkup.attributed("<p>One <b>two</b></p><p>Three</p>")
-        XCTAssertEqual(String(attributed.characters), "One two\n\nThree")
+        let styled = HadithMarkup.paragraphs("<p>One <b>two</b></p><p>Three</p>").map(\.styled)
+        XCTAssertEqual(styled.map { String($0.characters) }, ["One two", "Three"])
+        let attributed = styled[0]
         let boldRuns = attributed.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }
         XCTAssertEqual(boldRuns.count, 1)
         if let run = boldRuns.first {
@@ -645,6 +646,7 @@ final class HadithTests: XCTestCase {
         XCTAssertEqual(sections.map(\.title), ["Sample Chapter One", "Sample Chapter Two", "Sample Chapter One", "Own Title Nine"])
         XCTAssertEqual(sections.map { $0.hadiths.compactMap(\.hadithNumber) }, [["1", "2"], ["3"], ["4"], ["5"]])
         XCTAssertEqual(sections.map(\.intro), ["<p>Sample intro.</p>", nil, nil, nil])
+        XCTAssertEqual(sections.map(\.firstIndex), [0, 2, 3, 4])
     }
 
     func testSectionsEmpty() {
@@ -1011,13 +1013,14 @@ final class HisnTests: XCTestCase {
             chapter("4.00", "Caf\u{00E9} Title"),
             chapter("5.00", nil),
         ]
-        XCTAssertEqual(HisnChapters.filter(chapters, query: "").count, 5)
-        XCTAssertEqual(HisnChapters.filter(chapters, query: "   ").count, 5)
-        XCTAssertEqual(HisnChapters.filter(chapters, query: "chapter").compactMap(\.chapterId), ["1.00", "2.00"])
-        XCTAssertEqual(HisnChapters.filter(chapters, query: " TWO ").compactMap(\.chapterId), ["2.00"])
-        XCTAssertEqual(HisnChapters.filter(chapters, query: "linked title").compactMap(\.chapterId), ["3.00"])
-        XCTAssertEqual(HisnChapters.filter(chapters, query: "cafe").compactMap(\.chapterId), ["4.00"])
-        XCTAssertEqual(HisnChapters.filter(chapters, query: "nothing like this"), [])
+        XCTAssertEqual(HisnChapters.rows(chapters, query: "").map(\.id), [0, 1, 2, 3, 4])
+        XCTAssertEqual(HisnChapters.rows(chapters, query: "   ").count, 5)
+        XCTAssertEqual(HisnChapters.rows(chapters, query: "chapter").compactMap(\.chapter.chapterId), ["1.00", "2.00"])
+        XCTAssertEqual(HisnChapters.rows(chapters, query: " TWO ").compactMap(\.chapter.chapterId), ["2.00"])
+        XCTAssertEqual(HisnChapters.rows(chapters, query: " TWO ").map(\.id), [1], "a row keeps its place in the whole list")
+        XCTAssertEqual(HisnChapters.rows(chapters, query: "linked title").compactMap(\.chapter.chapterId), ["3.00"])
+        XCTAssertEqual(HisnChapters.rows(chapters, query: "cafe").compactMap(\.chapter.chapterId), ["4.00"])
+        XCTAssertEqual(HisnChapters.rows(chapters, query: "nothing like this"), [])
     }
 
     func testRowTitleIsTheirsOrTheirNumber() {

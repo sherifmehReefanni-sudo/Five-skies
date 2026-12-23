@@ -171,8 +171,12 @@ struct TransliterationToggleRow: View {
                 Text(verbatim: text)
                     .font(.caption)
                     .foregroundStyle(FSColor.error)
-                Button("Retry") {
+                Button {
                     retry()
+                } label: {
+                    Text("Retry")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .font(.caption.weight(.heavy))
@@ -193,6 +197,8 @@ struct TransliterationToggleRow: View {
                             .font(.subheadline.weight(.bold))
                             .frame(width: 34, height: 34)
                             .background(Circle().fill(FSColor.emphasisFill))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(FSColor.error)

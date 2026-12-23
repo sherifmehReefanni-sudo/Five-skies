@@ -1,6 +1,18 @@
+import Combine
 import SwiftUI
 
-/// The one switch for decorative motion in the app.
+// The one motion policy of the app. Every other file uses only these:
+//
+// 1. `\.motionEnabled`: one shot motion (entrances, taps, value changes). Off with Reduce Motion.
+// 2. `\.ambientMotionEnabled`: is continuous motion allowed right here, right now? Off with
+//    Reduce Motion, in Low Power Mode, while the scene is not active, and off screen.
+// 3. `AmbientTimeline`: draws a view again and again only while ambient motion is allowed.
+//    Use it instead of a bare `TimelineView(.animation)`, with a pace from `AmbientPace`.
+// 4. `.ambientMotionWhileOnScreen(inScrollView:)`: stops ambient motion below it once the view is gone
+//    or scrolled away. Tabs already do this for their whole content (`tabArrival`).
+// 5. `.ambientMotionPaused(_:)`: stops it for a reason of the screen's own, such as a cover on top.
+
+/// The rules, kept pure so they are unit tested.
 /// Motion is on only when the system Reduce Motion setting is off and the app is not in the
 /// fixed phase screenshot mode. `-FSAnimate` turns motion back on in the fixed phase mode,
 /// so UI tests can capture it. Without it, `-FSFixedPhase` frames stay still and deterministic.
@@ -10,6 +22,11 @@ enum MotionPolicy {
     static func isEnabled(reduceMotion: Bool, isFixedPhase: Bool, forcesAnimation: Bool) -> Bool {
         guard !reduceMotion else { return false }
         return !isFixedPhase || forcesAnimation
+    }
+
+    /// Continuous motion needs motion itself, the app in front, and Low Power Mode off.
+    static func allowsAmbient(motionEnabled: Bool, isSceneActive: Bool, isLowPower: Bool) -> Bool {
+        motionEnabled && isSceneActive && !isLowPower
     }
 
     /// Whether `-FSAnimate` is among the launch arguments.
@@ -33,10 +50,35 @@ extension EnvironmentValues {
         set { self[MotionEnabledKey.self] = newValue }
     }
 
-    /// Continuous motion such as the living sky. Also off while the scene is not active.
+    /// Whether continuous motion, such as the living sky, is allowed here and now.
     var ambientMotionEnabled: Bool {
         get { self[AmbientMotionEnabledKey.self] }
         set { self[AmbientMotionEnabledKey.self] = newValue }
+    }
+}
+
+/// Follows the iPhone's Low Power Mode while the app runs. The system may post the change on any
+/// thread, so the value is always published on the main one.
+final class LowPowerMonitor: ObservableObject {
+    static let shared = LowPowerMonitor()
+
+    @Published private(set) var isOn: Bool
+    private var observer: AnyCancellable?
+
+    init(
+        center: NotificationCenter = .default,
+        read: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled }
+    ) {
+        isOn = read()
+        observer = center.publisher(for: Notification.Name.NSProcessInfoPowerStateDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let now = read()
+                if now != self.isOn {
+                    self.isOn = now
+                }
+            }
     }
 }
 
@@ -45,8 +87,15 @@ struct MotionEnvironment: ViewModifier {
     let isFixedPhase: Bool
     let forcesAnimation: Bool
 
+    @ObservedObject private var power: LowPowerMonitor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+
+    init(isFixedPhase: Bool, forcesAnimation: Bool, power: LowPowerMonitor = .shared) {
+        self.isFixedPhase = isFixedPhase
+        self.forcesAnimation = forcesAnimation
+        _power = ObservedObject(wrappedValue: power)
+    }
 
     func body(content: Content) -> some View {
         let enabled = MotionPolicy.isEnabled(
@@ -56,7 +105,109 @@ struct MotionEnvironment: ViewModifier {
         )
         return content
             .environment(\.motionEnabled, enabled)
-            .environment(\.ambientMotionEnabled, enabled && scenePhase == .active)
+            .environment(\.ambientMotionEnabled, MotionPolicy.allowsAmbient(
+                motionEnabled: enabled,
+                isSceneActive: scenePhase == .active,
+                isLowPower: power.isOn
+            ))
+    }
+}
+
+/// How often continuous motion is redrawn, in seconds. Everything here moves so slowly that more
+/// frames would look the same and cost battery.
+enum AmbientPace {
+    /// Slow fades and slow turns: twinkling stars, breathing light, rosettes.
+    static let calm: Double = 1.0 / 10.0
+    /// Things that slide across the sky: haze and clouds.
+    static let drift: Double = 1.0 / 15.0
+    /// The short shooting stars, which do move fast.
+    static let streak: Double = 1.0 / 30.0
+}
+
+/// Redraws `content` at a set pace while ambient motion is allowed, and not at all otherwise.
+/// `content` gets the time in seconds, or nil when the picture should be at rest. When motion stops
+/// part way (a sheet, Control Centre, Low Power Mode) the last moment is kept, so nothing jumps.
+/// Keep still parts outside this view, or make them small view structs: those are not drawn again.
+struct AmbientTimeline<Content: View>: View {
+    private let pace: Double
+    private let content: (Double?) -> Content
+
+    @Environment(\.ambientMotionEnabled) private var animates
+    @State private var moment = AmbientMoment()
+
+    init(every pace: Double = AmbientPace.calm, @ViewBuilder content: @escaping (Double?) -> Content) {
+        self.pace = pace
+        self.content = content
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: pace, paused: !animates)) { context in
+            content(moment.time(at: context.date, animates: animates))
+        }
+    }
+}
+
+/// Remembers the last moment an `AmbientTimeline` drew.
+final class AmbientMoment {
+    private var last: Double?
+
+    /// The time to draw: now while animating, afterwards the moment it stopped, and nil if it never ran.
+    func time(at date: Date, animates: Bool) -> Double? {
+        if animates {
+            last = date.timeIntervalSinceReferenceDate
+        }
+        return last
+    }
+}
+
+/// See `ambientMotionWhileOnScreen(inScrollView:)`.
+private struct AmbientOnScreenModifier: ViewModifier {
+    let inScrollView: Bool
+
+    @State private var isPresent = true
+    @State private var isInView = true
+
+    // Written out because the private @State above would make the memberwise init private.
+    init(inScrollView: Bool) {
+        self.inScrollView = inScrollView
+    }
+
+    func body(content: Content) -> some View {
+        tracked(content.ambientMotionPaused(!(isPresent && isInView)))
+            .onAppear {
+                isPresent = true
+            }
+            .onDisappear {
+                isPresent = false
+            }
+    }
+
+    @ViewBuilder
+    private func tracked<Tracked: View>(_ view: Tracked) -> some View {
+        if inScrollView {
+            view.onScrollVisibilityChange(threshold: 0.02) { visible in
+                isInView = visible
+            }
+        } else {
+            view
+        }
+    }
+}
+
+extension View {
+    /// Stops ambient motion below this view when it leaves the screen. Pass `inScrollView` for a view
+    /// that scrolls, so it also stops once it is scrolled out of sight.
+    func ambientMotionWhileOnScreen(inScrollView: Bool = false) -> some View {
+        modifier(AmbientOnScreenModifier(inScrollView: inScrollView))
+    }
+
+    /// Stops ambient motion below this view while `paused` is true. It can only turn motion off.
+    func ambientMotionPaused(_ paused: Bool) -> some View {
+        transformEnvironment(\.ambientMotionEnabled) { allowed in
+            if paused {
+                allowed = false
+            }
+        }
     }
 }
 

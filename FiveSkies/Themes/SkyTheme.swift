@@ -66,25 +66,3 @@ enum SkyTheme: String, CaseIterable, Identifiable, Codable {
         return stored
     }
 }
-
-/// Reads and writes the stored theme. Uses the same key and format as `@AppStorage(SkyTheme.storageKey)`.
-struct ThemeStore {
-    private let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    var theme: SkyTheme {
-        defaults.string(forKey: SkyTheme.storageKey).flatMap(SkyTheme.init(rawValue:)) ?? SkyTheme.defaultTheme
-    }
-
-    func setTheme(_ theme: SkyTheme) {
-        defaults.set(theme.rawValue, forKey: SkyTheme.storageKey)
-    }
-
-    /// The theme to draw now, after the launch argument rules.
-    func effectiveTheme(arguments: [String] = SkyTheme.processArguments) -> SkyTheme {
-        SkyTheme.effective(stored: theme, arguments: arguments)
-    }
-}

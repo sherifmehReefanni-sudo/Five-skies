@@ -28,6 +28,31 @@ final class ListenUIModelTests: XCTestCase {
         XCTAssertEqual(again.selectedReciter, second)
     }
 
+    /// Stop tapped while the surah is still being looked up: it must not start afterwards.
+    @MainActor
+    func testACancelledLookupNeverStarts() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ListenUIModelTestsCancel"))
+        defaults.removePersistentDomain(forName: "ListenUIModelTestsCancel")
+        let model = QuranListenModel(catalog: FakeListenCatalog(), defaults: defaults)
+        await model.loadAndWait()
+        let player = ListenPlayer(engine: SimulatedEngine(), defaults: defaults)
+
+        model.play(chapter: 1, name: "First Name", fromAyah: 2, on: player)
+        XCTAssertEqual(model.fetchingChapter, 1)
+        model.cancelPlay()
+        XCTAssertNil(model.fetchingChapter)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertNil(player.item)
+        XCTAssertEqual(player.state, .idle)
+
+        model.play(chapter: 1, name: "First Name", on: player)
+        for _ in 0..<200 where player.item == nil {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        model.cancelPlay()
+        XCTAssertEqual(player.item?.chapter, 1, "What is already in the player stays")
+    }
+
     @MainActor
     func testLoadFailureShowsFailed() async {
         let model = QuranListenModel(catalog: FakeListenCatalog(failure: .notAvailable), defaults: UserDefaults(suiteName: "ListenUIModelTestsFail")!)

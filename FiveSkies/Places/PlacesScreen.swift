@@ -148,18 +148,23 @@ struct PlacesScreen: View {
 
     @Environment(\.openURL) private var openURL
 
-    /// The fixed screenshot mode: sample rows, no location and no MapKit.
+    /// The fixed screenshot mode: sample rows, no location and no MapKit. Always false in Release.
     private let usesSamples: Bool
     private let requestsLocation: Bool
 
     init(kind: PlaceKind) {
         let launch = LaunchOptions()
+        #if DEBUG
         let usesSamples = launch.fixedPhase != nil
+        let searcher: PlaceSearching = usesSamples ? FakePlaceSearch.samples(for: kind) : MapKitPlaceSearch()
+        #else
+        let usesSamples = false
+        let searcher: PlaceSearching = MapKitPlaceSearch()
+        #endif
         self.kind = kind
         self.usesSamples = usesSamples
         self.requestsLocation = launch.requestsLocation
         _location = StateObject(wrappedValue: LocationProvider())
-        let searcher: PlaceSearching = usesSamples ? FakePlaceSearch.samples(for: kind) : MapKitPlaceSearch()
         _model = StateObject(wrappedValue: PlacesSearchModel(searcher: searcher, query: kind.query))
     }
 
@@ -209,10 +214,12 @@ struct PlacesScreen: View {
 
     private func begin() {
         revealed = true
+        #if DEBUG
         if usesSamples {
             model.search(near: FakePlaceSearch.sampleOrigin)
             return
         }
+        #endif
         guard requestsLocation else { return }
         location.start()
         if let coordinate = location.coordinate {
@@ -480,7 +487,7 @@ struct PlacesScreen: View {
                 Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(MorePalette.ink)
-                    .frame(width: 44, height: 44)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(Circle().fill(MorePalette.goldGradient))
                     .contentShape(Circle())
             }

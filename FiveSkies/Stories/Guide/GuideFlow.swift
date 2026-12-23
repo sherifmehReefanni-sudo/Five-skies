@@ -10,8 +10,15 @@ enum GuidePresentation {
         collectionID == StoryCollectionKind.howto.rawValue && !story.sections.isEmpty
     }
 
-    static func stepText(step: Int, count: Int) -> String {
-        "Step \(step + 1) of \(count)"
+    /// The small label on a card. No word in front: the text itself numbers its steps,
+    /// and a card is not always the step with the same number.
+    static func cardText(index: Int, count: Int) -> String {
+        "\(index + 1) of \(count)"
+    }
+
+    /// The same, as VoiceOver says it.
+    static func spokenCardText(index: Int, count: Int) -> String {
+        "Card \(cardText(index: index, count: count))"
     }
 }
 
@@ -33,31 +40,42 @@ enum GuideHandsFreeSettings {
     }
 }
 
-/// Remembers the step a guide was left on. Kept on the device only, one number per guide.
+/// Remembers the card a guide was left on, with the number of cards the guide had then.
+/// Two numbers per guide, read from UserDefaults each time, so nothing here goes stale after a restore.
 enum GuideMemory {
     static let key = "guide.lastStep"
+    static let stepField = "step"
+    static let countField = "count"
 
-    /// The step to reopen on: the stored one when it is still a real step, otherwise the first.
+    /// The card to reopen on: the stored one when the guide still has as many cards as it had then,
+    /// otherwise the first. A place saved before the count was kept is not trusted either.
     static func lastStep(guide: String, stepCount: Int, defaults: UserDefaults = .standard) -> Int {
-        let stored = (defaults.dictionary(forKey: key) as? [String: Int]) ?? [:]
-        guard let step = stored[guide], step >= 0, step < stepCount else { return 0 }
+        guard let place = stored(defaults)[guide],
+              place[countField] == stepCount,
+              let step = place[stepField], step >= 0, step < stepCount
+        else { return 0 }
         return step
     }
 
-    static func remember(step: Int, guide: String, defaults: UserDefaults = .standard) {
-        guard step >= 0 else { return }
-        var stored = (defaults.dictionary(forKey: key) as? [String: Int]) ?? [:]
-        guard stored[guide] != step else { return }
-        stored[guide] = step
-        defaults.set(stored, forKey: key)
+    static func remember(step: Int, stepCount: Int, guide: String, defaults: UserDefaults = .standard) {
+        guard step >= 0, step < stepCount else { return }
+        var all = stored(defaults)
+        let place = [stepField: step, countField: stepCount]
+        guard all[guide] != place else { return }
+        all[guide] = place
+        defaults.set(all, forKey: key)
+    }
+
+    /// The saved places. Bare numbers from before the count was kept are left out.
+    private static func stored(_ defaults: UserDefaults) -> [String: [String: Int]] {
+        (defaults.dictionary(forKey: key) ?? [:]).compactMapValues { $0 as? [String: Int] }
     }
 
     /// Forgets the step, so the guide opens at its start next time.
     static func clear(guide: String, defaults: UserDefaults = .standard) {
-        var stored = (defaults.dictionary(forKey: key) as? [String: Int]) ?? [:]
-        guard stored[guide] != nil else { return }
-        stored[guide] = nil
-        defaults.set(stored, forKey: key)
+        var all = stored(defaults)
+        guard all.removeValue(forKey: guide) != nil else { return }
+        defaults.set(all, forKey: key)
     }
 }
 

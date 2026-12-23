@@ -136,15 +136,19 @@ struct MemorizeView: View {
         .scrollContentBackground(.hidden)
         .navigationDestination(item: $selected) { sura in
             MemorizeSetupView(sura: sura, progress: progress)
+                .miniPlayer()
         }
         .navigationDestination(item: $sessionSura) { sura in
             HifzSessionView(sura: sura, length: length, progress: progress)
+                .miniPlayer()
         }
         .navigationDestination(item: $reviewStart) { ref in
             LearnReviewCard(start: ref, length: length)
+                .miniPlayer()
         }
         .navigationDestination(isPresented: $showsProgress) {
             HifzProgressView(data: data, progress: progress)
+                .miniPlayer()
         }
     }
 }
@@ -276,6 +280,7 @@ struct MemorizeSetupView: View {
 
                 NavigationLink {
                     MemorizePracticeView(sura: sura, range: from...max(from, to), progress: progress)
+                        .miniPlayer()
                 } label: {
                     Text("Practise these ayahs")
                         .font(.headline.weight(.heavy))
@@ -297,6 +302,7 @@ struct MemorizeSetupView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showsSession) {
             HifzSessionView(sura: sura, length: HifzSessionLength.stored(lengthRaw), progress: progress)
+                .miniPlayer()
         }
         .onAppear {
             guard !didSetDefaults else { return }

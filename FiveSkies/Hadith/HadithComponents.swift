@@ -89,11 +89,12 @@ struct HadithMessageCard: View {
 /// Hisn al-Muslim blocks get their style (Fable, Dec 1): a transliteration in italics under a small
 /// "Transliteration" caption, a translation in the normal style under "Translation", the reference small
 /// and dim, and the Arabic instructions smaller than the Arabic text. The words are never changed.
+/// The Arabic side reads right to left and VoiceOver speaks it with an Arabic voice.
 struct HadithMarkupText: View {
     let html: String
     var font: Font = .body
     var lineSpacing: CGFloat = 6
-    var rightToLeft = false
+    var isArabic = false
     /// For the reference line and the Arabic instructions: smaller than `font`.
     var smallFont: Font = .footnote
 
@@ -105,10 +106,9 @@ struct HadithMarkupText: View {
                 block(paragraph, showsCaption: previousRole != paragraph.role)
             }
         }
-        .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
+        .environment(\.layoutDirection, isArabic ? .rightToLeft : .leftToRight)
     }
 
-    @ViewBuilder
     private func block(_ paragraph: HadithParagraph, showsCaption: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if showsCaption, let caption = paragraph.role.caption {
@@ -118,12 +118,21 @@ struct HadithMarkupText: View {
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityAddTraits(.isHeader)
             }
-            styledText(paragraph)
-                .lineSpacing(lineSpacing)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if isArabic {
+                paragraphText(paragraph)
+                    .hadithArabicSpeech(paragraph.plainText)
+            } else {
+                paragraphText(paragraph)
+            }
         }
+    }
+
+    private func paragraphText(_ paragraph: HadithParagraph) -> some View {
+        styledText(paragraph)
+            .lineSpacing(lineSpacing)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func styledText(_ paragraph: HadithParagraph) -> Text {
@@ -141,6 +150,16 @@ struct HadithMarkupText: View {
     }
 }
 
+extension View {
+    /// Speaks this text with an Arabic voice. Pass the string the view draws; the drawing is unchanged.
+    /// Two marks on purpose: the language on the spoken label, and the locale around the text,
+    /// which is the one reported to switch the VoiceOver voice for a SwiftUI `Text`.
+    func hadithArabicSpeech(_ text: String) -> some View {
+        arabicSpeech(text)
+            .environment(\.locale, Locale(identifier: ArabicSpeech.languageIdentifier))
+    }
+}
+
 /// The "From sunnah.com" line, linking to the given page.
 struct HadithSourceLink: View {
     let url: URL?
@@ -153,6 +172,7 @@ struct HadithSourceLink: View {
                     .font(.footnote.weight(.heavy))
                     .foregroundStyle(FSColor.accentSmallText)
                     .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier(identifier)
         } else {
@@ -368,8 +388,8 @@ struct HadithLoadMoreButton: View {
 }
 
 extension HadithParagraph {
-    /// `attributed` plus SwiftUI styling for `sup`: the same characters in the same place,
-    /// raised and small (Fable, H14). Nothing is linked or moved.
+    /// Bold and italic as inline presentation intents, and `sup` raised and small: the same
+    /// characters in the same place (Fable, H14). Nothing is linked or moved.
     var styled: AttributedString {
         var result = AttributedString()
         for run in runs {

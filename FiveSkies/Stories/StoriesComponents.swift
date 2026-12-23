@@ -32,14 +32,14 @@ struct StoriesFlowLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
-        let rows = Self.rows(sizes: subviews.map { $0.sizeThatFits(.unspecified) }, width: width, spacing: spacing)
+        let rows = Self.rows(sizes: Self.sizes(subviews, width: width), width: width, spacing: spacing)
         let height = rows.reduce(CGFloat(0)) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1))
         let widest = rows.map(\.width).max() ?? 0
         return CGSize(width: proposal.width ?? widest, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let sizes = Self.sizes(subviews, width: bounds.width)
         let rows = Self.rows(sizes: sizes, width: bounds.width, spacing: spacing)
         var y = bounds.minY
         for row in rows {
@@ -55,6 +55,16 @@ struct StoriesFlowLayout: Layout {
                 x += width + spacing
             }
             y += row.height + spacing
+        }
+    }
+
+    /// Each chip at its own width, or measured again at the full line when it is wider than that,
+    /// so a long chip at a large text size wraps and gets the height it needs.
+    private static func sizes(_ subviews: Subviews, width: CGFloat) -> [CGSize] {
+        subviews.map { subview in
+            let natural = subview.sizeThatFits(.unspecified)
+            guard natural.width > width else { return natural }
+            return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
         }
     }
 
@@ -199,6 +209,7 @@ struct StoryRefChips: View {
                         collectionTitle: HadithCatalog.fallbackTitle(collection),
                         number: number
                     )
+                    .miniPlayer()
                 } label: {
                     StoryChipLabel(symbol: "book.closed", text: label)
                 }
