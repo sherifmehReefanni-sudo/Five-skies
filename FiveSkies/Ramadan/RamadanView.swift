@@ -161,9 +161,11 @@ private struct RamadanScreen: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
+        FSAdaptiveStack(alignment: .center, spacing: 10) {
             MoreScreenTitle(text: "Ramadan", identifier: "ramadanTitle")
+            // The pill never wraps, so it stops growing where its longest text still fits the screen.
             locationPill
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 
@@ -258,7 +260,7 @@ private struct RamadanScreen: View {
             let target = RamadanTimes.next(after: now, in: day)
             let style = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: place.timeZone)
             VStack(spacing: 10) {
-                HStack(spacing: 10) {
+                FSAdaptiveStack(spacing: 10) {
                     timeTile(
                         title: RamadanMoment.suhoorEnds.title,
                         time: day.fajr.formatted(style),
@@ -277,7 +279,9 @@ private struct RamadanScreen: View {
                 Text("\(target.moment.title) in \(RamadanTimes.countdown(from: now, to: target.time))")
                     .font(.subheadline.weight(.bold))
                     .monospacedDigit()
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, 18)
+                    .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(Capsule().fill(FSColor.panel))
                     .overlay(Capsule().strokeBorder(FSColor.hairline, lineWidth: 1))
@@ -341,7 +345,7 @@ private struct RamadanScreen: View {
 
     private func fastingLog(year: Int, today dayOfRamadan: Int?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Fasting log")
                         .font(.headline.weight(.heavy))
@@ -350,7 +354,7 @@ private struct RamadanScreen: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(MorePalette.secondaryText)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 Text("\(fastedDays.count) of \(RamadanCalendar.logDayCount) marked")
                     .font(.subheadline.weight(.heavy))
                     .foregroundStyle(MorePalette.mint)
@@ -382,6 +386,9 @@ private struct RamadanScreen: View {
                     )
                 Text("\(day)")
                     .font(.caption.weight(.heavy))
+                    .lineLimit(1)
+                    // The circle is a fixed size; VoiceOver speaks the day.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(fasted ? MorePalette.ink : MorePalette.primaryText)
             }
             .frame(width: 40, height: 40)
@@ -400,10 +407,11 @@ private struct RamadanScreen: View {
 
     private var voluntaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text("Voluntary fasts")
                     .font(.headline.weight(.heavy))
-                Spacer(minLength: 8)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
                 Text(verbatim: voluntaryCount == 1 ? "1 logged" : "\(voluntaryCount) logged")
                     .font(.subheadline.weight(.heavy))
                     .foregroundStyle(MorePalette.mint)

@@ -69,6 +69,45 @@
       "charityNavigatorScore": 95
     },
     {
+      "id": "doctors-without-borders-usa",
+      "legalName": "Medecins Sans Frontieres USA Inc.",
+      "displayName": "Doctors Without Borders USA",
+      "ein": "13-3433452",
+      "summary": "Medical aid for people affected by conflict, epidemics and natural disasters, in more than 70 countries.",
+      "regions": [
+        "gaza-palestine",
+        "sudan",
+        "congo",
+        "rohingya",
+        "syria",
+        "lebanon",
+        "yemen",
+        "worldwide"
+      ],
+      "donationURL": "https://www.doctorswithoutborders.org/get-involved/ways-to-give",
+      "urlChecked": true,
+      "charityNavigatorScore": 96
+    },
+    {
+      "id": "international-rescue-committee",
+      "legalName": "International Rescue Committee Inc.",
+      "displayName": "International Rescue Committee (IRC)",
+      "ein": "13-5660870",
+      "summary": "Emergency aid and long-term support for people in crisis, including health care and education, in more than 40 countries.",
+      "regions": [
+        "gaza-palestine",
+        "sudan",
+        "congo",
+        "syria",
+        "lebanon",
+        "yemen",
+        "worldwide"
+      ],
+      "donationURL": "https://help.rescue.org/donate/most-needed-aid",
+      "urlChecked": true,
+      "charityNavigatorScore": 96
+    },
+    {
       "id": "medglobal",
       "legalName": "Medglobal Inc.",
       "displayName": "MedGlobal",
@@ -85,6 +124,20 @@
       "donationURL": "https://medglobal.org/donate/",
       "urlChecked": true,
       "charityNavigatorScore": 98
+    },
+    {
+      "id": "pcrf",
+      "legalName": "Palestine Childrens Relief Fund",
+      "displayName": "Palestine Children's Relief Fund (PCRF)",
+      "ein": "93-1057665",
+      "summary": "Medical care and relief for sick and injured children. Its current appeals name Gaza, the West Bank and Lebanon.",
+      "regions": [
+        "gaza-palestine",
+        "lebanon"
+      ],
+      "donationURL": "https://www.pcrf.net/",
+      "urlChecked": false,
+      "charityNavigatorScore": 94
     },
     {
       "id": "panzi-foundation",
@@ -142,6 +195,23 @@
       "donationURL": "https://www.unrefugees.org/",
       "urlChecked": false,
       "charityNavigatorScore": 92
+    },
+    {
+      "id": "zakat-foundation-of-america",
+      "legalName": "Zakat Foundation of America",
+      "displayName": "Zakat Foundation of America",
+      "ein": "36-4476244",
+      "summary": "Emergency relief and long-term development aid. Its emergency relief page names Gaza, Sudan, Syria and Lebanon.",
+      "regions": [
+        "gaza-palestine",
+        "sudan",
+        "syria",
+        "lebanon",
+        "worldwide"
+      ],
+      "donationURL": "https://www.zakat.org/",
+      "urlChecked": false,
+      "charityNavigatorScore": 95
     }
   ]
 }

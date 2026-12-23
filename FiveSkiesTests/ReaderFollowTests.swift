@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 import XCTest
 @testable import FiveSkies
 
@@ -40,18 +41,38 @@ final class ReaderFollowTests: XCTestCase {
     }
 
     func testAccessibilityValueOrder() {
-        XCTAssertEqual(SurahReaderView.ayahAccessibilityValue(arabic: "stored", translation: nil), "stored")
-        XCTAssertEqual(
-            SurahReaderView.ayahAccessibilityValue(arabic: "stored", translation: "meaning"),
-            "stored\nTranslation: meaning"
-        )
-        XCTAssertEqual(
-            SurahReaderView.ayahAccessibilityValue(arabic: "stored", transliteration: "sounds", translation: "meaning"),
-            "stored\nTransliteration: sounds\nTranslation: meaning"
-        )
-        XCTAssertEqual(
-            SurahReaderView.ayahAccessibilityValue(arabic: "stored", transliteration: "", translation: nil),
-            "stored"
-        )
+        func spoken(_ transliteration: String?, _ translation: String?) -> String {
+            let parts = SurahReaderView.ayahSpeechParts(arabic: "stored", transliteration: transliteration, translation: translation)
+            return String(ArabicSpeech.spoken(parts).characters)
+        }
+        XCTAssertEqual(spoken(nil, nil), "stored")
+        XCTAssertEqual(spoken(nil, "meaning"), "stored\nTranslation: meaning")
+        XCTAssertEqual(spoken("sounds", "meaning"), "stored\nTransliteration: sounds\nTranslation: meaning")
+        XCTAssertEqual(spoken("", nil), "stored")
+    }
+
+    func testRecitingHighlightBelongsToOneAyahOnly() {
+        let reciting = ReaderReciting()
+        XCTAssertNil(reciting.highlight(forAyah: 3))
+        reciting.update(.wholeAyah(ayah: 3))
+        XCTAssertEqual(reciting.highlight(forAyah: 3), .wholeAyah(ayah: 3))
+        XCTAssertNil(reciting.highlight(forAyah: 4))
+        reciting.update(nil)
+        XCTAssertNil(reciting.highlight(forAyah: 3))
+    }
+
+    /// The player reports its position many times a second. Rows may only hear about a new word.
+    func testRecitingTellsNobodyWhenNothingChanged() {
+        let reciting = ReaderReciting()
+        reciting.update(.betweenWords(ayah: 3))
+        let changed = expectation(description: "same highlight")
+        changed.isInverted = true
+        withObservationTracking {
+            _ = reciting.current
+        } onChange: {
+            changed.fulfill()
+        }
+        reciting.update(.betweenWords(ayah: 3))
+        wait(for: [changed], timeout: 0.1)
     }
 }

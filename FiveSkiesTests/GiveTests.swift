@@ -4,10 +4,10 @@ import XCTest
 // The Give page: the bundled list, its links and the region filter. Pure logic only.
 
 final class GiveTests: XCTestCase {
-    /// EINs of the seven organisations left out of the first list on the owner's decision.
+    /// EINs of the organisations still left out on the owner's decision. Three of the first seven
+    /// (13-3433452, 13-5660870 and 93-1057665) were added on his decision of December 23, 2026.
     private let excludedEINs: Set<String> = [
-        "95-4453134", "20-2714426", "93-1057665", "31-1628040",
-        "87-2410117", "13-3433452", "13-5660870"
+        "95-4453134", "20-2714426", "31-1628040", "87-2410117"
     ]
 
     private func bundledList() throws -> GiveList {
@@ -68,8 +68,28 @@ final class GiveTests: XCTestCase {
         }
     }
 
-    func testNoneOfTheExcludedSevenIsListed() throws {
-        XCTAssertEqual(excludedEINs.count, 7)
+    func testTheFourAddedByTheOwnerAreListed() throws {
+        let byEIN = Dictionary(uniqueKeysWithValues: try bundledList().charities.map { ($0.ein, $0) })
+        let hosts = [
+            "13-3433452": "www.doctorswithoutborders.org",
+            "13-5660870": "help.rescue.org",
+            "93-1057665": "www.pcrf.net",
+            "36-4476244": "www.zakat.org"
+        ]
+        for (ein, host) in hosts {
+            XCTAssertEqual(byEIN[ein]?.url?.host, host, "\(ein) should link to the charity's own US site")
+        }
+    }
+
+    /// An entry whose donation page was not opened links to the home page, as the note under it says.
+    func testUncheckedEntriesLinkToAHomePage() throws {
+        for charity in try bundledList().charities where !charity.urlChecked {
+            XCTAssertEqual(charity.url?.path, "/", charity.id)
+        }
+    }
+
+    func testNoneOfTheExcludedOrganisationsIsListed() throws {
+        XCTAssertEqual(excludedEINs.count, 4)
         for charity in try bundledList().charities {
             XCTAssertFalse(excludedEINs.contains(charity.ein), charity.id)
         }

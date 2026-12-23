@@ -32,6 +32,13 @@ protocol PlaybackEngine: AnyObject {
     func fadeOut(over seconds: Double, then completion: @escaping @MainActor @Sendable () -> Void)
     /// Stops a fade that is under way and restores full volume.
     func cancelFade()
+    /// Moments in the current file, in seconds, at which a `.progress` is sent as soon as they are
+    /// reached (the ends of the ayahs). Replaces earlier ones; a new file or `stop` clears them.
+    func setMarks(_ seconds: [Double])
     /// Stops and releases the current file.
     func stop()
+}
+
+extension PlaybackEngine {
+    func setMarks(_ seconds: [Double]) {}
 }

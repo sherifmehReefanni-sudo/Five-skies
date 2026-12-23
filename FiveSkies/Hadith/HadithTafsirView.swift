@@ -43,6 +43,8 @@ struct HadithTafsirSurahView: View {
 
     @State private var state: HadithLoadState<Void> = .loading
     @State private var hadiths: [Hadith] = []
+    /// Worked out once when the hadith arrive, not on every redraw.
+    @State private var sections: [HadithSections.Section] = []
     @State private var hasLoaded = false
     @State private var request = 0
 
@@ -107,7 +109,6 @@ struct HadithTafsirSurahView: View {
 
     @ViewBuilder
     private var loadedContent: some View {
-        let sections = HadithSections.make(hadiths: hadiths, chapters: [])
         if sections.isEmpty {
             HadithMessageCard(text: HadithTafsirCopy.empty, symbol: "book.closed", identifier: "hadithTafsirEmpty")
         } else {
@@ -119,33 +120,29 @@ struct HadithTafsirSurahView: View {
                 )
             }
         }
-        ForEach(sections) { section in
-            sectionView(section)
-        }
-    }
-
-    private func sectionView(_ section: HadithSections.Section) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title = section.title {
-                Text(verbatim: title)
-                    .font(.headline.weight(.heavy))
-                    .foregroundStyle(FSColor.accentSmallText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .padding(.top, 8)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("hadithTafsirChapter-\(section.id)")
-            }
-            ForEach(Array(section.hadiths.enumerated()), id: \.offset) { _, hadith in
-                hadithRow(hadith)
+        // Only the rows near the screen are built: the long surahs list hundreds.
+        LazyVStack(alignment: .leading, spacing: 10) {
+            ForEach(sections) { section in
+                if let title = section.title {
+                    Text(verbatim: title)
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(FSColor.accentSmallText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .padding(.top, section.id == 0 ? 8 : 10)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("hadithTafsirChapter-\(section.id)")
+                }
+                ForEach(Array(section.hadiths.enumerated()), id: \.offset) { offset, hadith in
+                    hadithRow(hadith, index: section.firstIndex + offset)
+                }
             }
         }
     }
 
     @ViewBuilder
-    private func hadithRow(_ hadith: Hadith) -> some View {
+    private func hadithRow(_ hadith: Hadith, index: Int) -> some View {
         if let number = hadith.hadithNumber {
-            let index = hadiths.firstIndex(of: hadith) ?? 0
             NavigationLink {
                 HadithDetailView(
                     provider: provider,
@@ -173,12 +170,13 @@ struct HadithTafsirSurahView: View {
         }
         state = .loading
         // Made-up data keeps no map on the device.
-        let indexStore: HadithTafsirIndexStore? = provider is FakeHadithProvider ? nil : HadithTafsirIndexStore()
+        let indexStore: HadithTafsirIndexStore? = provider.keepsTafsirIndex ? HadithTafsirIndexStore() : nil
         let loader = HadithTafsirLoader(provider: provider, indexStore: indexStore)
         do {
             let found = try await loader.hadiths(forSurah: surah)
             guard !Task.isCancelled else { return }
             hadiths = found
+            sections = HadithSections.make(hadiths: found, chapters: [])
             hasLoaded = true
             state = .loaded(())
         } catch {

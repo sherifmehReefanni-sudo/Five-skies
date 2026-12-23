@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The calm full screen player: the prayer's sky, its name and time, and one Stop button.
-/// Opened from an adhan alert, an alarm's Open button, or "Play now" on the adhan screen.
+/// Opened from an adhan alert, an alarm's Open button, or "Play now" on the alert sound screen.
+/// Which file plays follows the prayer: the voice's Fajr recording at Fajr when it has one.
 /// It stops the recitation and the narration before it plays, so two sounds never overlap.
 struct AdhanPlayerView: View {
     let request: AdhanPlaybackRequest
@@ -33,7 +34,7 @@ struct AdhanPlayerView: View {
     }
 
     private var isChime: Bool {
-        !(store.voice?.isAdhan ?? false)
+        store.voiceKind == .chime
     }
 
     private var timeText: String? {
@@ -88,7 +89,7 @@ struct AdhanPlayerView: View {
                         .padding(.top, 6)
                         .accessibilityIdentifier("adhanPlayerStatus")
 
-                    if isChime {
+                    if !store.hasAdhanRecording {
                         Text(AdhanSettingsText.comingNote)
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(FSColor.onSkySecondary)
@@ -149,6 +150,19 @@ struct AdhanPlayerView: View {
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
             }
+        }
+        // Keeps the buttons on the screen, which does not scroll.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        // VoiceOver: a two finger double tap stops or starts the sound, a two finger scrub closes.
+        .accessibilityAction(.magicTap) {
+            if player.isPlaying {
+                player.stop()
+            } else {
+                start()
+            }
+        }
+        .accessibilityAction(.escape) {
+            onClose()
         }
         .onAppear {
             revealed = true

@@ -1,5 +1,6 @@
 import Foundation
 
+#if DEBUG
 /// Fixed made-up data for UI tests and previews (`-FSFakeListen`). No network.
 /// The URLs point at example.com and are never meant to play.
 struct FakeListenCatalog: ListenCatalog {
@@ -41,6 +42,7 @@ struct FakeListenCatalog: ListenCatalog {
         URL(string: "https://example.com/listen/reciter-\(reciterID)/\(String(format: "%03d", chapter)).mp3")
     }
 }
+#endif
 
 /// Used when the app has no relay set up: every call throws `notAvailable`, and nothing touches the network.
 struct UnavailableListenCatalog: ListenCatalog {
@@ -55,13 +57,15 @@ struct UnavailableListenCatalog: ListenCatalog {
 
 /// Picks the catalog the app uses.
 enum ListenCatalogFactory {
-    /// Fake data under `-FSFakeListen`; the relay when Info.plist names one; otherwise a catalog
+    /// Fake data under `-FSFakeListen` (debug builds only); the relay when Info.plist names one; otherwise a catalog
     /// that says recitations are not available. Inside unit tests and `-FSFixedPhase` runs
     /// `RelayConfig.fromBundle()` gives nil, so no network is ever used there.
     static func live(processInfo: ProcessInfo = .processInfo, bundle: Bundle = .main) -> any ListenCatalog {
+        #if DEBUG
         if ListenLaunch.usesFakes(processInfo: processInfo) {
             return FakeListenCatalog()
         }
+        #endif
         guard let config = RelayConfig.fromBundle(bundle, processInfo: processInfo) else {
             return UnavailableListenCatalog()
         }

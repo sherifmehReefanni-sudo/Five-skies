@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// The days on which the day's reading was finished. Only dates are kept, as numbers such as
@@ -19,10 +20,14 @@ final class ReadingHistoryStore: ObservableObject {
     @Published private(set) var days: Set<DayStamp>
 
     private let defaults: UserDefaults
+    private var restoreObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         days = Self.read(from: defaults)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
+        }
     }
 
     /// The real store in the app. In screenshot mode (`-FSFixedPhase`) a throwaway suite,
@@ -35,18 +40,22 @@ final class ReadingHistoryStore: ObservableObject {
         }
         suite.removePersistentDomain(forName: screenshotSuiteName)
         let store = ReadingHistoryStore(defaults: suite)
+        #if DEBUG
         if processInfo.arguments.contains(sampleArgument) {
             for day in sample(today: DayStamp(date: now, calendar: calendar)) {
                 store.add(day)
             }
         }
+        #endif
         return store
     }
 
+    #if DEBUG
     /// Seven of the eight days before today, with one rest day among them.
     static func sample(today: DayStamp) -> [DayStamp] {
         [1, 2, 3, 5, 6, 7, 8].map { today.adding(days: -$0) }
     }
+    #endif
 
     func contains(_ day: DayStamp) -> Bool {
         days.contains(day)

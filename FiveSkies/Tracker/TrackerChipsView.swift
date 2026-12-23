@@ -49,7 +49,7 @@ struct TrackerChipsView: View {
     private static let skyPause = Color(hex: 0xB8C2FF)
 
     private var chips: some View {
-        HStack(spacing: 8) {
+        FSAdaptiveStack(spacing: 8, stackedAlignment: .center) {
             chip(
                 symbol: summary.markedToday >= Prayer.allCases.count ? "checkmark.circle.fill" : "circle.dashed",
                 text: "\(summary.markedToday) of \(Prayer.allCases.count) today"
@@ -60,7 +60,6 @@ struct TrackerChipsView: View {
                 chip(symbol: "sparkles", text: "Streak \(summary.streak)")
             }
         }
-        .fixedSize()
     }
 
     private func chip(symbol: String, text: String, tint: Color = TrackerChipsView.skyMint) -> some View {
@@ -73,13 +72,13 @@ struct TrackerChipsView: View {
                 .font(.caption.weight(.heavy))
                 .monospacedDigit()
                 .foregroundStyle(FSColor.onSky)
-                .lineLimit(1)
+                .fsOneLine()
         }
         .padding(.horizontal, 11)
-        .frame(height: 28)
+        .padding(.vertical, 4)
+        .frame(minHeight: 28)
         .background(Capsule().fill(Color(hex: 0x120B1F, opacity: 0.55)))
         .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func refresh() {

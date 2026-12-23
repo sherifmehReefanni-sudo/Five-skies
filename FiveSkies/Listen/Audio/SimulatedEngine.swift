@@ -1,6 +1,7 @@
+#if DEBUG
 import Foundation
 
-/// A silent engine: no network, no audio, time only moves forward.
+/// Debug builds only. A silent engine: no network, no audio, time only moves forward.
 /// Unit tests move time with `tick(by:)`. With `autoAdvances` (used under `-FSFakeListen`)
 /// it ticks itself four times a second while playing, so screenshots show a moving player.
 /// It never fades: `fadeOut` completes at once.
@@ -121,3 +122,4 @@ final class SimulatedEngine: PlaybackEngine {
         autoTask = nil
     }
 }
+#endif

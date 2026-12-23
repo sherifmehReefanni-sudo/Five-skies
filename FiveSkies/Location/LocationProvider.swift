@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import UIKit
 
 /// Publishes the coordinate the prayer times are for.
 ///
@@ -13,6 +14,10 @@ import Foundation
 /// settings reaches all of them (`SavedPlaceStore.chosenCityDidChange`).
 /// In the testing modes (fixed phase, unit test host) nothing is read from or written to the
 /// store, so screenshots and tests never depend on an earlier run.
+///
+/// The app can stay in memory for days, so coming back to it asks for a new location when the
+/// last one is older than `staleAfter` or the phone's time zone has changed since: someone who
+/// flew overnight gets the times of where they are, not of where the app was started.
 final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var coordinate: Coordinate?
     @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
@@ -34,7 +39,12 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     private var isStarted = false
     /// The newest location from the phone in this launch. Not rounded; never stored as is.
     private var deviceFix: Coordinate?
-    private var observer: NSObjectProtocol?
+    /// When and in which time zone `deviceFix` came in.
+    private var fixDate: Date?
+    private var fixZone: String?
+    private var observers: [NSObjectProtocol] = []
+    /// A location older than this is asked for again when the app comes back to the front.
+    static let staleAfter: TimeInterval = 30 * 60
     /// The chosen city a time zone lookup was last started for, so it is started once.
     private var zoneLookupKey: String?
 
@@ -46,18 +56,26 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
         authorizationStatus = manager.authorizationStatus
         publishPlace()
         if store != nil {
-            observer = NotificationCenter.default.addObserver(
+            let center = NotificationCenter.default
+            observers.append(center.addObserver(
                 forName: SavedPlaceStore.chosenCityDidChange,
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
                 self?.chosenCityChanged()
-            }
+            })
+            observers.append(center.addObserver(
+                forName: UIApplication.willEnterForegroundNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.refreshIfStale()
+            })
         }
     }
 
     deinit {
-        if let observer {
+        for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }
     }
@@ -136,9 +154,29 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
         store.setChosenCity(city)
     }
 
+    /// Whether to ask for a new location when the app comes to the front. Pure.
+    static func isStale(fixDate: Date?, fixZone: String?, now: Date, zone: String) -> Bool {
+        guard let fixDate, let fixZone else { return true }
+        let age = now.timeIntervalSince(fixDate)
+        return fixZone != zone || age < 0 || age > staleAfter
+    }
+
+    /// Asks for a new location when the one in use is stale. Never shows the permission prompt.
+    private func refreshIfStale(now: Date = Date()) {
+        guard isStarted, !usesChosenCity, !isRequesting else { return }
+        let status = manager.authorizationStatus
+        guard status == .authorizedWhenInUse || status == .authorizedAlways,
+              Self.isStale(fixDate: fixDate, fixZone: fixZone, now: now, zone: TimeZone.current.identifier)
+        else { return }
+        handle(status)
+    }
+
     /// Goes back to the phone's location: forgets the chosen city, then asks for permission
     /// or a fresh fix. Until one arrives the last known place is shown, if there is one.
+    /// Does nothing while permission is refused: there is no location to go back to, and the
+    /// chosen city must not be lost for it.
     func useDeviceLocation() {
+        guard !permissionRefused else { return }
         let hadCity = store?.chosenCity() != nil
         isStarted = true
         if hadCity {
@@ -146,8 +184,6 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
             store?.clearChosenCity()
             return
         }
-        publishPlace()
-        guard !permissionRefused else { return }
         handle(manager.authorizationStatus)
     }
 
@@ -165,6 +201,8 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
             longitude: location.coordinate.longitude
         )
         deviceFix = fix
+        fixDate = Date()
+        fixZone = TimeZone.current.identifier
         store?.saveLastKnown(fix)
         publishPlace()
     }

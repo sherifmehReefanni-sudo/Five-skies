@@ -88,6 +88,7 @@ struct CommonWordDetailSheet: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
+                .arabicSpeech(entry.form)
                 .accessibilityIdentifier("commonWordForm")
             if let url = wordAudio {
                 Button {

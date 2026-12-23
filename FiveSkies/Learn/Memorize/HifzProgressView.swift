@@ -117,7 +117,7 @@ struct HifzProgressView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.secondary)
                 } else {
-                    VStack(spacing: 8) {
+                    LazyVStack(spacing: 8) {
                         ForEach(started) { sura in
                             let known = bySura[sura.number] ?? 0
                             HStack(spacing: 12) {

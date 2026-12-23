@@ -213,7 +213,6 @@ final class ReliabilityFixTests: XCTestCase {
         }
         scheduler.refreshNow()
         XCTAssertEqual(asked, 0)
-        XCTAssertFalse(scheduler.hasContext)
     }
 
     // MARK: - Which place alerts are planned for
@@ -491,7 +490,7 @@ final class ReliabilityFixTests: XCTestCase {
     // MARK: - Backup, version 2
 
     func testVersionTwoKeysMatchTheStoresThatOwnThem() {
-        XCTAssertEqual(BackupService.currentVersion, 3)
+        XCTAssertEqual(BackupService.currentVersion, 4)
         XCTAssertTrue(BackupService.version2Keys.contains(HadithStore.bookmarksKey))
         XCTAssertTrue(BackupService.version2Keys.contains(TranslationStore.selectedIDKey))
         XCTAssertTrue(BackupService.version2Keys.contains(TranslationStore.transliterationOnKey))

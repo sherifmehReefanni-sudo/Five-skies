@@ -10,6 +10,8 @@ enum HadithSections {
         /// The chapter intro as published (raw markup), or nil.
         let intro: String?
         let hadiths: [Hadith]
+        /// Where the section's first hadith sits in the whole list.
+        let firstIndex: Int
     }
 
     /// A new section starts whenever the chapter changes. A chapter's intro shows the first time only.
@@ -22,6 +24,7 @@ enum HadithSections {
         }
         var sections: [Section] = []
         var current: [Hadith] = []
+        var currentStart = 0
         var currentChapter: String?
         var started = false
         var introShown: Set<String> = []
@@ -36,13 +39,21 @@ enum HadithSections {
                 if intro != nil { introShown.insert(id) }
             }
             let title = rawTitle.map { HadithMarkup.plainText($0) }.flatMap { nonEmpty($0) }
-            sections.append(Section(id: sections.count, chapterId: currentChapter, title: title, intro: intro, hadiths: current))
+            sections.append(Section(
+                id: sections.count,
+                chapterId: currentChapter,
+                title: title,
+                intro: intro,
+                hadiths: current,
+                firstIndex: currentStart
+            ))
         }
 
-        for hadith in hadiths {
+        for (index, hadith) in hadiths.enumerated() {
             if !started || hadith.chapterId != currentChapter {
                 close()
                 current = []
+                currentStart = index
                 currentChapter = hadith.chapterId
                 started = true
             }
@@ -70,6 +81,8 @@ struct HadithBookView: View {
     @State private var state: HadithLoadState<Void> = .loading
     @State private var hadiths: [Hadith] = []
     @State private var chapters: [HadithChapter] = []
+    /// Worked out when a page arrives, not on every redraw.
+    @State private var sections: [HadithSections.Section] = []
     @State private var nextHadithPage: Int?
     @State private var nextChapterPage: Int?
     @State private var loadingMore = false
@@ -118,7 +131,6 @@ struct HadithBookView: View {
 
     @ViewBuilder
     private var loadedContent: some View {
-        let sections = HadithSections.make(hadiths: hadiths, chapters: chapters)
         if sections.isEmpty {
             HadithMessageCard(text: HadithError.notAvailable.userMessage, symbol: "book.closed", identifier: "hadithBookEmpty")
         } else {
@@ -126,8 +138,15 @@ struct HadithBookView: View {
                 listenToBook()
             }
         }
-        ForEach(sections) { section in
-            sectionView(section)
+        // Only the rows near the screen are built: a book can hold hundreds.
+        LazyVStack(alignment: .leading, spacing: 10) {
+            ForEach(sections) { section in
+                sectionHeader(section)
+                    .padding(.top, section.id == 0 ? 0 : 2)
+                ForEach(Array(section.hadiths.enumerated()), id: \.offset) { offset, hadith in
+                    hadithRow(hadith, index: section.firstIndex + offset)
+                }
+            }
         }
         if let moreError {
             Text(moreError)
@@ -142,36 +161,31 @@ struct HadithBookView: View {
         }
     }
 
-    private func sectionView(_ section: HadithSections.Section) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if section.title != nil || section.intro != nil {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let title = section.title {
-                        Text(verbatim: title)
-                            .font(.headline.weight(.heavy))
-                            .foregroundStyle(FSColor.accentSmallText)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    if let intro = section.intro {
-                        HadithMarkupText(html: intro, font: .subheadline, lineSpacing: 4)
-                            .foregroundStyle(FSColor.secondary)
-                    }
+    @ViewBuilder
+    private func sectionHeader(_ section: HadithSections.Section) -> some View {
+        if section.title != nil || section.intro != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                if let title = section.title {
+                    Text(verbatim: title)
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(FSColor.accentSmallText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                .textSelection(.enabled)
-                .padding(.top, 8)
-                .accessibilityIdentifier("hadithChapter-\(section.id)")
+                if let intro = section.intro {
+                    HadithMarkupText(html: intro, font: .subheadline, lineSpacing: 4)
+                        .foregroundStyle(FSColor.secondary)
+                }
             }
-            ForEach(Array(section.hadiths.enumerated()), id: \.offset) { _, hadith in
-                hadithRow(hadith)
-            }
+            .textSelection(.enabled)
+            .padding(.top, 8)
+            .accessibilityIdentifier("hadithChapter-\(section.id)")
         }
     }
 
     @ViewBuilder
-    private func hadithRow(_ hadith: Hadith) -> some View {
+    private func hadithRow(_ hadith: Hadith, index: Int) -> some View {
         if let number = hadith.hadithNumber {
-            let index = hadiths.firstIndex(of: hadith) ?? 0
             NavigationLink {
                 HadithDetailView(
                     provider: provider,
@@ -245,6 +259,7 @@ struct HadithBookView: View {
             nextHadithPage = hadithAnswer.next
             chapters = chapterAnswer?.items ?? []
             nextChapterPage = chapterAnswer?.next
+            sections = HadithSections.make(hadiths: hadiths, chapters: chapters)
             state = .loaded(())
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
@@ -269,6 +284,7 @@ struct HadithBookView: View {
                     nextChapterPage = chapterAnswer.next
                 }
             }
+            sections = HadithSections.make(hadiths: hadiths, chapters: chapters)
         } catch {
             guard !(error is CancellationError) else { return }
             moreError = HadithError.message(for: error)

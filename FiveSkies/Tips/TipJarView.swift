@@ -2,14 +2,11 @@ import SwiftUI
 
 /// A small tip jar. Tips are optional, unlock nothing, and go through the App Store only.
 struct TipJarView: View {
-    @StateObject private var store: TipStore
+    @ObservedObject private var store: TipStore
     @State private var revealed = false
 
-    init() {
-        // The fixed screenshot mode never contacts the App Store.
-        let isFixedPhase = LaunchOptions().fixedPhase != nil
-        let loader: TipProductLoading = isFixedPhase ? UnavailableTipLoader() : StoreKitTipLoader()
-        _store = StateObject(wrappedValue: TipStore(loader: loader))
+    init(store: TipStore = .shared) {
+        self.store = store
     }
 
     var body: some View {
@@ -30,6 +27,9 @@ struct TipJarView: View {
         }
         .onAppear {
             revealed = true
+        }
+        .onDisappear {
+            store.screenClosed()
         }
     }
 

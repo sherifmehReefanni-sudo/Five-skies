@@ -38,6 +38,7 @@ struct StoriesDraftSettingsView: View {
                             .foregroundStyle(FSColor.text)
                     }
                     .tint(FSColor.accent)
+                    .frame(minHeight: 44)
                     .disabled(store.launchedWithDrafts)
                     .accessibilityIdentifier("storiesShowDraftsToggle")
                     Text("Stories and lessons that a scholar has not reviewed yet. For checking only. Leave this off on any phone that is not yours.")

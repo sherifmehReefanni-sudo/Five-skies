@@ -32,6 +32,8 @@ struct SurahReaderView: View {
     @State private var saveTask: Task<Void, Never>?
     /// Word ranges over the stored ayah strings, lined up with the player's timings (rules W1 to W5).
     @State private var followAlong: SurahFollowAlong?
+    /// The word or ayah being recited. A row reads it itself, so a new word redraws rows, not the reader.
+    @State private var reciting = ReaderReciting()
     /// Keeps the ayah being recited in view. Off once the listener drags the list.
     @State private var followsRecitation = true
     /// True while this surah plays with timings, so following can work.
@@ -43,6 +45,8 @@ struct SurahReaderView: View {
     @State private var hiddenAyah: Int?
     @State private var peekedAyah: Int?
     @ObservedObject private var progress = MemorizeProgressStore.shared
+    /// A known mark waiting for a yes before it goes, because its review steps go with it.
+    @State private var unmarkRequest: AyahRef?
     /// The ayah whose Words sheet is open (E2.2).
     @State private var wordsAyah: Ayah?
     @State private var wordsProvider: (any AyahWordsProviding)? = AyahWordsProviderFactory.live()
@@ -83,6 +87,8 @@ struct SurahReaderView: View {
                     Text("Aa")
                         .font(.headline.weight(.heavy))
                         .foregroundStyle(FSColor.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Reading settings")
                 .accessibilityIdentifier("readerTextSize")
@@ -127,6 +133,7 @@ struct SurahReaderView: View {
                             .padding(.vertical, 6)
                             .environment(\.layoutDirection, .rightToLeft)
                             .quranSpeechLanguage("ar")
+                            .arabicSpeech(basmala)
                             .accessibilityIdentifier("basmalaHeader")
                         // The header's aids are those of 1:1 (FABLE approved, D1). Not shown for
                         // surah 9 (no header) or surah 1 (ayah 1 shows its own).
@@ -172,9 +179,14 @@ struct SurahReaderView: View {
             }
             // Separate watchers, so the reader itself does not redraw on every player update.
             .background(FollowAlongTimingsWatcher(chapter: sura.number, ayahs: ayahs, followAlong: $followAlong))
+            .background(RecitingWatcher(chapter: sura.number, followAlong: followAlong, reciting: reciting))
             .background(MemorizeTurnWatcher(chapter: sura.number, hiddenAyah: $hiddenAyah))
-            .onChange(of: hiddenAyah) { _, _ in
+            .onChange(of: hiddenAyah) { _, hidden in
                 peekedAyah = nil
+                // An open bar still offers copy, words and tafsir for the ayah just covered.
+                if let hidden, toolbarItem?.ayah == hidden {
+                    toolbarItem = nil
+                }
             }
             .background(
                 ReaderListenWatcher(
@@ -235,12 +247,13 @@ struct SurahReaderView: View {
                         ContinueStore.shared.noteReading(sura: item.sura, ayah: item.ayah, at: Date())
                     },
                     words: { wordsAyah = ayah },
-                    removeKnownMark: progress.isKnown(ref) ? { progress.clear(ref) } : nil,
+                    removeKnownMark: progress.isKnown(ref) ? { removeKnownMark(ref) } : nil,
                     tafsir: { tafsirAyah = ayah }
                 ),
                 onClose: {}
             )
         }
+        .modifier(UnmarkKnownDialog(request: $unmarkRequest) { progress.clear($0) })
         .sheet(item: $shareItem) { item in
             QuranActivityView(items: [item.text])
                 .presentationDetents([.medium, .large])
@@ -265,6 +278,15 @@ struct SurahReaderView: View {
                 provider: wordsProvider
             )
             .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// Takes a known mark back. Asks first when the ayah has moved on in its reviews.
+    private func removeKnownMark(_ ref: AyahRef) {
+        if progress.hasReviewProgress(ref) {
+            unmarkRequest = ref
+        } else {
+            progress.clear(ref)
         }
     }
 
@@ -329,7 +351,7 @@ struct SurahReaderView: View {
                         .font(.subheadline.weight(.heavy))
                         .foregroundStyle(FSColor.onAccent)
                         .padding(.horizontal, 18)
-                        .frame(minHeight: 40)
+                        .frame(minHeight: 44)
                         .background(Capsule().fill(FSColor.accent))
                 }
                 .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
@@ -347,6 +369,7 @@ struct SurahReaderView: View {
                     HadithTafsirEntryLabel()
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
+                        .frame(minHeight: 44)
                         .background(
                             RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
                                 .fill(FSColor.panel)
@@ -392,7 +415,7 @@ struct SurahReaderView: View {
                     HStack(alignment: .top, spacing: 12) {
                         AyahNumberMarker(number: ayah.number)
                             .padding(.top, size * 0.45)
-                        FollowAlongAyahText(ayah: ayah, followAlong: followAlong, size: size)
+                        FollowAlongAyahText(ayah: ayah, followAlong: followAlong, reciting: reciting, size: size)
                             .opacity(isHidden ? 0 : 1)
                     }
 
@@ -428,15 +451,15 @@ struct SurahReaderView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: isHidden ? 180 : nil, alignment: .topLeading)
-                .background(ReaderAyahBand(ayah: ayah, followAlong: followAlong, isSelected: isSelected))
+                .background(ReaderAyahBand(ayah: ayah, reciting: reciting, isSelected: isSelected))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(isHidden)
         .quranFadeIn()
-        .accessibilityLabel(Text(verbatim: Self.ayahAccessibilityLabel(ayah: ayah.number, captions: captions, bookmarked: isBookmarked)))
-        .accessibilityValue(Text(verbatim: Self.ayahAccessibilityValue(arabic: ayah.displayText, transliteration: transliteration, translation: translation)))
+        .accessibilityLabel(Text(verbatim: Self.ayahAccessibilityLabel(ayah: ayah.number, captions: captions, bookmarked: isBookmarked, known: isKnown)))
+        .accessibilityValue(ArabicSpeech.text(Self.ayahSpeechParts(arabic: ayah.displayText, transliteration: transliteration, translation: translation)))
         .accessibilityHint("Shows play, bookmark and share")
         .accessibilityIdentifier("ayah-\(ayah.number)")
         .accessibilityHidden(isHidden)
@@ -448,9 +471,10 @@ struct SurahReaderView: View {
                     onPeek: { peekedAyah = ayah.number },
                     onKnown: {
                         if progress.isKnown(ayah.ref) {
-                            progress.clear(ayah.ref)
+                            removeKnownMark(ayah.ref)
                         } else {
                             progress.markKnown(ayah.ref)
+                            progress.recordActivity()
                             peekedAyah = ayah.number
                         }
                     }
@@ -459,23 +483,27 @@ struct SurahReaderView: View {
         }
     }
 
-    /// The Arabic as stored, then the transliteration and the translation when they are shown.
-    static func ayahAccessibilityValue(arabic: String, transliteration: String? = nil, translation: String?) -> String {
-        var parts = [arabic]
+    /// What VoiceOver reads for an ayah: the Arabic as stored, in an Arabic voice, then the
+    /// transliteration and the translation when they are shown, in the phone's own voice.
+    static func ayahSpeechParts(arabic: String, transliteration: String?, translation: String?) -> [ArabicSpeech.Part] {
+        var parts: [ArabicSpeech.Part] = [.arabic(arabic)]
         if let transliteration, !transliteration.isEmpty {
-            parts.append("Transliteration: \(transliteration)")
+            parts.append(.plain("Transliteration: \(transliteration)"))
         }
         if let translation, !translation.isEmpty {
-            parts.append("Translation: \(translation)")
+            parts.append(.plain("Translation: \(translation)"))
         }
-        return parts.joined(separator: "\n")
+        return parts
     }
 
-    static func ayahAccessibilityLabel(ayah: Int, captions: [String], bookmarked: Bool) -> String {
+    static func ayahAccessibilityLabel(ayah: Int, captions: [String], bookmarked: Bool, known: Bool) -> String {
         var parts = ["Ayah \(ayah)"]
         parts.append(contentsOf: captions)
         if bookmarked {
             parts.append("Bookmarked")
+        }
+        if known {
+            parts.append("Known")
         }
         return parts.joined(separator: ", ")
     }
@@ -548,29 +576,91 @@ struct QuranActivityView: UIViewControllerRepresentable {
 }
 
 
-/// The Arabic of one ayah, drawn from the stored string exactly as it is (rule W1).
-/// While this surah plays, the current word is drawn in gold, or the whole ayah is marked when
-/// it lines up at ayah level only (W3). The highlight is drawing only: no animation (W8, so
-/// nothing moves under Reduce Motion) and nothing is announced to VoiceOver.
-/// It watches the player itself, so the frequent position updates redraw only visible ayahs.
-private struct FollowAlongAyahText: View {
-    let ayah: Ayah
+/// What the reader marks as being recited, kept outside the reader's own state. It changes only
+/// when the current word or ayah changes, never on the player's frequent position updates.
+@Observable
+final class ReaderReciting {
+    private(set) var current: FollowAlongHighlight?
+
+    func update(_ highlight: FollowAlongHighlight?) {
+        if current != highlight {
+            current = highlight
+        }
+    }
+
+    /// The highlight when it is about this ayah, otherwise nil.
+    func highlight(forAyah ayah: Int) -> FollowAlongHighlight? {
+        current?.ayah == ayah ? current : nil
+    }
+}
+
+/// Watches the player for the whole surah and hands the current word to `ReaderReciting`.
+/// Draws nothing. The one view here that runs on each position update.
+private struct RecitingWatcher: View {
+    let chapter: Int
     let followAlong: SurahFollowAlong?
-    let size: CGFloat
+    let reciting: ReaderReciting
 
     @EnvironmentObject private var player: ListenPlayer
 
     var body: some View {
-        let highlight = FollowAlongFrozenFrame.highlight(for: ayah, followAlong: followAlong)
-            ?? FollowAlongState.highlight(
-                readerChapter: ayah.sura,
-                playingChapter: player.item?.chapter,
-                currentAyah: player.currentAyah,
-                currentWord: player.currentWord,
-                followAlong: followAlong
-            )
-        let current = highlight?.ayah == ayah.number ? highlight : nil
-        return Text(attributedText(current))
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onChange(of: highlight, initial: true) { _, value in
+                reciting.update(value)
+            }
+    }
+
+    private var highlight: FollowAlongHighlight? {
+        #if DEBUG
+        if let frozen = FollowAlongFrozenFrame.highlight(chapter: chapter, followAlong: followAlong) {
+            return frozen
+        }
+        #endif
+        return FollowAlongState.highlight(
+            readerChapter: chapter,
+            playingChapter: player.item?.chapter,
+            currentAyah: player.currentAyah,
+            currentWord: player.currentWord,
+            followAlong: followAlong
+        )
+    }
+}
+
+/// Picks this ayah's highlight and draws the ayah again only when that, the size or the stored
+/// text changed. Every other ayah on screen keeps its drawing while a word moves on.
+private struct FollowAlongAyahText: View {
+    let ayah: Ayah
+    let followAlong: SurahFollowAlong?
+    let reciting: ReaderReciting
+    let size: CGFloat
+
+    var body: some View {
+        ReaderAyahText(
+            ayah: ayah,
+            shown: followAlong?.text(forAyah: ayah.number),
+            current: reciting.highlight(forAyah: ayah.number),
+            size: size
+        )
+        .equatable()
+    }
+}
+
+/// The Arabic of one ayah, drawn from the stored string exactly as it is (rule W1).
+/// While this surah plays, the current word is drawn in gold, or the whole ayah is marked when
+/// it lines up at ayah level only (W3). The highlight is drawing only: no animation (W8, so
+/// nothing moves under Reduce Motion) and nothing is announced to VoiceOver.
+private struct ReaderAyahText: View, Equatable {
+    let ayah: Ayah
+    /// The same stored text with its word ranges, once the timings have been lined up.
+    let shown: FollowAlongText?
+    /// Nil unless this very ayah is being recited.
+    let current: FollowAlongHighlight?
+    let size: CGFloat
+
+    var body: some View {
+        Text(attributedText(current))
             .font(QuranPalette.arabicFont(size: size))
             .lineSpacing(size * 0.6)
             .foregroundStyle(QuranPalette.arabicText)
@@ -591,7 +681,6 @@ private struct FollowAlongAyahText: View {
     /// The stored string as an AttributedString, with the playing word coloured.
     /// The ranges come from `SurahFollowAlong` and index this same string; nothing is rebuilt.
     private func attributedText(_ highlight: FollowAlongHighlight?) -> AttributedString {
-        let shown = followAlong?.text(forAyah: ayah.number)
         let source = shown?.text ?? ayah.displayText
         var attributed = AttributedString(source)
         guard case let .word(_, range)? = highlight, let shown, shown.text == source else {
@@ -611,25 +700,14 @@ private struct FollowAlongAyahText: View {
 }
 
 /// The soft band behind the whole ayah row: shown for the ayah being recited and for the ayah
-/// whose toolbar is open. It asks the same question as `FollowAlongAyahText` (which ayah is
-/// current) and draws one filled shape; it never touches the text. No animation (W8).
+/// whose toolbar is open. It draws one filled shape; it never touches the text. No animation (W8).
 private struct ReaderAyahBand: View {
     let ayah: Ayah
-    let followAlong: SurahFollowAlong?
+    let reciting: ReaderReciting
     let isSelected: Bool
 
-    @EnvironmentObject private var player: ListenPlayer
-
     var body: some View {
-        let highlight = FollowAlongFrozenFrame.highlight(for: ayah, followAlong: followAlong)
-            ?? FollowAlongState.highlight(
-                readerChapter: ayah.sura,
-                playingChapter: player.item?.chapter,
-                currentAyah: player.currentAyah,
-                currentWord: player.currentWord,
-                followAlong: followAlong
-            )
-        let isCurrent = highlight?.ayah == ayah.number
+        let isCurrent = reciting.highlight(forAyah: ayah.number) != nil
         return RoundedRectangle(cornerRadius: 14, style: .continuous)
             .fill(FSColor.emphasisFill.opacity(isSelected || isCurrent ? 1 : 0))
             .transaction { $0.animation = nil }
@@ -660,7 +738,8 @@ private struct FollowAlongTimingsWatcher: View {
     }
 }
 
-/// The `-FSHighlightWord <sura>:<ayah>:<word>` testing hook: draws that word as the playing word,
+#if DEBUG
+/// Debug builds only. The `-FSHighlightWord <sura>:<ayah>:<word>` testing hook: draws that word as the playing word,
 /// frozen, with no player and no timings, so a screenshot can show how the highlight renders.
 /// It uses the same ranges and the same drawing as real playback. No effect without the argument.
 enum FollowAlongFrozenFrame {
@@ -676,13 +755,14 @@ enum FollowAlongFrozenFrame {
         return (parts[0], parts[1], parts[2])
     }()
 
-    static func highlight(for ayah: Ayah, followAlong: SurahFollowAlong?) -> FollowAlongHighlight? {
-        guard let target, target.sura == ayah.sura, target.ayah == ayah.number,
-              let range = followAlong?.text(forAyah: ayah.number)?.range(ofWord: target.word)
+    static func highlight(chapter: Int, followAlong: SurahFollowAlong?) -> FollowAlongHighlight? {
+        guard let target, target.sura == chapter,
+              let range = followAlong?.text(forAyah: target.ayah)?.range(ofWord: target.word)
         else { return nil }
-        return .word(ayah: ayah.number, range: range)
+        return .word(ayah: target.ayah, range: range)
     }
 }
+#endif
 
 // MARK: - Following the recitation
 
@@ -772,26 +852,38 @@ private struct ReaderListenWatcher: View {
     }
 }
 
+/// Asks before a known mark goes when the ayah has moved on in its reviews.
+private struct UnmarkKnownDialog: ViewModifier {
+    @Binding var request: AyahRef?
+    let onRemove: (AyahRef) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Remove the known mark?",
+            isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } }),
+            titleVisibility: .visible,
+            presenting: request
+        ) { ref in
+            Button("Remove the mark", role: .destructive) {
+                onRemove(ref)
+            }
+            Button("Keep it", role: .cancel) {}
+        } message: { ref in
+            Text(verbatim: "Ayah \(ref.aya) has come back for review before. If you mark it known again later, its reviews start over at 1 day.")
+        }
+    }
+}
+
 /// Turns following off as soon as the listener drags the list.
 /// The reader's own scrolling does not count; only the listener's finger does.
 private struct ReaderStopsFollowingOnDrag: ViewModifier {
     @Binding var follows: Bool
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.onScrollPhaseChange { _, phase in
-                if case .interacting = phase, follows {
-                    follows = false
-                }
+        content.onScrollPhaseChange { _, phase in
+            if case .interacting = phase, follows {
+                follows = false
             }
-        } else {
-            content.simultaneousGesture(
-                DragGesture(minimumDistance: 12).onChanged { _ in
-                    if follows {
-                        follows = false
-                    }
-                }
-            )
         }
     }
 }
@@ -812,6 +904,7 @@ private struct ReaderFollowPill: View {
                 .foregroundStyle(FSColor.onAccent)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
+                .frame(minHeight: 44)
                 .background(Capsule().fill(FSColor.accent))
                 .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 .contentShape(Capsule())

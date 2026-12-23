@@ -31,6 +31,8 @@ struct TranslationSearchIndex: Sendable {
         let originalOffsets: [Int]?
     }
 
+    /// New for every build, so a search runs again when another translation is loaded.
+    let id = UUID()
     /// Sorted by sura, then ayah, as numbers.
     let entries: [Entry]
 
@@ -54,13 +56,30 @@ struct TranslationSearchIndex: Sendable {
     func search(_ query: String, limit: Int = 50) -> [TranslationSearchHit] {
         guard limit > 0, let words = TranslationSearch.queryWords(query) else { return [] }
         var hits: [TranslationSearchHit] = []
-        for entry in entries {
+        for (offset, entry) in entries.enumerated() {
+            // A search that nobody waits for any more stops early (`hits(for:)` throws after it).
+            if offset.isMultiple(of: 128), Task.isCancelled { break }
             guard let match = Self.firstMatch(of: words, in: entry) else { continue }
             let cut = TranslationSearch.snippet(of: entry.text, match: match)
             hits.append(TranslationSearchHit(sura: entry.sura, aya: entry.aya, snippet: cut.text, matchRange: cut.match))
             if hits.count >= limit { break }
         }
         return hits
+    }
+
+    /// `search`, off the main thread: a nonisolated async function never runs on the main actor.
+    /// Throws when the task was cancelled, so a half finished list is never shown.
+    func hits(for query: String) async throws -> [TranslationSearchHit] {
+        let found = search(query)
+        try Task.checkCancellation()
+        return found
+    }
+
+    /// Builds the index off the main thread.
+    static func building(_ verses: [String: String]) async -> TranslationSearchIndex {
+        await Task.detached(priority: .utility) {
+            TranslationSearchIndex(verses: verses)
+        }.value
     }
 
     /// The earliest match among the words, as Character offsets in the entry's text,
@@ -83,6 +102,55 @@ struct TranslationSearchIndex: Sendable {
         }
         guard upper <= offsets.count else { return nil }
         return offsets[lower]..<(offsets[upper - 1] + 1)
+    }
+}
+
+/// What starts a new meaning search: other letters in the field, or the index becoming ready.
+struct MeaningSearchRequest: Equatable, Sendable {
+    /// How long typing must rest before a search runs.
+    static let typingPause: Duration = .milliseconds(250)
+
+    let query: String
+    /// `TranslationSearchIndex.id`, nil while the index is still being built.
+    let indexID: UUID?
+}
+
+/// A finished meaning search and the words it was for.
+struct MeaningSearchResult: Equatable, Sendable {
+    let query: String
+    let hits: [TranslationSearchHit]
+}
+
+/// What the meaning part of the Quran search shows.
+enum MeaningSearchPhase: Equatable, Sendable {
+    /// No translation on the phone, or fewer than 3 letters.
+    case off
+    /// A search is on its way. `previous` are the hits of the search before it, still on screen.
+    case searching(previous: [TranslationSearchHit])
+    case done([TranslationSearchHit])
+
+    static func current(query: String, hasTranslation: Bool, result: MeaningSearchResult?) -> MeaningSearchPhase {
+        guard hasTranslation, TranslationSearch.queryWords(query) != nil else { return .off }
+        guard let result else { return .searching(previous: []) }
+        return result.query == query ? .done(result.hits) : .searching(previous: result.hits)
+    }
+
+    var hits: [TranslationSearchHit] {
+        switch self {
+        case .off: return []
+        case .searching(let previous): return previous
+        case .done(let hits): return hits
+        }
+    }
+
+    var isSearching: Bool {
+        if case .searching = self { return true }
+        return false
+    }
+
+    /// "No surahs match" is only worth saying when the meaning has nothing to show either.
+    var showsNoSurahsLine: Bool {
+        !isSearching && hits.isEmpty
     }
 }
 
@@ -273,7 +341,7 @@ enum TranslationSearch {
 /// Rows for the Quran tab search: a caption, then one card per ayah whose meaning matches.
 /// Each row is a List row (uses `quranListRow`), so place it straight inside the List.
 struct TranslationSearchSection: View {
-    let hits: [TranslationSearchHit]
+    let phase: MeaningSearchPhase
     let translationName: String
     let suraName: (Int) -> String?
     let onOpen: (QuranReaderTarget) -> Void
@@ -287,8 +355,20 @@ struct TranslationSearchSection: View {
                 .accessibilityIdentifier("meaningSearchHeader")
                 .quranListRow()
 
-            if hits.isEmpty {
-                Text("No ayahs mention that yet.")
+            if phase.isSearching {
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .tint(FSColor.accent)
+                    Text("Searching the meaning")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MorePalette.secondaryText)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("meaningSearchRunning")
+                .quranListRow()
+            } else if phase.hits.isEmpty {
+                Text("No ayahs mention that. Try another word.")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -297,7 +377,7 @@ struct TranslationSearchSection: View {
                     .quranListRow()
             }
 
-            ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
+            ForEach(Array(phase.hits.enumerated()), id: \.element.id) { index, hit in
                 let title = TranslationSearch.title(for: hit, suraName: suraName(hit.sura))
                 Button {
                     onOpen(hit.target)
@@ -328,7 +408,7 @@ private struct TranslationSearchHitLabel: View {
                 Text(snippet)
                     .font(.subheadline)
                     .foregroundStyle(MorePalette.secondaryText)
-                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)
@@ -356,8 +436,7 @@ struct TranslationSearchPrompt: View {
             Text("Download a translation in Aa to search the meaning")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(MorePalette.secondaryText)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)

@@ -176,7 +176,7 @@ struct AyahWordsSheet: View {
                 .moreGlass(.dark, cornerRadius: 20)
                 .accessibilityIdentifier("wordsError")
             case .loaded(rows: let rows, aligned: let aligned):
-                VStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 12) {
                     if !aligned {
                         messageCard(Self.notAlignedLine, symbol: "info.circle", identifier: "wordsNotAligned")
                     }
@@ -282,11 +282,16 @@ private struct AyahWordRowView: View {
     var onClip: (() -> Void)? = nil
 
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // One line per word: English on the left, the Arabic slice and play on the right,
-        // so a word does not take the tall line box of the Quran font twice.
-        HStack(alignment: .center, spacing: 12) {
+        // so a word does not take the tall line box of the Quran font twice. At the largest text
+        // sizes they stack, so the meaning keeps the whole width.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "Word \(row.position)")
                     .font(.caption2.weight(.heavy))
@@ -312,6 +317,7 @@ private struct AyahWordRowView: View {
                     .fixedSize()
                     .environment(\.layoutDirection, .rightToLeft)
                     .quranSpeechLanguage("ar")
+                    .arabicSpeech(arabic)
                     .accessibilityIdentifier("wordArabic-\(row.position)")
             }
             if let url = row.audioURL {

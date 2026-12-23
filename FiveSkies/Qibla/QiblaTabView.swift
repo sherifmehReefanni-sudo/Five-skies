@@ -109,6 +109,7 @@ private struct QiblaScreen: View {
 
     @ScaledMetric(relativeTo: .largeTitle) private var bearingSize: CGFloat = 60
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var resolved: Coordinate {
         place.coordinate
@@ -188,38 +189,56 @@ private struct QiblaScreen: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Text("Qibla")
-                .fsDisplayFont(size: 38, relativeTo: .largeTitle)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("qiblaTitle")
-            Spacer(minLength: 8)
-            LocationPill(
-                text: locationText,
-                opensSettings: pillOpensSettings,
-                identifier: "qiblaLocationPill",
-                request: requestLocation
-            )
-            if let onDone {
-                Button(action: onDone) {
-                    Text("Done")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(FSColor.onSky)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(FSColor.onSky.opacity(0.16)))
-                        .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
-                        .contentShape(Capsule())
+        // At the accessibility sizes the title and Done share the first row and the pill gets its own.
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("Qibla")
+                    .fsDisplayFont(size: 38, relativeTo: .largeTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("qiblaTitle")
+                Spacer(minLength: 8)
+                if !typeSize.isAccessibilitySize {
+                    locationPill
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("Goes back to Today"))
-                .accessibilityIdentifier("qiblaDone")
+                if let onDone {
+                    doneButton(onDone)
+                }
+            }
+            if typeSize.isAccessibilitySize {
+                locationPill
             }
         }
+    }
+
+    /// The pill never wraps, so it stops growing where its longest text still fits the screen.
+    private var locationPill: some View {
+        LocationPill(
+            text: locationText,
+            opensSettings: pillOpensSettings,
+            identifier: "qiblaLocationPill",
+            request: requestLocation
+        )
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func doneButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("Done")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(FSColor.onSky)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(FSColor.onSky.opacity(0.16)))
+                .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Goes back to Today"))
+        .accessibilityIdentifier("qiblaDone")
     }
 
     /// Same rules as the Today pill.
@@ -239,10 +258,9 @@ private struct QiblaScreen: View {
                     .controlSize(.regular)
                 Text("Finding your location")
                     .font(.title2.weight(.heavy))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .fsSkyText(shadow: 0.5, radius: 17, y: 10)
+                    .fsOneLine(minimumScale: 0.6)
             }
-            .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 17, y: 10)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("qiblaLocating")
         } else if let bearing = bearing {
@@ -251,14 +269,14 @@ private struct QiblaScreen: View {
                 .kerning(-2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 17, y: 10)
+                .fsSkyText(shadow: 0.5, radius: 17, y: 10)
                 .accessibilityIdentifier("qiblaBearing")
         } else {
             Text("Set your location")
                 .font(.largeTitle.weight(.black))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 17, y: 10)
+                .fsSkyText(shadow: 0.5, radius: 17, y: 10)
                 .accessibilityIdentifier("qiblaBearing")
         }
     }
@@ -286,11 +304,14 @@ private struct QiblaScreen: View {
                 )
             )
             if !isLocating, let detail = QiblaGuidance.turnDetail(heading: heading, bearing: bearing) {
+                // On its own dark capsule: small text straight on a day sky is too faint to read.
                 Text(verbatim: detail)
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(FSColor.onSkySecondary)
-                    .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 6, y: 2)
+                    .foregroundStyle(FSColor.onSky)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(QiblaPalette.ink.opacity(0.55)))
                     .accessibilityLabel(Text(QiblaGuidance.spokenTurnDetail(heading: heading, bearing: bearing) ?? detail))
                     .accessibilityIdentifier("qiblaTurnDetail")
             }
@@ -418,17 +439,18 @@ private struct QiblaScreen: View {
     }
 
     private func detailRow(title: String, value: String, spoken: String?, identifier: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 12, stackedSpacing: 2) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(FSColor.onSkySecondary)
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             Text(verbatim: value)
                 .font(.subheadline.weight(.heavy))
                 .monospacedDigit()
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(verbatim: spoken ?? value))
@@ -476,6 +498,8 @@ private struct QiblaSky: View {
             ZStack {
                 SkyView(phase: current, showsCelestial: false)
                 SkyLegibilityScrim(phase: current)
+                // The compass, direction and cards sit below where the scrim has faded out.
+                SkyReadingTint(phase: current)
             }
         }
     }

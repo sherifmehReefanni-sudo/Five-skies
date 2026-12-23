@@ -3,11 +3,12 @@ import UIKit
 import UserNotifications
 
 /// Remembers what came with this launch (a notification, a link, a widget tap, a quick action),
-/// so the opening moment can stay out of the way.
-final class IntroLaunchRecorder {
+/// so the opening moment can stay out of the way. Published, because the news can also come a moment
+/// after the first screen is up. Used on the main thread only.
+final class IntroLaunchRecorder: ObservableObject {
     static let shared = IntroLaunchRecorder()
 
-    private(set) var source = IntroLaunchSource.icon
+    @Published private(set) var source = IntroLaunchSource.icon
 
     func note(_ found: IntroLaunchSource) {
         // The first thing that is not a plain open wins and is never overwritten by a plain open.
@@ -27,6 +28,10 @@ final class IntroLaunchRecorder {
 }
 
 /// Reads what the scene was opened with. It does nothing else: SwiftUI still owns the window.
+/// How each kind of launch arrives in the scene's connection options:
+/// a tap on any alert as `notificationResponse`, a tap on one of our widgets (they set no link) as
+/// a user activity, a link in `urlContexts`. The Open button on an adhan alarm brings nothing with it,
+/// so `IntroOverlay` also watches the adhan player's request.
 /// Attach with `@UIApplicationDelegateAdaptor(IntroAppDelegate.self)` in the app struct.
 final class IntroAppDelegate: NSObject, UIApplicationDelegate {
     func application(
@@ -36,7 +41,9 @@ final class IntroAppDelegate: NSObject, UIApplicationDelegate {
     ) -> UISceneConfiguration {
         IntroLaunchRecorder.shared.note(options)
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
-        configuration.delegateClass = IntroSceneDelegate.self
+        if connectingSceneSession.role == .windowApplication {
+            configuration.delegateClass = IntroSceneDelegate.self
+        }
         return configuration
     }
 }
@@ -84,8 +91,9 @@ struct IntroOverlay: ViewModifier {
 
     init(isFirstRunPending: Bool) {
         self.isFirstRunPending = isFirstRunPending
-        // Everything but the launch source and Reduce Motion is known now. If this already says
-        // skip, the cover is never put up at all, so tests and repeat opens see Today at once.
+        // Everything but Reduce Motion is known now, and most often the launch source too. If this
+        // already says skip, the cover is never put up at all, so an alert, a widget, a test and a
+        // repeat open all see their screen at once.
         // (The app struct builds this again on every root update; after the one decision of a
         // process nothing is read.)
         if IntroSession.hasDecided {
@@ -93,7 +101,7 @@ struct IntroOverlay: ViewModifier {
         } else {
             let first = IntroPolicy.decide(Self.inputs(
                 isFirstRunPending: isFirstRunPending,
-                source: .icon,
+                source: IntroLaunchRecorder.shared.source,
                 reduceMotion: false
             ))
             _stage = State(initialValue: first.isShown ? Stage.waiting : Stage.gone)
@@ -130,11 +138,22 @@ struct IntroOverlay: ViewModifier {
                     .task {
                         await run()
                     }
+                    // Both send what they hold now as well as what comes later.
+                    .onReceive(IntroLaunchRecorder.shared.$source) { source in
+                        if IntroPolicy.givesWay(to: source, arguments: SkyTheme.processArguments) {
+                            giveWay()
+                        }
+                    }
+                    .onReceive(AdhanAlarmRouter.shared.$request) { request in
+                        if request != nil {
+                            giveWay()
+                        }
+                    }
                 }
             }
             .onOpenURL { _ in
                 // A link that arrives while the moment is up ends it at once.
-                remove()
+                giveWay()
             }
     }
 
@@ -226,6 +245,12 @@ struct IntroOverlay: ViewModifier {
                 remove()
             }
         }
+    }
+
+    /// The person came for something else: the moment ends at once, or never starts.
+    private func giveWay() {
+        IntroSession.hasDecided = true
+        remove()
     }
 
     /// Takes the cover away with no animation and lets VoiceOver land on the screen behind.

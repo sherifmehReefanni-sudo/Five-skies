@@ -29,7 +29,7 @@ enum FirstNameStore {
     }
 }
 
-/// "Good morning, Sherif" and friends. Pure, so tests pass a fixed time zone.
+/// "Good morning, Yusuf" and friends. Pure, so tests pass a fixed time zone.
 enum GreetingText {
     /// Morning from 4:00 to 11:59, afternoon from 12:00 to 16:59, evening otherwise.
     static func salutation(hour: Int) -> String {

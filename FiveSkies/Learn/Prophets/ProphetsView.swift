@@ -9,7 +9,7 @@ struct ProphetsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 MoreScreenTitle(text: ProphetsManifest.title, identifier: "prophetsTitle")
                 Text(ProphetsManifest.intro)
                     .font(.subheadline.weight(.semibold))
@@ -78,7 +78,7 @@ struct ProphetDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 MoreScreenTitle(text: entry.displayName, identifier: "prophetTitle-\(index)")
                 Text(verbatim: ProphetsManifest.passageCountText(entry.passages.count))
                     .font(.subheadline.weight(.semibold))

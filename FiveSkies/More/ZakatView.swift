@@ -6,6 +6,7 @@ struct ZakatView: View {
     @State private var entries: [ZakatField: String] = [:]
     @FocusState private var focusedField: ZakatField?
     @Environment(\.motionEnabled) private var motionEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -54,7 +55,7 @@ struct ZakatView: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(fields) { field in
-                    HStack(spacing: 10) {
+                    FSAdaptiveStack(spacing: 10, stackedSpacing: 6) {
                         Text(field.label)
                             .font(.subheadline.weight(.bold))
                             .fixedSize(horizontal: false, vertical: true)
@@ -70,7 +71,7 @@ struct ZakatView: View {
                                 .font(.headline.weight(.heavy))
                                 .monospacedDigit()
                                 .focused($focusedField, equals: field)
-                                .frame(minWidth: 80, maxWidth: 130, minHeight: 44)
+                                .frame(minWidth: 80, maxWidth: typeSize.isAccessibilitySize ? CGFloat.infinity : 130, minHeight: 44)
                                 .accessibilityLabel(Text(field.label))
                                 .accessibilityIdentifier("zakat-\(field.rawValue)")
                         }
@@ -123,13 +124,12 @@ struct ZakatView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
-                .fill(MorePalette.goldGradient)
+                .fsFill(MorePalette.goldGradient, shadow: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
         )
         .overlay(
             RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous)
                 .strokeBorder(MorePalette.goldLight, lineWidth: 1)
         )
-        .shadow(color: MorePalette.gold.opacity(0.35), radius: 18, y: 14)
         .accessibilityElement(children: .combine)
     }
 
@@ -165,11 +165,11 @@ struct ZakatView: View {
     }
 
     private func breakdownRow(_ title: String, _ value: String, identifier: String, strong: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 12, stackedSpacing: 2) {
             Text(title)
                 .font(.subheadline.weight(strong ? .heavy : .semibold))
                 .foregroundStyle(strong ? MorePalette.primaryText : MorePalette.secondaryText)
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             Text(verbatim: value)
                 .font(.subheadline.weight(strong ? .heavy : .bold))
                 .monospacedDigit()

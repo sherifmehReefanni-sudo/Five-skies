@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// Saved ayahs, kept in mushaf order. Stored in UserDefaults as JSON of sura and ayah numbers only.
@@ -7,9 +8,18 @@ final class QuranBookmarksStore: ObservableObject {
     @Published private(set) var bookmarks: [AyahRef]
 
     private let defaults: UserDefaults
+    private var restoreObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        bookmarks = Self.read(from: defaults)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
+        }
+    }
+
+    /// Reads the saved bookmarks again, after a backup was restored.
+    func reload() {
         bookmarks = Self.read(from: defaults)
     }
 
@@ -68,15 +78,23 @@ final class QuranLastReadStore: ObservableObject {
     @Published private(set) var position: AyahRef?
 
     private let defaults: UserDefaults
+    private var restoreObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.storageKey),
-           let decoded = try? JSONDecoder().decode(AyahRef.self, from: data) {
-            position = decoded
-        } else {
-            position = nil
+        position = Self.read(from: defaults)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
         }
+    }
+
+    /// Reads the saved position again, after a backup was restored.
+    func reload() {
+        position = Self.read(from: defaults)
+    }
+
+    private static func read(from defaults: UserDefaults) -> AyahRef? {
+        defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(AyahRef.self, from: $0) }
     }
 
     func update(_ ref: AyahRef) {

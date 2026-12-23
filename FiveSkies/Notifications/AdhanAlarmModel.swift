@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // The adhan alert model: what each prayer does when its time comes.
@@ -22,31 +23,39 @@ enum AdhanAlertChoice: String, Codable, CaseIterable, Identifiable {
     case silent
     /// A banner with the short system tone.
     case tone
-    /// A notification that plays the opening of the chosen voice (under 30 seconds).
+    /// A notification with the chosen voice's short clip (under 30 seconds).
     case opening
-    /// An AlarmKit alarm that plays the whole recording. iOS 26 and later, opt in.
+    /// An AlarmKit alarm with the chosen voice's whole file. iOS 26 and later, opt in.
     case full
 
     var id: String { rawValue }
 
-    var displayName: String {
+    /// The name of the choice while a voice of `kind` is chosen. The stored value is the same
+    /// either way; only a real recording is ever called an adhan.
+    func displayName(for kind: AdhanVoice.Kind) -> String {
         switch self {
         case .off: return "Off"
         case .silent: return "Silent banner"
         case .tone: return "Tone"
-        case .opening: return "Adhan opening"
-        case .full: return "Full adhan"
+        case .opening: return kind == .adhan ? "Adhan opening" : "Chime"
+        case .full: return kind == .adhan ? "Full adhan" : "Chime alarm"
         }
     }
 
     /// One plain line under the choice.
-    var detail: String {
+    func detail(for kind: AdhanVoice.Kind) -> String {
         switch self {
         case .off: return "No alert."
         case .silent: return "A banner with no sound."
         case .tone: return "A banner with the short alert tone."
-        case .opening: return "A banner that plays the first part, under 30 seconds. It follows silent mode."
-        case .full: return "Plays the whole recording like an alarm, even in silent mode."
+        case .opening:
+            return kind == .adhan
+                ? "A banner that plays the first part, under 30 seconds. It follows silent mode."
+                : "A banner with the chime. It follows silent mode."
+        case .full:
+            return kind == .adhan
+                ? "Plays the whole recording like an alarm, even in silent mode."
+                : "The chime as an alarm, even in silent mode."
         }
     }
 
@@ -93,11 +102,6 @@ struct AdhanAlarmSettings: Equatable {
         choices[prayer] ?? .tone
     }
 
-    /// Whether any prayer asks for the full adhan alarm.
-    var wantsFullAdhan: Bool {
-        Prayer.allCases.contains { choice(for: $0) == .full }
-    }
-
     /// Whether any prayer is alerted by this module.
     var ownsAnyPrayer: Bool {
         Prayer.allCases.contains { choice(for: $0).isOwnedByAdhanAlarm }
@@ -142,10 +146,26 @@ final class AdhanAlarmStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let catalog: AdhanVoiceCatalog
+    private var restoreObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard, catalog: AdhanVoiceCatalog = AdhanVoiceCatalog.live()) {
         self.defaults = defaults
         self.catalog = catalog
+        _storedChoices = Published(initialValue: Self.readChoices(defaults))
+        _voiceID = Published(initialValue: defaults.string(forKey: Keys.voice) ?? AdhanVoice.chimeID)
+        _fullAdhanExplained = Published(initialValue: defaults.bool(forKey: Keys.explained))
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
+        }
+    }
+
+    /// Reads the choices and the voice again, after a backup was restored.
+    func reload() {
+        storedChoices = Self.readChoices(defaults)
+        voiceID = defaults.string(forKey: Keys.voice) ?? AdhanVoice.chimeID
+    }
+
+    private static func readChoices(_ defaults: UserDefaults) -> [Prayer: AdhanAlertChoice] {
         var stored: [Prayer: AdhanAlertChoice] = [:]
         for prayer in Prayer.allCases {
             if let raw = defaults.string(forKey: Keys.choice(for: prayer)),
@@ -153,18 +173,27 @@ final class AdhanAlarmStore: ObservableObject {
                 stored[prayer] = choice
             }
         }
-        _storedChoices = Published(initialValue: stored)
-        _voiceID = Published(initialValue: defaults.string(forKey: Keys.voice) ?? AdhanVoice.chimeID)
-        _fullAdhanExplained = Published(initialValue: defaults.bool(forKey: Keys.explained))
+        return stored
     }
 
     var voices: [AdhanVoice] {
         catalog.voices
     }
 
-    /// The chosen voice, or the first one when the stored id is gone.
+    /// The chosen voice, or the chime when the stored voice is no longer in the app.
+    /// Never another recording: nobody hears a voice they did not pick.
     var voice: AdhanVoice? {
-        catalog.voice(id: voiceID) ?? catalog.voices.first
+        catalog.voice(id: voiceID) ?? catalog.voice(id: AdhanVoice.chimeID) ?? catalog.voices.first
+    }
+
+    /// Whether the chosen voice is a recording or the chime, for the words on screen.
+    var voiceKind: AdhanVoice.Kind {
+        voice?.kind ?? .chime
+    }
+
+    /// True when at least one real recording is on this iPhone.
+    var hasAdhanRecording: Bool {
+        catalog.hasAdhanRecording
     }
 
     /// The sound files of the chosen voice that are on this iPhone.

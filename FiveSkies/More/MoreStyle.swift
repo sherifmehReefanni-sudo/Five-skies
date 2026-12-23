@@ -83,15 +83,20 @@ private struct MoreGlassModifier: ViewModifier {
     let tone: MoreGlassTone
     let cornerRadius: CGFloat
 
-    private static let shadow = MoreTone.color(dark: 0x05040F, light: 0x0F1B3D, darkOpacity: 0.22, lightOpacity: 0.07)
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let fill = tone == .dark ? FSColor.panel.opacity(0.72) : FSColor.panel
         return content
-            .background(
-                shape.fill(tone == .dark ? FSColor.panel.opacity(0.72) : FSColor.panel)
-                    .shadow(color: Self.shadow, radius: 8, y: 4)
-            )
+            .background {
+                if colorScheme == .dark {
+                    // A dark shadow on the night ground cannot be seen, so none is drawn.
+                    shape.fill(fill)
+                } else {
+                    shape.fsFill(fill, shadow: FSSkin.iznik.text.opacity(0.07), radius: 8, y: 4)
+                }
+            }
             .overlay(
                 // A thin line in the skin's hairline colour.
                 shape.strokeBorder(FSColor.hairline, lineWidth: 1)

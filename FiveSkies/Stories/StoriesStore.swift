@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// One answer from the stories route. Only the status, body, ETag and reviewed flag are read.
@@ -156,6 +157,7 @@ final class StoriesStore: ObservableObject {
     private let defaults: UserDefaults
     private let now: () -> Date
     private var isRefreshing = false
+    private var backupRestored: AnyCancellable?
 
     init(
         fetcher: (any StoriesFetching)?,
@@ -170,9 +172,13 @@ final class StoriesStore: ObservableObject {
         self.now = now
         self.launchedWithDrafts = StoriesGate.launchedWithDrafts(arguments: arguments)
         self.showDrafts = StoriesGate.showDrafts(defaults: defaults, arguments: arguments)
-        self.furthest = (defaults.dictionary(forKey: Self.furthestKey) as? [String: Int]) ?? [:]
-        self.readKeys = Set(defaults.stringArray(forKey: Self.readKey) ?? [])
+        self.furthest = Self.savedFurthest(defaults)
+        self.readKeys = Self.savedReadKeys(defaults)
         self.document = Self.loadSaved(from: directory)
+        // A restored backup writes the reading progress straight to UserDefaults.
+        backupRestored = RestoreObserver.observe { [weak self] in
+            self?.reloadProgress()
+        }
     }
 
     /// The one store the app uses, as the other Learn stores do.
@@ -338,6 +344,20 @@ final class StoriesStore: ObservableObject {
     }
 
     // MARK: - Reading progress
+
+    private static func savedFurthest(_ defaults: UserDefaults) -> [String: Int] {
+        (defaults.dictionary(forKey: furthestKey) as? [String: Int]) ?? [:]
+    }
+
+    private static func savedReadKeys(_ defaults: UserDefaults) -> Set<String> {
+        Set(defaults.stringArray(forKey: readKey) ?? [])
+    }
+
+    /// Takes the progress from UserDefaults again, in place of what this run remembers.
+    func reloadProgress() {
+        furthest = Self.savedFurthest(defaults)
+        readKeys = Self.savedReadKeys(defaults)
+    }
 
     func progress(collection: String, story: String) -> StoryProgress {
         let key = StoriesRules.storyKey(collection: collection, story: story)

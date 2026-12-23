@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import FiveSkies
 
@@ -32,6 +33,34 @@ private struct FakeTipLoader: TipProductLoading {
     }
 
     func listenForTransactions(onFinished: @escaping @Sendable () async -> Void) async {}
+}
+
+/// Counts how often the listener was started and lets a test send a finished transaction.
+private final class ListeningTipLoader: TipProductLoading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var starts = 0
+    let started: XCTestExpectation
+    private let stream: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init(started: XCTestExpectation) {
+        self.started = started
+        (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    var startCount: Int { lock.withLock { starts } }
+
+    func sendFinishedTransaction() { continuation.yield() }
+
+    func loadProducts(ids: [String]) async throws -> [TipProduct] { [] }
+
+    func listenForTransactions(onFinished: @escaping @Sendable () async -> Void) async {
+        lock.withLock { starts += 1 }
+        started.fulfill()
+        for await _ in stream {
+            await onFinished()
+        }
+    }
 }
 
 final class TipStoreTests: XCTestCase {
@@ -138,6 +167,37 @@ final class TipStoreTests: XCTestCase {
         let throwing = await loadedStore(outcome: .success, throwsOnPurchase: true)
         await throwing.purchase(TipProductID.small)
         XCTAssertEqual(throwing.purchaseState, .failed)
+    }
+
+    // MARK: - Listening from launch
+
+    @MainActor
+    func testListensOnceAndThanksForATipThatArrivesWithTheScreenClosed() async {
+        let loader = ListeningTipLoader(started: expectation(description: "listening"))
+        let store = TipStore(loader: loader)
+        XCTAssertEqual(loader.startCount, 0, "nothing is listened for until the app asks")
+        store.startListening()
+        store.startListening()
+        await fulfillment(of: [loader.started], timeout: 5)
+
+        let thanked = expectation(description: "thanked")
+        let watching = store.$purchaseState.sink { state in
+            if state == .thankYou { thanked.fulfill() }
+        }
+        loader.sendFinishedTransaction()
+        await fulfillment(of: [thanked], timeout: 5)
+        XCTAssertEqual(loader.startCount, 1)
+        XCTAssertEqual(store.purchaseState, .thankYou, "the thank you waits for the next visit")
+        watching.cancel()
+    }
+
+    @MainActor
+    func testClosingTheScreenClearsWhatWasShown() async {
+        let store = await loadedStore(outcome: .failed)
+        await store.purchase(TipProductID.small)
+        XCTAssertEqual(store.purchaseState, .failed)
+        store.screenClosed()
+        XCTAssertEqual(store.purchaseState, .idle)
     }
 
     @MainActor

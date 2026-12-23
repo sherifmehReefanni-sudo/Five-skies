@@ -126,6 +126,53 @@ final class TranslationSearchTests: XCTestCase {
         XCTAssertEqual(TranslationSearch.parseKey("2:255")?.aya, 255)
     }
 
+    // MARK: - Running a search
+
+    func testPhaseIsOffWithoutATranslationOrWithAShortQuery() {
+        XCTAssertEqual(MeaningSearchPhase.current(query: "lamp", hasTranslation: false, result: nil), .off)
+        XCTAssertEqual(MeaningSearchPhase.current(query: " la ", hasTranslation: true, result: nil), .off)
+        XCTAssertTrue(MeaningSearchPhase.off.showsNoSurahsLine)
+    }
+
+    func testPhaseShowsSearchingUntilTheAnswerIsForThisQuery() {
+        let hit = TranslationSearchHit(sura: 1, aya: 2, snippet: "A lamp", matchRange: 2..<6)
+        let first = MeaningSearchPhase.current(query: "lamp", hasTranslation: true, result: nil)
+        XCTAssertEqual(first, .searching(previous: []))
+        XCTAssertFalse(first.showsNoSurahsLine)
+
+        let answered = MeaningSearchResult(query: "lamp", hits: [hit])
+        XCTAssertEqual(MeaningSearchPhase.current(query: "lamp", hasTranslation: true, result: answered), .done([hit]))
+        // The old hits stay until the new answer comes.
+        let next = MeaningSearchPhase.current(query: "lamps", hasTranslation: true, result: answered)
+        XCTAssertEqual(next, .searching(previous: [hit]))
+        XCTAssertEqual(next.hits, [hit])
+
+        let empty = MeaningSearchPhase.done([])
+        XCTAssertFalse(empty.isSearching)
+        XCTAssertTrue(empty.showsNoSurahsLine)
+    }
+
+    func testAsyncSearchFindsTheSameAyahs() async throws {
+        let index = await TranslationSearchIndex.building(["1:1": "A lamp glows", "1:2": "A river runs"])
+        let hits = try await index.hits(for: "lamp")
+        XCTAssertEqual(hits, index.search("lamp"))
+        XCTAssertEqual(ids(hits), ["1:1"])
+    }
+
+    func testCancelledSearchThrowsInsteadOfAnswering() async {
+        let index = TranslationSearchIndex(verses: ["1:1": "A lamp glows"])
+        let task = Task { () -> [TranslationSearchHit] in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await index.hits(for: "lamp")
+        }
+        do {
+            _ = try await task.value
+            XCTFail("A cancelled search must not answer")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     // MARK: - Snippets
 
     func testShortVerseIsShownWhole() {

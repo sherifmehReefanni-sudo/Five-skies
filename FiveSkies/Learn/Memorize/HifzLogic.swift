@@ -94,15 +94,18 @@ enum HifzHideLevel: Int, CaseIterable, Identifiable, Sendable {
     }
 
     /// The word indexes (0 based) covered at this level for an ayah of `wordCount` words.
+    /// An ayah of one word is covered whole at every level but "All": showing "half" of it or its
+    /// first word would show all of it.
     func hiddenWords(wordCount: Int) -> Set<Int> {
         guard wordCount > 0 else { return [] }
+        if wordCount == 1, self != .showAll { return [0] }
         switch self {
         case .showAll:
             return []
         case .everySecond:
             return Set((0..<wordCount).filter { $0 % 2 == 1 })
         case .firstWordOnly:
-            return Set(1..<max(wordCount, 1))
+            return Set(1..<wordCount)
         case .hideAll:
             return Set(0..<wordCount)
         }
@@ -245,17 +248,13 @@ enum HifzSessionPlan {
         return steps
     }
 
-    /// How many `.learn` steps come before `index`.
-    static func learnedCount(before index: Int, in steps: [HifzSessionStep]) -> Int {
-        steps.prefix(max(0, index)).filter { !$0.isChain }.count
-    }
 }
 
-/// A calendar day as one number, such as 20261203. Stored for the streak.
+/// A calendar day as one number, such as 20261203. Stored for the streak. Always the Gregorian
+/// date in the calendar's time zone, so a phone set to another calendar keeps its streak.
 enum HifzDay {
     static func key(for date: Date, calendar: Calendar) -> Int {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return (parts.year ?? 0) * 10_000 + (parts.month ?? 0) * 100 + (parts.day ?? 0)
+        DayStamp(date: date, calendar: calendar).value
     }
 }
 
@@ -291,10 +290,6 @@ struct HifzProgressSummary: Equatable, Sendable {
     /// Ayahs in each juz, juz 1 first.
     var juzSizes: [Int] = []
     var streak = 0
-
-    var juzCompleted: Int {
-        zip(juzKnown, juzSizes).filter { $0.1 > 0 && $0.0 >= $0.1 }.count
-    }
 
     var juzStarted: Int {
         juzKnown.filter { $0 > 0 }.count

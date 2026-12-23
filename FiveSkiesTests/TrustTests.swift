@@ -112,7 +112,7 @@ final class TrustTests: XCTestCase {
     }
 
     func testNameNormalizeTrimsAndLimits() {
-        XCTAssertEqual(FirstNameStore.normalize("  Reef  "), "Reef")
+        XCTAssertEqual(FirstNameStore.normalize("  Mona  "), "Mona")
         XCTAssertNil(FirstNameStore.normalize(nil))
         XCTAssertNil(FirstNameStore.normalize("  "))
 
@@ -229,7 +229,7 @@ final class TrustTests: XCTestCase {
         let data = try XCTUnwrap(store.values[BackupService.cloudKey])
         let object = try JSONSerialization.jsonObject(with: data)
         let json = try XCTUnwrap(object as? [String: Any])
-        XCTAssertEqual(json["version"] as? Int, 3)
+        XCTAssertEqual(json["version"] as? Int, 4)
         XCTAssertNotNil(json["createdAt"] as? String)
         XCTAssertNotNil(json["payload"] as? String)
         XCTAssertGreaterThan(store.synchronizeCount, 0)

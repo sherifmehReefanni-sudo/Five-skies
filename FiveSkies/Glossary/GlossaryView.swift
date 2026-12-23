@@ -12,7 +12,7 @@ struct GlossaryView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     MoreScreenTitle(text: "Words used in the app", identifier: "glossary")
-                    Text("Plain meanings of the words you will see in Five Skies. Where a word has a dotted line under it, tap it to see its meaning.")
+                    Text("Plain meanings of the words you will see in Five Skies. On some screens you can tap a name to see its meaning.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)

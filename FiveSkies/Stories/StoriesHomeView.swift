@@ -53,6 +53,7 @@ struct StoriesHomeView: View {
                             .font(.footnote.weight(.heavy))
                             .foregroundStyle(FSColor.accentSmallText)
                             .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("storiesDraftSettingsLink")
                 }
@@ -141,20 +142,23 @@ struct StoriesHomeView: View {
                     playAll(collection)
                 }
             }
-            ForEach(collection.items) { story in
-                NavigationLink {
-                    StoryReaderView(
-                        collectionID: collection.id,
-                        story: story,
-                        data: data,
-                        hadithProvider: hadithProvider,
-                        onOpen: onOpen
-                    )
-                } label: {
-                    StoryRow(story: story, progress: store.progress(collection: collection.id, story: story.id))
+            // Only the rows near the screen are built.
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(collection.items) { story in
+                    NavigationLink {
+                        StoryReaderView(
+                            collectionID: collection.id,
+                            story: story,
+                            data: data,
+                            hadithProvider: hadithProvider,
+                            onOpen: onOpen
+                        )
+                    } label: {
+                        StoryRow(story: story, progress: store.progress(collection: collection.id, story: story.id))
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityIdentifier("storyRow-\(collection.id)-\(story.id)")
                 }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityIdentifier("storyRow-\(collection.id)-\(story.id)")
             }
         }
         .padding(.top, 6)

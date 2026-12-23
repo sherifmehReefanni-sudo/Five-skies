@@ -30,17 +30,17 @@ enum AdhanFallbackReason: String, Equatable {
     var message: String {
         switch self {
         case .needsNewerSystem:
-            return "Full adhan needs iOS 26 or later. This iPhone plays the opening instead."
+            return "Alarms need iOS 26 or later. This iPhone shows a banner with the short sound instead."
         case .alarmsNotAsked:
-            return "Allow alarms to hear the full adhan. Until then the opening plays."
+            return "Allow alarms to use this one. Until then you get a banner with the short sound."
         case .alarmsDenied:
-            return "Alarms are turned off for Five Skies in iPhone Settings. The opening plays instead."
+            return "Alarms are turned off for Five Skies in iPhone Settings. You get a banner with the short sound instead."
         case .noFullRecording:
-            return "This voice has no full recording yet. The opening plays instead."
+            return "This voice has no full recording yet. You get a banner with the short sound instead."
         case .noOpeningClip:
             return "This voice has no short clip. The alert tone plays instead."
         case .schedulingFailed:
-            return "The iPhone could not set the alarm. The opening plays instead."
+            return "The iPhone could not set the alarm. You get a banner with the short sound instead."
         }
     }
 }
@@ -86,18 +86,20 @@ struct AdhanAlarmPlanResult: Equatable {
 
 /// Works out the adhan alarms and notifications. Pure: no system calls, no clock.
 enum AdhanAlarmPlan {
-    /// Notification ids from this module. NotificationPlan owns none of these, so a prayer
-    /// reschedule never removes them, and the lab's "adhanlab-notification" does not match.
+    /// Notification ids from this module. They differ from the ordinary ones so a tap can open
+    /// the player. The scheduler writes both kinds in one go (`NotificationScheduler.isManaged`).
     static let notificationPrefix = "adhan-alert-"
     static let testNotificationID = notificationPrefix + "test"
 
-    /// AlarmKit ids from this module. The night alarm uses "5E7A1A40-..." and the sound test
-    /// uses "AD4A71AB-...", so none of the three ever cancels another's alarm.
+    /// AlarmKit ids from this module. The night alarm uses "5E7A1A40-...", so neither ever
+    /// cancels the other's alarm.
     static let alarmIDPrefix = "ADA4A1A0-0000-4000-8000-"
     static let testAlarmIDString = alarmIDPrefix + "999999999999"
 
-    /// AlarmKit has no published limit (the phone decides and may refuse). Two days of five
-    /// prayers is what the notification plan covers, so this module asks for no more than that.
+    /// AlarmKit has no published limit (the phone decides and may refuse), so this module asks
+    /// for the nearest ten: two days with five prayers, ten days with one. Prayers after those
+    /// get a notification with the short clip, as far ahead as the pending limit allows, and each
+    /// refresh moves the alarms on. The adhan screen says so (`AdhanSettingsText.explanation`).
     static let maxAlarms = 10
 
     // MARK: - Suppression
@@ -315,9 +317,11 @@ enum AdhanAlarmPlan {
 
     /// Everything that makes one scheduled alarm what it is. An alarm already set with the same
     /// signature is left alone, so opening the app does not cancel and remake every alarm.
+    /// The leading "2" is the alarm's own version: raise it when the alarm's buttons or look
+    /// change, so alarms set by an older build are made again.
     static func signature(for alert: PlannedAdhanAlert, isPrivate: Bool) -> String {
         let seconds = Int(alert.fireDate.timeIntervalSince1970.rounded())
-        return "\(seconds)|\(alert.soundFile ?? "")|\(isPrivate ? "private" : "named")"
+        return "2|\(seconds)|\(alert.soundFile ?? "")|\(isPrivate ? "private" : "named")"
     }
 
     // MARK: - Wording
@@ -329,6 +333,18 @@ enum AdhanAlarmPlan {
 
     static func body(for prayer: Prayer, isPrivate: Bool) -> String {
         isPrivate ? NotificationPlan.privateBody : "It is time for \(prayer.displayName)."
+    }
+
+    /// The alert as a notification: the voice's short clip, or the system tone without one.
+    static func notification(for alert: PlannedAdhanAlert, isPrivate: Bool) -> PlannedNotification {
+        PlannedNotification(
+            id: alert.id,
+            fireDate: alert.fireDate,
+            title: title(for: alert.prayer, isPrivate: isPrivate),
+            body: body(for: alert.prayer, isPrivate: isPrivate),
+            hasSound: true,
+            soundFile: alert.soundFile
+        )
     }
 
     /// When the test fires: one minute from `now`.

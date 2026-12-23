@@ -58,8 +58,8 @@ struct ContinueCard: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(skin.secondary)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.leading)
+                .fsOneLine(minimumScale: 0.85)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.heavy))
@@ -68,12 +68,12 @@ struct ContinueCard: View {
             }
             .padding(.leading, FSCardPadding.compact)
             .padding(.trailing, 14)
-            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 56)
             .fsCard(padding: 0, cornerRadius: FSRadius.medium)
             .contentShape(shape)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(title). \(subtitle)"))
         .accessibilityHint(Text("Opens the Quran at this place"))

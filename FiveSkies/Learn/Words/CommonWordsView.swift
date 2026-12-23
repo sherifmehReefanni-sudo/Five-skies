@@ -139,6 +139,10 @@ struct CommonWordsView: View {
                     CommonWordRowView(entry: entry)
                 }
                 .buttonStyle(PressScaleButtonStyle(pressedScale: 0.97))
+                .accessibilityLabel(ArabicSpeech.text(
+                    [.plain("\(entry.rank)"), .arabic(entry.form), .plain(CommonWordsText.appears(entry.count))],
+                    separator: ", "
+                ))
                 .accessibilityIdentifier("commonWord-\(entry.rank)")
                 .accessibilityHint("Shows the meaning and the first place it appears")
             }

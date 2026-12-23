@@ -12,7 +12,10 @@ import Foundation
 //   name. UNVERIFIED on a phone for alarms: test before relying on a fetched voice.
 // - A voice is offered only when its files are really present, so a manifest entry without
 //   its files does no harm.
-// The app ships with no adhan recording. The one built in voice is "Chime": soft bell tones
+// Each voice has up to three files: `full` (the regular recording), `fajr` (its Fajr recording,
+// used at Fajr by the alarm and the player) and `opening` (the clip under 30 seconds for a
+// notification). A missing `fajr` means the regular recording plays at Fajr too.
+// Today the app ships with no adhan recording. The one built in voice is "Chime": soft bell tones
 // made with ffmpeg's tone generator (16 bit Linear PCM, mono, 22050 Hz, .caf), with no voice.
 
 /// One voice the person can pick.

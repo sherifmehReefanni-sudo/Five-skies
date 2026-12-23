@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// The one player for the app. Streams a surah, and handles speed, an A to B loop range,
@@ -75,6 +76,11 @@ final class ListenPlayer: ObservableObject {
     var meaningProvider: (any AyahMeaningProviding)?
     /// Runs the recite after me wait. Tests replace it to end waits by hand.
     var scheduleWait: (Double, @escaping @MainActor @Sendable () -> Void) -> Void
+    /// How long the recitation waits for a meaning to be looked up before it goes on without it.
+    var meaningLookupLimit: Double = 8
+    /// How long the voice may take for one meaning before the recitation goes on. A last safety
+    /// net above the voice's own limits, long enough for a failed voice and the one after it.
+    var meaningReadLimit: (String) -> Double = { 2 * ListenMeaningText.studioStallLimit(for: $0) }
 
     /// Compatibility for the B1 UI: true when the surah repeats. Setting it true picks
     /// "repeat until stopped"; setting it false while repeating goes back to stop.
@@ -140,6 +146,16 @@ final class ListenPlayer: ObservableObject {
     private var meaningCache: [Int: AyahMeaning?] = [:]
     private var meaningLoads: [Int: Task<Void, Never>] = [:]
     private var meaningGeneration = 0
+    /// Goes on with the recitation when a meaning takes too long.
+    private var meaningWatch: Task<Void, Never>?
+
+    /// Where the last jump went, until playback has passed it. A jump can land a hair early, in the
+    /// ayah before: that must not count as that ayah ending again.
+    private var landingTarget: Double?
+    /// How far before its target a jump may land and still count as there.
+    private static let landingSlack: Double = 0.25
+
+    private var restoreObserver: AnyCancellable?
 
     // Resume
     private var lastSavedPosition: Double = 0
@@ -158,17 +174,16 @@ final class ListenPlayer: ObservableObject {
         let replayed: Bool
     }
 
-    /// `speaker` defaults to the silent `SimulatedMeaningSpeaker`; only `live()` passes the real voice.
     init(
         engine: PlaybackEngine,
-        system: ListenSystemHooks? = nil,
-        speaker: MeaningSpeaking? = nil,
-        defaults: UserDefaults = .standard,
-        now: @escaping () -> Date = { Date() }
+        system: ListenSystemHooks,
+        speaker: MeaningSpeaking,
+        defaults: UserDefaults,
+        now: @escaping () -> Date
     ) {
         self.engine = engine
-        self.system = system ?? QuietListenSystem()
-        self.speaker = speaker ?? SimulatedMeaningSpeaker()
+        self.system = system
+        self.speaker = speaker
         self.defaults = defaults
         self.now = now
         self.modes = ListenPlayer.loadModes(from: defaults)
@@ -182,18 +197,47 @@ final class ListenPlayer: ObservableObject {
         engine.onEvent = { [weak self] event in
             self?.handle(event)
         }
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reloadModes()
+        }
     }
 
-    /// The player the app uses: the simulated engine under `-FSFakeListen`, AVPlayer otherwise.
+    #if DEBUG
+    /// For tests: silent stand-ins for whatever is not given.
+    convenience init(
+        engine: PlaybackEngine,
+        system: ListenSystemHooks? = nil,
+        speaker: MeaningSpeaking? = nil,
+        defaults: UserDefaults = .standard,
+        now: @escaping () -> Date = { Date() }
+    ) {
+        self.init(
+            engine: engine,
+            system: system ?? QuietListenSystem(),
+            speaker: speaker ?? SimulatedMeaningSpeaker(),
+            defaults: defaults,
+            now: now
+        )
+    }
+    #endif
+
+    /// The player the app uses: AVPlayer, or in debug builds the simulated engine under `-FSFakeListen`.
     static func live(processInfo: ProcessInfo = .processInfo) -> ListenPlayer {
+        var engine: PlaybackEngine?
+        var speaker: MeaningSpeaking?
+        #if DEBUG
         if ListenLaunch.usesFakes(processInfo: processInfo) {
-            return ListenPlayer(
-                engine: SimulatedEngine(autoAdvances: true),
-                system: QuietListenSystem(),
-                speaker: SimulatedMeaningSpeaker(finishesAfter: 3)
-            )
+            engine = SimulatedEngine(autoAdvances: true)
+            speaker = SimulatedMeaningSpeaker(finishesAfter: 3)
         }
-        return ListenPlayer(engine: AVPlayerEngine(), system: LiveListenSystem(), speaker: LiveMeaningSpeaker())
+        #endif
+        return ListenPlayer(
+            engine: engine ?? AVPlayerEngine(),
+            system: LiveListenSystem(),
+            speaker: speaker ?? LiveMeaningSpeaker(),
+            defaults: .standard,
+            now: { Date() }
+        )
     }
 
     var isPlaying: Bool { state == .playing }
@@ -298,6 +342,7 @@ final class ListenPlayer: ObservableObject {
         var target = max(0, seconds)
         if duration > 0 { target = min(target, duration) }
         position = target
+        landingTarget = target
         resetAyahRepeat()
         syncPendingAyah()
         updateMarkers()
@@ -522,6 +567,7 @@ final class ListenPlayer: ObservableObject {
         engine.stop()
         self.item = item
         position = 0
+        landingTarget = nil
         duration = item.audio.durationSeconds ?? 0
         loopRange = nil
         loopAyahs = nil
@@ -594,7 +640,7 @@ final class ListenPlayer: ObservableObject {
             if let known, known.isFinite, known > 0, known != duration {
                 duration = known
             }
-            position = max(0, reported)
+            position = settled(max(0, reported))
             updateMarkers()
             handleProgress()
             checkSleepTimer()
@@ -618,6 +664,7 @@ final class ListenPlayer: ObservableObject {
             syncPendingAyah()
         }
         if let crossing {
+            if !moved { returnToEnd(of: crossing.timing) }
             // After the ayah's last play: its meaning first, then the listener's turn.
             if !crossing.replayed, beginMeaningIfNeeded(after: crossing.timing, then: .play) {
                 // The listener's turn, if on, follows the meaning (finishMeaning).
@@ -630,7 +677,29 @@ final class ListenPlayer: ObservableObject {
         }
     }
 
+    /// The engine reports about four times a second, so an ayah's end is noticed a little late.
+    /// Before a pause (a meaning, or the listener's turn) goes back to that end, so the next ayah
+    /// starts whole and one too short to be noticed is not skipped.
+    private func returnToEnd(of timing: AyahTiming) {
+        let pauses = modes.reciteAfterMe || (modes.readsMeaning && meaningProvider != nil && !hasNoMeaning(timing.ayah))
+        guard pauses, position > timing.end else { return }
+        moveInternally(to: timing.end)
+    }
+
+    /// Reports from just before the last jump's target count as the target (see `landingTarget`).
+    private func settled(_ reported: Double) -> Double {
+        guard let target = landingTarget else { return reported }
+        if reported < target, target - reported <= Self.landingSlack { return target }
+        landingTarget = nil
+        return reported
+    }
+
     private func handleEnd() {
+        guard wantsToPlay else {
+            // Paused in the very last moment: the surah is over, and nothing starts by itself.
+            if state == .paused, pendingQueueChapter == nil { finishSurah() }
+            return
+        }
         if isInMeaning {
             // The last ayah's meaning finishes first; completeSurahEnd then applies the sleep timer.
             afterMeaning = .endSurah
@@ -753,6 +822,7 @@ final class ListenPlayer: ObservableObject {
     /// Sets the position, keeps the ayah tracking in step, and moves the engine.
     private func moveInternally(to seconds: Double) {
         position = max(0, seconds)
+        landingTarget = position
         syncPendingAyah()
         updateMarkers()
         engine.seek(to: position)
@@ -827,6 +897,7 @@ final class ListenPlayer: ObservableObject {
     private func applyTimings(_ loaded: SurahTimings?) {
         timings = loaded
         timingsAvailable = loaded != nil
+        engine.setMarks(loaded?.ayahs.map(\.end) ?? [])
         syncPendingAyah()
         updateMarkers()
         guard let ayah = pendingStartAyah else { return }
@@ -966,8 +1037,28 @@ final class ListenPlayer: ObservableObject {
         meaningPhase = .loading(ayah)
         engine.pause()
         refreshNowPlaying()
+        watchMeaning(for: meaningLookupLimit)
         prefetchMeaning(ayah: ayah)
         return true
+    }
+
+    /// True when this ayah was looked up and has nothing to read.
+    private func hasNoMeaning(_ ayah: Int) -> Bool {
+        if let cached = meaningCache[ayah] { return cached == nil }
+        return false
+    }
+
+    /// The recitation always goes on: when the step under way takes longer than `seconds`, the
+    /// voice is stopped and the ayah after it plays.
+    private func watchMeaning(for seconds: Double) {
+        meaningWatch?.cancel()
+        let token = meaningToken
+        let nanoseconds = UInt64(max(0, seconds) * 1_000_000_000)
+        meaningWatch = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled, let self, self.meaningToken == token else { return }
+            self.skipMeaning()
+        }
     }
 
     private func enterMeaning(after timing: AyahTiming, then next: AfterWait) {
@@ -1011,6 +1102,7 @@ final class ListenPlayer: ObservableObject {
         }
         speakingMeaning = meaning
         refreshNowPlaying()
+        watchMeaning(for: meaningReadLimit(meaning.text))
         speaker.speak(meaning.text) { [weak self] in
             self?.finishMeaning(token: token)
         }
@@ -1049,6 +1141,8 @@ final class ListenPlayer: ObservableObject {
 
     private func clearMeaning() {
         meaningToken += 1
+        meaningWatch?.cancel()
+        meaningWatch = nil
         meaningPhase = .idle
         meaningTiming = nil
         afterMeaning = .play
@@ -1072,6 +1166,12 @@ final class ListenPlayer: ObservableObject {
               let decoded = try? JSONDecoder().decode(PlayModes.self, from: data)
         else { return PlayModes() }
         return decoded
+    }
+
+    /// A backup was restored: the restored choices replace the ones in memory.
+    private func reloadModes() {
+        let restored = Self.loadModes(from: defaults)
+        if restored != modes { modes = restored }
     }
 
     private func modesDidChange(from old: PlayModes) {
@@ -1185,6 +1285,7 @@ final class ListenPlayer: ObservableObject {
             return
         }
         let sounding = state == .playing && !isWaitingForListener && !isInMeaning
+        system.holdThroughSilence(wantsToPlay && !sounding)
         system.updateNowPlaying(ListenNowPlayingInfo(
             title: item.chapterName,
             artist: item.reciter.name,

@@ -110,13 +110,14 @@ actor RelayTimingProvider: SurahTimingProviding {
 
 /// Picks the timing provider the app uses. Nil means no timings: the player keeps its
 /// timing options greyed out. Inside unit tests and `-FSFixedPhase` runs `RelayConfig.fromBundle()`
-/// gives nil, so no network is ever used there. Under `-FSFakeListen` this gives nil too;
-/// `FakeSurahTimingProvider` is there for a UI test that wants a moving highlight.
+/// gives nil, so no network is ever used there. Under `-FSFakeListen` this gives nil too (debug builds).
 enum SurahTimingFactory {
     static func live(processInfo: ProcessInfo = .processInfo, bundle: Bundle = .main) -> (any SurahTimingProviding)? {
+        #if DEBUG
         if ListenLaunch.usesFakes(processInfo: processInfo) {
             return nil
         }
+        #endif
         guard let config = RelayConfig.fromBundle(bundle, processInfo: processInfo) else {
             return nil
         }
@@ -124,6 +125,7 @@ enum SurahTimingFactory {
     }
 }
 
+#if DEBUG
 /// Made-up, evenly spaced timings for UI tests and previews. No network, no Quran text:
 /// `wordCounts` gives the number of words in each ayah of a surah (from `FollowAlongText`),
 /// and every ayah gets exactly that many words, so every ayah aligns at word level.
@@ -159,3 +161,4 @@ struct FakeSurahTimingProvider: SurahTimingProviding {
         return SurahTimings(reciterID: reciterID, chapter: chapter, ayahs: ayahs)
     }
 }
+#endif

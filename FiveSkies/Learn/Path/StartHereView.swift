@@ -28,7 +28,7 @@ struct StartHereView: View {
         let nextSura = StartHerePath.nextStep(known: Set(steps.filter(\.isComplete).map(\.sura.number)), path: steps.map(\.sura.number))
         let spokenID = narration.currentSegmentID(for: ListenMoreText.startHereSource)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 MoreScreenTitle(text: "Start here", identifier: "startHereTitle")
                 Text(Self.intro)
                     .font(.subheadline.weight(.semibold))

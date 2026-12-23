@@ -9,11 +9,11 @@ struct TrackerTrendCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text("Last 7 days")
                     .font(.headline.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 Text(summaryText)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(MorePalette.secondaryText)
@@ -24,6 +24,8 @@ struct TrackerTrendCard: View {
                     column(day)
                 }
             }
+            // Seven bars share the width. VoiceOver reads each day in full.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,7 +49,8 @@ struct TrackerTrendCard: View {
                 .font(.caption2.weight(.heavy))
                 .monospacedDigit()
                 .foregroundStyle(status.isComplete ? MorePalette.mint : MorePalette.secondaryText)
-                .frame(height: 14)
+                .lineLimit(1)
+                .frame(minHeight: 14)
             ZStack(alignment: .bottom) {
                 if started {
                     Capsule()

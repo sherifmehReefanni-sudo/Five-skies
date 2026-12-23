@@ -49,14 +49,6 @@ final class HadithResumeStore: @unchecked Sendable {
         save(all)
     }
 
-    func clear(collection: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        var all = load()
-        all[collection] = nil
-        save(all)
-    }
-
     private func load() -> [String: HadithResume] {
         guard let data = defaults.data(forKey: Self.key),
               let all = try? JSONDecoder().decode([String: HadithResume].self, from: data)
@@ -150,11 +142,6 @@ enum HadithLibraryText {
     /// "Sahih Sample 12", the line under "Continue where you left off".
     static func reference(collectionTitle: String, number: String) -> String {
         "\(collectionTitle) \(number)"
-    }
-
-    /// The saved hadith of one collection, in the order given.
-    static func saved(_ bookmarks: [HadithBookmark], in collection: String) -> [HadithBookmark] {
-        bookmarks.filter { $0.collection == collection }
     }
 }
 

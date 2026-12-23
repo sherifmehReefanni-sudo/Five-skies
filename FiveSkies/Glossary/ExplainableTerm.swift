@@ -1,43 +1,7 @@
 import SwiftUI
 
-/// A word with a faint dotted underline. Tapping it opens a small popover with its plain meaning
-/// and a link to the full glossary (plan N3).
-struct ExplainableTerm: View {
-    let term: GlossaryTerm
-    /// The text shown; the term's title unless the caller passes its own spelling.
-    let text: String
-
-    @State private var isShowing = false
-
-    init(_ term: GlossaryTerm) {
-        self.term = term
-        self.text = term.title
-    }
-
-    /// Shows `text` (for example a lower-case form inside a sentence) but explains `term`.
-    init(_ term: GlossaryTerm, text: String) {
-        self.term = term
-        self.text = text
-    }
-
-    var body: some View {
-        Button {
-            isShowing = true
-        } label: {
-            Text(verbatim: text)
-                .underline(true, pattern: .dot)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: text))
-        .accessibilityHint(Text("Explains this word"))
-        .accessibilityIdentifier("explain-\(term.rawValue)")
-        .popover(isPresented: $isShowing) {
-            GlossaryPopover(term: term)
-        }
-    }
-}
-
-/// Opens the same popover as `ExplainableTerm` when the view is tapped.
+/// Opens a small popover with the plain meaning of a word, and a link to the full glossary
+/// (plan N3), when the view is tapped.
 private struct ExplainsTermModifier: ViewModifier {
     let term: GlossaryTerm
 
@@ -101,9 +65,10 @@ private struct GlossaryPopover: View {
                 }
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(MorePalette.gold)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.top, 2)
             .accessibilityIdentifier("explainMoreWords")
         }
         .multilineTextAlignment(.leading)

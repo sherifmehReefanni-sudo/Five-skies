@@ -60,7 +60,6 @@ struct TodayDayCards: View {
                 }
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func cardView(_ card: DayCard, dayKey: String) -> some View {
@@ -80,8 +79,7 @@ struct TodayDayCards: View {
                         .foregroundStyle(skin.secondary)
                 }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
+            .fsOneLine(minimumScale: 0.85)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("dayCard-\(card.id)")
             Spacer(minLength: 0)
@@ -91,16 +89,16 @@ struct TodayDayCards: View {
                 Image(systemName: "xmark")
                     .font(.caption2.weight(.heavy))
                     .foregroundStyle(skin.secondary)
-                    .frame(width: 30, height: 40)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressScaleButtonStyle(pressedScale: 0.85))
-            .accessibilityLabel(Text("Hide for today"))
+            .accessibilityLabel(Text("Hide \(card.title) for today"))
             .accessibilityIdentifier("dayCardHide-\(card.id)")
         }
         .padding(.leading, 12)
-        .padding(.trailing, 2)
-        .frame(height: 50)
+        .padding(.vertical, 3)
+        .frame(minHeight: 50)
         .fsCard(padding: 0, cornerRadius: FSRadius.medium)
         .transition(.opacity)
     }

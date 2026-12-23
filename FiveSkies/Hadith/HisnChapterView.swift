@@ -45,8 +45,10 @@ struct HisnChapterView: View {
                             )
                         }
                     }
-                    ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                        entryCard(entry, index: index)
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
+                            entryCard(entry, index: index)
+                        }
                     }
                 }
             }
@@ -63,6 +65,18 @@ struct HisnChapterView: View {
         .task(id: request) {
             await load()
         }
+        .onDisappear {
+            stopReading()
+        }
+    }
+
+    /// Leaving the screen stops an entry being read on its own. The chapter queue is not touched.
+    @MainActor
+    private func stopReading() {
+        guard case .loaded(let entries) = state else { return }
+        for entry in entries {
+            NarrationPlayer.shared.stop(ifSource: HisnEntryContent.narrationSource(entry))
+        }
     }
 
     private var listenQueueID: String {
@@ -71,7 +85,12 @@ struct HisnChapterView: View {
 
     private func entryCard(_ entry: Hadith, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HisnEntryContent(hadith: entry, showsChapterTitle: false, identifierPrefix: "hisnEntry\(index)")
+            HisnEntryContent(
+                hadith: entry,
+                showsChapterTitle: false,
+                identifierPrefix: "hisnEntry\(index)",
+                stopsReadingOnDisappear: false
+            )
             if let number = entry.hadithNumber, !number.isEmpty {
                 saveButton(entry, number: number, index: index)
             }

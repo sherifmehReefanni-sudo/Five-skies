@@ -20,7 +20,8 @@ protocol TipProduct {
 /// Loads tip products and listens for transactions that finish outside a purchase call.
 protocol TipProductLoading {
     func loadProducts(ids: [String]) async throws -> [TipProduct]
-    /// Runs until the calling task is cancelled. Calls `onFinished` for each verified transaction it finishes.
+    /// Runs until the calling task is cancelled. Finishes each verified transaction, and calls
+    /// `onFinished` for a tip that arrived (never for one that was refunded).
     func listenForTransactions(onFinished: @escaping @Sendable () async -> Void) async
 }
 
@@ -34,6 +35,8 @@ enum TipProductID {
 }
 
 /// The tip jar's model, behind a product loader so it can be tested without StoreKit.
+/// The app has one, `shared`. It listens for transactions from launch, because the App Store sends
+/// an unfinished one (a tip approved later by a parent, or one cut off) only once, right after launch.
 final class TipStore: ObservableObject {
     enum LoadState: Equatable {
         case loading
@@ -60,15 +63,31 @@ final class TipStore: ObservableObject {
     @Published private(set) var purchaseState: PurchaseState = .idle
     @Published private(set) var options: [Option] = []
 
+    /// The one store the app uses. The fixed screenshot mode and the unit test host never
+    /// contact the App Store.
+    static let shared: TipStore = {
+        let launch = LaunchOptions()
+        let isTestRun = launch.fixedPhase != nil || launch.isUnitTestHost
+        let loader: TipProductLoading = isTestRun ? UnavailableTipLoader() : StoreKitTipLoader()
+        return TipStore(loader: loader)
+    }()
+
     private let loader: TipProductLoading
     private let productIDs: [String]
     private var products: [String: TipProduct] = [:]
     private var updatesTask: Task<Void, Never>?
     private var hasLoaded = false
 
-    init(loader: TipProductLoading = StoreKitTipLoader(), productIDs: [String] = TipProductID.all) {
+    init(loader: TipProductLoading, productIDs: [String] = TipProductID.all) {
         self.loader = loader
         self.productIDs = productIDs
+    }
+
+    /// Starts the one listener. Call at app launch; later calls do nothing.
+    @MainActor
+    func startListening() {
+        guard updatesTask == nil else { return }
+        let loader = self.loader
         updatesTask = Task { [weak self] in
             await loader.listenForTransactions { [weak self] in
                 await self?.transactionFinished()
@@ -127,6 +146,14 @@ final class TipStore: ObservableObject {
         }
     }
 
+    /// The tip screen closed: what it said has been seen, so it opens on the buttons next time.
+    /// A purchase still running is left alone.
+    @MainActor
+    func screenClosed() {
+        if case .purchasing = purchaseState { return }
+        purchaseState = .idle
+    }
+
     /// Back to the buttons after a thank you or a failure.
     @MainActor
     func reset() {
@@ -154,7 +181,7 @@ struct StoreKitTipLoader: TipProductLoading {
             if Task.isCancelled { return }
             if case .verified(let transaction) = result {
                 await transaction.finish()
-                if TipProductID.all.contains(transaction.productID) {
+                if TipProductID.all.contains(transaction.productID), transaction.revocationDate == nil {
                     await onFinished()
                 }
             }
@@ -191,7 +218,7 @@ struct StoreKitTipProduct: TipProduct {
     }
 }
 
-/// A loader with no products, for the fixed screenshot mode. Nothing is sent to the App Store.
+/// A loader with no products, for the fixed screenshot mode and the unit test host. Nothing is sent to the App Store.
 struct UnavailableTipLoader: TipProductLoading {
     func loadProducts(ids: [String]) async throws -> [TipProduct] {
         []

@@ -10,8 +10,12 @@ struct PlannedNightAlarm: Equatable {
 /// Works out when the night alarm rings. Pure: no system calls, no clock.
 enum NightAlarmPlan {
     static let idPrefix = "night-"
-    /// Only the next one or two alarms are scheduled; each reschedule refreshes them.
+    /// How many nights are kept as notifications, where they share the 64 pending slots with
+    /// the prayer alerts. Each refresh moves them on.
     static let maxScheduled = 2
+    /// How many nights are kept as AlarmKit alarms, which take no notification slot. A week, so
+    /// the alarm still rings on the third night when nobody opened the app since the first.
+    static let maxAlarms = 7
 
     /// The alarm time for the night that follows `schedule`'s day:
     /// the last third of that night, or the next morning's Fajr, moved by `offsetMinutes`

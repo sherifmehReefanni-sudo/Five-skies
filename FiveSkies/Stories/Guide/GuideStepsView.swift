@@ -348,7 +348,7 @@ struct GuideStepsView: View {
             case .stopSpeaking:
                 narration.stop(ifSource: source)
             case .remember(let step):
-                GuideMemory.remember(step: step, guide: guideKey)
+                GuideMemory.remember(step: step, stepCount: flow.stepCount, guide: guideKey)
                 store.noteReached(section: step, collection: collectionID, story: story.id)
             case .completed:
                 // The end was reached: mark as read and open at the start next time.

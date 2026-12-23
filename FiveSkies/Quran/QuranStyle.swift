@@ -43,8 +43,8 @@ extension View {
         modifier(QuranReaderBackgroundModifier())
     }
 
-    /// Tells VoiceOver which language the text below is in.
-    /// SwiftUI has no direct speech language modifier, so this sets the locale, which VoiceOver follows.
+    /// The language of the text this view draws, as its locale. It takes part in the drawing, so it
+    /// stays where it is on Quran text. VoiceOver's voice is chosen by `arabicSpeech` (ArabicSpeech.swift).
     func quranSpeechLanguage(_ identifier: String) -> some View {
         environment(\.locale, Locale(identifier: identifier))
     }

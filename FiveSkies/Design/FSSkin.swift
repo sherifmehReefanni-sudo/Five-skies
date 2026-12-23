@@ -141,6 +141,16 @@ enum FSContrast {
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
+    /// The colour seen when `top` is drawn over `bottom` at `opacity`.
+    static func blend(_ top: UInt32, over bottom: UInt32, opacity: Double) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            let above = Double((top >> shift) & 0xFF)
+            let below = Double((bottom >> shift) & 0xFF)
+            return UInt32((above * opacity + below * (1 - opacity)).rounded()) << shift
+        }
+        return channel(16) | channel(8) | channel(0)
+    }
+
     /// The smallest ratio allowed for body and small text.
     static let minimumForText = 4.5
 }

@@ -180,13 +180,14 @@ struct CityPickerView: View {
 
     private var useMyLocationButton: some View {
         Button {
-            let refused = location.permissionRefused
-            location.useDeviceLocation()
-            if refused {
+            if location.permissionRefused {
+                // The place in use stays until location is allowed; then this row says
+                // "Use my location".
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     openURL(url)
                 }
             } else {
+                location.useDeviceLocation()
                 dismiss()
             }
         } label: {
@@ -201,7 +202,7 @@ struct CityPickerView: View {
                     .foregroundStyle(FSColor.text)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                if !location.usesChosenCity, !location.showsMakkahDefault {
+                if !location.usesChosenCity, !location.showsMakkahDefault, !location.permissionRefused {
                     Image(systemName: "checkmark")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(FSColor.accent)
@@ -254,6 +255,7 @@ struct CityPickerView: View {
             .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("cityRow-\(index)")
     }
 
@@ -265,5 +267,29 @@ struct CityPickerView: View {
             .padding(.horizontal, 4)
             .padding(.top, 4)
             .accessibilityIdentifier("citySearchMessage")
+    }
+}
+
+/// The city picker on its own, for the location pill on Today and Qibla: its own navigation
+/// bar with Done, and its own provider (every provider follows a choice through the store).
+struct CityPickerSheet: View {
+    @StateObject private var location = LocationProvider()
+    @Environment(\.dismiss) private var dismiss
+
+    init() {}
+
+    var body: some View {
+        NavigationStack {
+            CityPickerView(location: location)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") {
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("cityPickerDone")
+                    }
+                }
+        }
+        .tint(FSColor.accent)
     }
 }

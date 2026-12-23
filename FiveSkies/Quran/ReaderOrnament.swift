@@ -107,6 +107,7 @@ struct ReaderSurahTitlePanel: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .quranSpeechLanguage("ar")
+                    .arabicSpeech(arabicName)
                 endRosette(line)
             }
             Text(verbatim: name)

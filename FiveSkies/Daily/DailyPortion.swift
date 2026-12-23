@@ -82,7 +82,6 @@ struct DailyPortion: Equatable, Sendable {
 enum DailyPortionText {
     static let todayTitle = "Today's reading"
     static let doneTitle = "Done for today"
-    static let nextTitle = "Next reading"
     static let finishedTitle = ReadingPlanText.finished
     static let noPlanTitle = "Read a little every day"
     static let noPlanDetail = "Pick a plan that fits your day."

@@ -82,7 +82,7 @@ struct QuranDuasView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 MoreScreenTitle(text: "Duas from the Quran", identifier: "quranDuasTitle")
                 Text(QuranDuas.intro)
                     .font(.subheadline.weight(.semibold))

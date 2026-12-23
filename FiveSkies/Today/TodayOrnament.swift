@@ -2,8 +2,27 @@ import SwiftUI
 
 // The ornament of the Today hero: the gold arc and corner rosettes of the Mihrab skin, the
 // day arc, sun and clouds of the Iznik skin, and the shade that keeps the words readable.
-// Continuous motion here follows `ambientMotionEnabled`; the arcs draw once through `motionEnabled`.
+// Continuous motion here goes through `AmbientTimeline`; the arcs draw once through `motionEnabled`.
 // Moving at once, at most: the sky itself, the two rosettes (Mihrab) or the clouds (Iznik).
+
+/// The strip at the foot of the hero that belongs to the skyline. The words end above it, so no
+/// dome or minaret ever sits behind them.
+enum TodayHeroLayout {
+    static let tileStripHeight: CGFloat = 24
+    static let archRowHeight: CGFloat = 34
+
+    /// Points kept clear under the words.
+    static func skylineFoot(for skin: FSSkin) -> CGFloat {
+        switch skin {
+        case .mihrab: return 66
+        // The tile strip and the arch row cover the foot of the sky in this skin.
+        case .iznik: return 56 + tileStripHeight + archRowHeight
+        }
+    }
+
+    /// Where the sun or moon sits inside the arch: to the right of the time and the countdown.
+    static let archCelestialCenter = UnitPoint(x: 0.84, y: 0.56)
+}
 
 /// The maths behind the two arcs. Pure, so it is unit tested.
 enum TodayArcMath {
@@ -129,16 +148,12 @@ struct TodayCornerRosette: View {
     var size: CGFloat = 40
 
     @Environment(\.fsSkin) private var skin
-    @Environment(\.ambientMotionEnabled) private var animates
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !animates)) { context in
-            let turn = animates
-                ? 360 * MotionWave.fraction(context.date.timeIntervalSinceReferenceDate / 90)
-                : 0
-            FSRosette16(innerStar: false)
-                .stroke(skin.accent.opacity(0.7), lineWidth: 1)
-                .rotationEffect(.degrees(clockwise ? turn : -turn))
+        let rosette = FSRosette16(innerStar: false).stroke(skin.accent.opacity(0.7), lineWidth: 1)
+        AmbientTimeline { time in
+            let turn = 360 * MotionWave.fraction((time ?? 0) / 90)
+            rosette.rotationEffect(.degrees(clockwise ? turn : -turn))
         }
         .frame(width: size, height: size)
         .allowsHitTesting(false)
@@ -226,8 +241,8 @@ struct TodayDayArc: View {
     let next: Prayer
     let phase: Prayer
     let topClear: CGFloat
-    /// Where the top of the skyline sits in the panel. The arc stands just below it.
-    let skylineFraction: CGFloat
+    /// The strip the skyline keeps to at the bottom of the panel. The arc stands just above it.
+    let skylineFoot: CGFloat
     let revealed: Bool
 
     @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
@@ -239,7 +254,7 @@ struct TodayDayArc: View {
         next: Prayer,
         phase: Prayer,
         topClear: CGFloat,
-        skylineFraction: CGFloat,
+        skylineFoot: CGFloat,
         revealed: Bool
     ) {
         self.day = day
@@ -247,7 +262,7 @@ struct TodayDayArc: View {
         self.next = next
         self.phase = phase
         self.topClear = topClear
-        self.skylineFraction = skylineFraction
+        self.skylineFoot = skylineFoot
         self.revealed = revealed
     }
 
@@ -259,7 +274,8 @@ struct TodayDayArc: View {
         let showsSun = TodayArcMath.showsSun(phase: phase, isFixedTheme: isFixedTheme)
         return GeometryReader { proxy in
             let rect = CGRect(origin: .zero, size: proxy.size)
-            let bottomClear = max(0, rect.height * (1 - skylineFraction) - 20)
+            let skylineTop = SkylineLayout.top(in: rect.size, fraction: 0, foot: skylineFoot)
+            let bottomClear = max(0, rect.height - skylineTop - 20)
             let markerSpot = TodayDayArcShape.point(share: share, in: rect, topClear: topClear, bottomClear: bottomClear)
             ZStack(alignment: .topLeading) {
                 TodayDayArcShape(upTo: 1, topClear: topClear, bottomClear: bottomClear)
@@ -321,7 +337,17 @@ struct TodayDayArc: View {
             FSCrescent()
                 .fill(Color(hex: 0xFBE3A1))
                 .frame(width: 22, height: 22)
-                .shadow(color: Color(hex: 0xFBE3A1, opacity: 0.5), radius: 8)
+                .background {
+                    // A round glow drawn as a gradient, so no blur runs over the moving sky.
+                    Circle()
+                        .fill(RadialGradient(
+                            colors: [Color(hex: 0xFBE3A1, opacity: 0.4), Color(hex: 0xFBE3A1, opacity: 0)],
+                            center: .center,
+                            startRadius: 4,
+                            endRadius: 24
+                        ))
+                        .frame(width: 48, height: 48)
+                }
         }
     }
 }
@@ -332,7 +358,6 @@ struct TodayClouds: View {
     let phase: Prayer
 
     @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
-    @Environment(\.ambientMotionEnabled) private var animates
 
     init(phase: Prayer) {
         self.phase = phase
@@ -366,8 +391,7 @@ struct TodayClouds: View {
         let isFixedTheme = SkyStyle.style(forTheme: theme) != nil
         return GeometryReader { proxy in
             if Self.isShown(phase: phase, isFixedTheme: isFixedTheme) {
-                TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !animates)) { context in
-                    let time: Double? = animates ? context.date.timeIntervalSinceReferenceDate : nil
+                AmbientTimeline(every: AmbientPace.drift) { time in
                     ZStack(alignment: .topLeading) {
                         ForEach(Self.clouds.indices, id: \.self) { index in
                             let cloud = Self.clouds[index]

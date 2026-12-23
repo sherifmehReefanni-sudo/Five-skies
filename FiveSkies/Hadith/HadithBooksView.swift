@@ -64,8 +64,10 @@ struct HadithBooksView: View {
                     if books.isEmpty {
                         HadithMessageCard(text: HadithError.notAvailable.userMessage, symbol: "book.closed", identifier: "hadithBooksEmpty")
                     }
-                    ForEach(Array(books.enumerated()), id: \.offset) { index, book in
-                        bookRow(book, index: index)
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(Array(books.enumerated()), id: \.offset) { index, book in
+                            bookRow(book, index: index)
+                        }
                     }
                     if let moreError {
                         Text(moreError)

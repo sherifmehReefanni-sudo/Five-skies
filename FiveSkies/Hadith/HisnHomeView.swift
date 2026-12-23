@@ -106,15 +106,17 @@ struct HisnHomeView: View {
             } else {
                 filterField
                 let order = chapters.compactMap(\.chapterId)
-                let shown = HisnChapters.filter(chapters, query: query)
+                let shown = HisnChapters.rows(chapters, query: query)
                 if shown.isEmpty {
                     Text(HisnCopy.noMatches)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.secondary)
                         .accessibilityIdentifier("hisnFilterEmpty")
                 }
-                ForEach(Array(shown.enumerated()), id: \.offset) { _, chapter in
-                    chapterRow(chapter, order: order, provider: provider)
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(shown) { row in
+                        chapterRow(row, order: order, provider: provider)
+                    }
                 }
             }
         }
@@ -140,16 +142,14 @@ struct HisnHomeView: View {
         .padding(.top, 4)
     }
 
-    @ViewBuilder
-    private func chapterRow(_ chapter: HadithChapter, order: [String], provider: any HadithProviding) -> some View {
-        let index = chapters.firstIndex(of: chapter) ?? 0
+    private func chapterRow(_ row: HisnChapterRow, order: [String], provider: any HadithProviding) -> some View {
         NavigationLink {
-            HisnChapterView(provider: provider, chapter: chapter, chapterOrder: order, collectionTitle: title)
+            HisnChapterView(provider: provider, chapter: row.chapter, chapterOrder: order, collectionTitle: title)
         } label: {
-            HadithRowLabel(title: HisnChapters.rowTitle(chapter), detail: nil)
+            HadithRowLabel(title: HisnChapters.rowTitle(row.chapter), detail: nil)
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityIdentifier("hisnChapter-\(index)")
+        .accessibilityIdentifier("hisnChapter-\(row.id)")
     }
 
     // MARK: - Saved
@@ -165,18 +165,20 @@ struct HisnHomeView: View {
                 .foregroundStyle(FSColor.secondary)
                 .accessibilityIdentifier("hisnSavedEmpty")
         } else {
-            ForEach(Array(saved.enumerated()), id: \.element.id) { index, bookmark in
-                Button {
-                    target = HadithTarget(
-                        collection: bookmark.collection,
-                        collectionTitle: bookmark.collectionTitle,
-                        number: bookmark.number
-                    )
-                } label: {
-                    HadithRowLabel(title: bookmark.reference, detail: nil)
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(saved.enumerated()), id: \.element.id) { index, bookmark in
+                    Button {
+                        target = HadithTarget(
+                            collection: bookmark.collection,
+                            collectionTitle: bookmark.collectionTitle,
+                            number: bookmark.number
+                        )
+                    } label: {
+                        HadithRowLabel(title: bookmark.reference, detail: nil)
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityIdentifier("hisnSaved-\(index)")
                 }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityIdentifier("hisnSaved-\(index)")
             }
         }
     }
@@ -293,9 +295,8 @@ struct HisnIntroductionView: View {
                     .accessibilityIdentifier("hisnIntroductionEnglish")
             }
             if let arabic {
-                HadithMarkupText(html: arabic, font: .system(size: arabicSize), lineSpacing: 10, rightToLeft: true)
+                HadithMarkupText(html: arabic, font: .system(size: arabicSize), lineSpacing: 10, isArabic: true)
                     .foregroundStyle(FSColor.arabic)
-                    .quranSpeechLanguage("ar")
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .moreGlass(.dark, cornerRadius: 20)

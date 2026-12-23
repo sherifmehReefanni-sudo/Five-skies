@@ -2,68 +2,6 @@ import XCTest
 @testable import FiveSkies
 
 final class MemorizeTests: XCTestCase {
-    // MARK: - First words
-
-    func testFirstTwoWordsOfALongerLine() {
-        let split = MemorizeText.firstWords("alpha beta gamma delta", count: 2)
-        XCTAssertEqual(split.prefix, "alpha beta")
-        XCTAssertTrue(split.hasRemainder)
-    }
-
-    func testExactlyTwoWordsHasNoRemainder() {
-        let split = MemorizeText.firstWords("alpha beta", count: 2)
-        XCTAssertEqual(split.prefix, "alpha beta")
-        XCTAssertFalse(split.hasRemainder)
-    }
-
-    func testOneWordIsShownWhole() {
-        let split = MemorizeText.firstWords("alpha", count: 2)
-        XCTAssertEqual(split.prefix, "alpha")
-        XCTAssertFalse(split.hasRemainder)
-    }
-
-    func testEmptyText() {
-        let split = MemorizeText.firstWords("", count: 2)
-        XCTAssertEqual(split.prefix, "")
-        XCTAssertFalse(split.hasRemainder)
-    }
-
-    func testTrailingSpaceIsNotARemainder() {
-        let split = MemorizeText.firstWords("alpha beta ", count: 2)
-        XCTAssertEqual(split.prefix, "alpha beta")
-        XCTAssertFalse(split.hasRemainder)
-    }
-
-    func testRepeatedSpacesAreKeptInThePrefix() {
-        let split = MemorizeText.firstWords("alpha  beta gamma", count: 2)
-        XCTAssertEqual(split.prefix, "alpha  beta")
-        XCTAssertTrue(split.hasRemainder)
-    }
-
-    func testPrefixIsTheStartOfTheStoredString() {
-        let text = "one two three four five"
-        let split = MemorizeText.firstWords(text, count: 2)
-        XCTAssertTrue(text.hasPrefix(split.prefix))
-        XCTAssertEqual(MemorizeText.firstWords(text, count: 3).prefix, "one two three")
-    }
-
-    func testOnlyTheASCIISpaceSeparatesWords() {
-        // A tab is not a separator, so "a\tb" counts as one word.
-        let split = MemorizeText.firstWords("a\tb c d", count: 2)
-        XCTAssertEqual(split.prefix, "a\tb c")
-        XCTAssertTrue(split.hasRemainder)
-    }
-
-    func testCombiningMarksStayIntact() {
-        // "e" followed by a combining acute accent, built from scalars.
-        let word = "e\u{0301}x"
-        let text = "\(word) \(word) \(word)"
-        let split = MemorizeText.firstWords(text, count: 2)
-        XCTAssertEqual(split.prefix, "\(word) \(word)")
-        XCTAssertEqual(split.prefix.unicodeScalars.count, 7)
-        XCTAssertTrue(split.hasRemainder)
-    }
-
     // MARK: - Progress store
 
     private func makeDefaults(file: StaticString = #filePath, line: UInt = #line) throws -> (UserDefaults, String) {

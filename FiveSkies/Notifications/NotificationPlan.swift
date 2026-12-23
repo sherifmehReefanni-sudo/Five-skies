@@ -9,6 +9,9 @@ struct PlannedNotification: Equatable {
     let hasSound: Bool
     /// Asks for time-sensitive delivery. Without the entitlement iOS shows it as a normal alert.
     var isTimeSensitive: Bool = false
+    /// The bundled sound to play, with its extension, or nil for the system tone.
+    /// Read only when `hasSound` is true.
+    var soundFile: String? = nil
 }
 
 /// Works out which notifications to schedule. Pure: no system calls, no clock.
@@ -62,6 +65,29 @@ enum NotificationPlan {
             lhs.fireDate == rhs.fireDate ? lhs.id < rhs.id : lhs.fireDate < rhs.fireDate
         }
         return Array(sorted.prefix(max(0, limit)))
+    }
+
+    /// Added to the very last alert of a plan: alerts stop after it unless the app is opened or
+    /// iOS runs the background refresh. Every refresh writes the plan again, so someone who opens
+    /// the app now and then never sees it.
+    static let lastAlertNote = "Open Five Skies to keep your alerts coming."
+
+    /// `plan` with `lastAlertNote` after the body of its latest alert. No prayer name in it, so
+    /// it is the same in private mode.
+    static func notingTheEnd(of plan: [PlannedNotification]) -> [PlannedNotification] {
+        guard let last = plan.indices.max(by: { plan[$0].fireDate < plan[$1].fireDate }) else { return plan }
+        let item = plan[last]
+        var result = plan
+        result[last] = PlannedNotification(
+            id: item.id,
+            fireDate: item.fireDate,
+            title: item.title,
+            body: item.body + " " + lastAlertNote,
+            hasSound: item.hasSound,
+            isTimeSensitive: item.isTimeSensitive,
+            soundFile: item.soundFile
+        )
+        return result
     }
 
     /// "Asr ends in 15 minutes", for each prayer with alerts on, that many minutes before its
@@ -185,8 +211,8 @@ enum NotificationPlan {
 /// number of days depends on how many alerts one day needs. Nothing here is a fixed day count:
 /// with five prayers and no reminders it is about twelve days, with both reminders about four.
 enum NotificationHorizon {
-    /// Pending slots other parts of the app may hold: the adhan sound test keeps one request
-    /// of its own (`AdhanLabPlan.notificationID`).
+    /// Pending slots other parts of the app may hold: the "Test in one minute" button on the
+    /// adhan screen keeps one request of its own (`AdhanAlarmPlan.testNotificationID`).
     static let otherPendingSlots = 1
 
     /// The most alerts one day can need: for each prayer with alerts on, the prayer alert,

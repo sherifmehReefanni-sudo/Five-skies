@@ -100,6 +100,7 @@ private struct TodayScreen: View {
     @EnvironmentObject private var navigator: QuranNavigator
     @Environment(\.fsSkin) private var skin
     @Environment(\.motionEnabled) private var motionEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let store = PrayedStore()
 
     private var isLocating: Bool {
@@ -172,12 +173,13 @@ private struct TodayScreen: View {
                         .ignoresSafeArea()
                 } else {
                     // Very faint, and off with Reduce Transparency or Increase Contrast.
-                    FSTexture(kind: .paper)
+                    FSTexture()
                         .ignoresSafeArea()
                 }
                 ScrollView {
                     VStack(spacing: 0) {
                         hero(day: day, next: next, phase: phase, timeZone: timeZone, topInset: proxy.safeAreaInsets.top)
+                            .ambientMotionWhileOnScreen(inScrollView: true)
                         // On the ground below the hero, so nothing sits on the skyline.
                         TodayDayCards(now: now, timeZone: timeZone)
                             .fsRise(revealed: revealed, delay: 0.16)
@@ -205,6 +207,8 @@ private struct TodayScreen: View {
                 .ignoresSafeArea(edges: skin == .iznik ? Edge.Set.top : Edge.Set())
             }
         }
+        // The sky rests while another screen covers it. The covers below are outside of this.
+        .ambientMotionPaused(showsSettings || showsDay || navigator.showsQibla)
         .onAppear {
             revealed = true
         }
@@ -300,11 +304,17 @@ private struct TodayScreen: View {
                 .foregroundStyle(FSColor.onSky)
                 .padding(.horizontal, 22)
                 .padding(.top, 66)
-                .padding(.bottom, 22)
+                // The skyline keeps to this strip, under the words.
+                .padding(.bottom, TodayHeroLayout.skylineFoot(for: .mihrab))
                 .frame(maxWidth: .infinity)
                 .background {
-                    heroSky(phase: phase, skylineFraction: 0.7)
-                        .clipShape(FSPointedArch())
+                    heroSky(
+                        phase: phase,
+                        // At the accessibility sizes the words need the whole width of the arch.
+                        showsCelestial: !typeSize.isAccessibilitySize,
+                        celestialCenter: TodayHeroLayout.archCelestialCenter
+                    )
+                    .clipShape(FSPointedArch())
                 }
                 .overlay {
                     ZStack {
@@ -379,18 +389,17 @@ private struct TodayScreen: View {
                     .riseIn(revealed: revealed, delay: 0.26)
                 TrackerChipsView(now: now)
                     .padding(.top, 8)
-                    .padding(.bottom, 10)
                     .riseIn(revealed: revealed, delay: 0.28)
             }
             .foregroundStyle(FSColor.onSky)
-            // Room for the tile strip and the arch row drawn over the foot of the sky.
-            .padding(.bottom, Self.tileStripHeight + Self.archRowHeight + 6)
+            // Room for the skyline, and for the tile strip and the arch row drawn over its foot.
+            .padding(.bottom, TodayHeroLayout.skylineFoot(for: .iznik))
             .frame(maxWidth: .infinity)
             .coordinateSpace(name: Self.heroSpace)
             .background {
                 ZStack {
                     // The sun and moon ride the day arc in this skin, so the sky leaves them out.
-                    heroSky(phase: phase, skylineFraction: Self.iznikSkyline, showsCelestial: false)
+                    heroSky(phase: phase, showsCelestial: false)
                     TodayClouds(phase: phase)
                     if !isLocating {
                         TodayDayArc(
@@ -399,7 +408,7 @@ private struct TodayScreen: View {
                             next: next.prayer,
                             phase: phase,
                             topClear: arcBandY > 0 ? arcBandY : topInset + 70,
-                            skylineFraction: Self.iznikSkyline,
+                            skylineFoot: TodayHeroLayout.skylineFoot(for: .iznik),
                             revealed: revealed
                         )
                     }
@@ -408,14 +417,14 @@ private struct TodayScreen: View {
             }
             .overlay(alignment: .bottom) {
                 VStack(spacing: 0) {
-                    FSTileStrip(height: Self.tileStripHeight)
+                    FSTileStrip(height: TodayHeroLayout.tileStripHeight)
                     ZStack {
                         FSArchRow(closed: true)
                             .fill(skin.ground)
                         FSArchRow(closed: false)
                             .stroke(skin.accent, lineWidth: 1.2)
                     }
-                    .frame(height: Self.archRowHeight)
+                    .frame(height: TodayHeroLayout.archRowHeight)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -423,21 +432,19 @@ private struct TodayScreen: View {
         }
     }
 
-    private static let tileStripHeight: CGFloat = 24
-    private static let archRowHeight: CGFloat = 34
     private static let arcBandHeight: CGFloat = 34
-    private static let iznikSkyline: CGFloat = 0.62
     private static let heroSpace = "todayHero"
 
     /// The living sky for the hero, with the scrims that keep white text readable on the bright
     /// day skies, and the signature star. It keeps to the frame it is given.
-    private func heroSky(phase: Prayer, skylineFraction: CGFloat, showsCelestial: Bool = true) -> some View {
+    private func heroSky(phase: Prayer, showsCelestial: Bool, celestialCenter: UnitPoint? = nil) -> some View {
         ZStack {
             SkyView(
                 phase: phase,
                 showsCelestial: showsCelestial,
                 fillsScreen: false,
-                skylineFraction: skylineFraction
+                skylineFoot: TodayHeroLayout.skylineFoot(for: skin),
+                celestialCenter: celestialCenter
             )
             SkyLegibilityScrim(phase: phase)
             // The hero is shorter than the full screen sky the scrim was tuned for, so the words
@@ -488,50 +495,78 @@ private struct TodayScreen: View {
         dateStyle.timeZone = timeZone
         // The header sits on the night ground in Mihrab and on the sky in Iznik: light text in both.
         let ink: Color = skin == .mihrab ? skin.text : FSColor.onSky
-        return HStack(alignment: .center, spacing: 10) {
-            Button {
-                showsDay = true
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(now.formatted(dateStyle))
-                        .font(.headline.weight(.semibold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                        .multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.heavy))
-                        .opacity(0.7)
+        let day = dateButton(text: now.formatted(dateStyle), ink: ink)
+        let pill = LocationPill(
+            text: pillText,
+            opensSettings: pillOpensSettings,
+            identifier: "locationPill",
+            request: requestLocation
+        )
+        // The pill never wraps, so it stops growing where its longest text still fits the screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .center, spacing: 10) {
+                        day
+                        Spacer(minLength: 4)
+                        settingsButton(ink: ink)
+                    }
+                    pill
                 }
-                .foregroundStyle(ink)
-                .contentShape(Rectangle())
+            } else {
+                HStack(alignment: .center, spacing: 10) {
+                    day
+                        .layoutPriority(0)
+                    Spacer(minLength: 4)
+                    pill
+                    settingsButton(ink: ink)
+                }
             }
-            .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
-            .accessibilityHint(Text("Shows the full day"))
-            .accessibilityIdentifier("openDayView")
-            .layoutPriority(0)
-            Spacer(minLength: 4)
-            LocationPill(
-                text: pillText,
-                opensSettings: pillOpensSettings,
-                identifier: "locationPill",
-                request: requestLocation
-            )
-            Button {
-                showsSettings = true
-            } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(ink)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(FSColor.onSky.opacity(0.16)))
-                    .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
-            }
-            .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
-            .sensoryFeedback(trigger: showsSettings) { _, opened in
-                opened ? .impact(weight: .light) : nil
-            }
-            .accessibilityLabel("Settings")
         }
+    }
+
+    private func dateButton(text: String, ink: Color) -> some View {
+        Button {
+            showsDay = true
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(text)
+                    .font(.headline.weight(.semibold))
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.heavy))
+                    .opacity(0.7)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(ink)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
+        .accessibilityHint(Text("Shows the full day"))
+        .accessibilityIdentifier("openDayView")
+    }
+
+    private func settingsButton(ink: Color) -> some View {
+        Button {
+            showsSettings = true
+        } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(ink)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(FSColor.onSky.opacity(0.16)))
+                .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
+        .sensoryFeedback(trigger: showsSettings) { _, opened in
+            opened ? .impact(weight: .light) : nil
+        }
+        .accessibilityLabel("Settings")
     }
 
     // MARK: - The five prayers, one list
@@ -650,8 +685,7 @@ private struct NextPrayerView: View {
         return VStack(spacing: 2) {
             Text("Now: \(currentName)")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(labelColor)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.45), radius: 4, y: 1)
+                .fsSkyText(labelColor, shadow: 0.45, radius: 4, y: 1)
                 .padding(.bottom, 6)
                 .opacity(isLocating ? 0 : 1)
                 .accessibilityHidden(isLocating)
@@ -660,8 +694,8 @@ private struct NextPrayerView: View {
             Text("NEXT PRAYER")
                 .font(.caption.weight(.heavy))
                 .tracking(3)
-                .foregroundStyle(labelColor)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.45), radius: 4, y: 1)
+                .fsSkyText(labelColor, shadow: 0.45, radius: 4, y: 1)
+                .accessibilityLabel(Text("Next prayer"))
                 .riseIn(revealed: revealed, delay: delay(1))
             Text(name)
                 .font(FSFont.display(skin, size: nameSize, relativeTo: .largeTitle))
@@ -669,7 +703,8 @@ private struct NextPrayerView: View {
                 .minimumScaleFactor(0.4)
                 .contentTransition(.opacity)
                 .animation(motionEnabled ? .easeInOut(duration: 0.6) : nil, value: name)
-                .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 20, y: 10)
+                .fsSkyText(shadow: 0.5, radius: 20, y: 10)
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("nextPrayerName")
                 .explainsTerm(settings.newToIslam && !isLocating ? GlossaryTerm(next.prayer) : nil)
                 .riseIn(revealed: revealed, delay: delay(2))
@@ -677,18 +712,19 @@ private struct NextPrayerView: View {
                 // Plan N2: the plain label under the name.
                 Text(verbatim: next.prayer.plainLabel.prefix(1).uppercased() + next.prayer.plainLabel.dropFirst())
                     .font(.headline.weight(.bold))
-                    .foregroundStyle(FSColor.onSky.opacity(0.92))
-                    .shadow(color: Color(hex: 0x071433, opacity: 0.5), radius: 6, y: 2)
+                    .fsSkyText(shadow: 0.5, radius: 6, y: 2)
                     .accessibilityIdentifier("nextPrayerPlainLabel")
             }
             Text(isLocating ? "--:--" : next.time.formatted(timeStyle))
                 .font(.title2.weight(.bold))
-                .shadow(color: Color(hex: 0x071433, opacity: 0.6), radius: 7, y: 2)
+                .fsSkyText(shadow: 0.6, radius: 7, y: 2)
                 .riseIn(revealed: revealed, delay: delay(3))
             Text(countdown)
                 .font(FSFont.display(skin, size: 20, relativeTo: .subheadline))
                 .monospacedDigit()
                 .foregroundStyle(labelColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(countsDown: true))
                 .animation(motionEnabled ? .easeInOut(duration: 0.4) : nil, value: countdown)
                 .padding(.horizontal, 18)
@@ -701,6 +737,7 @@ private struct NextPrayerView: View {
                     )
                 )
                 .padding(.top, 10)
+                .accessibilityLabel(Text(isLocating ? "Not known yet" : TodayCountdown.spoken(from: now, to: next.time)))
                 .riseIn(revealed: revealed, delay: delay(4))
         }
         .multilineTextAlignment(.center)
@@ -713,10 +750,30 @@ private struct NextPrayerView: View {
 
     /// "in 1h 12m" style countdown, rounded up to the next whole minute.
     static func countdown(from now: Date, to target: Date) -> String {
-        let minutes = max(1, Int((target.timeIntervalSince(now) / 60).rounded(.up)))
-        let hours = minutes / 60
-        let remainder = minutes % 60
+        let (hours, remainder) = TodayCountdown.parts(from: now, to: target)
         return hours > 0 ? "in \(hours)h \(remainder)m" : "in \(remainder)m"
+    }
+}
+
+/// The countdown to the next prayer, kept apart so it can be unit tested.
+enum TodayCountdown {
+    /// Whole hours and minutes left, rounded up to the next minute and never less than one.
+    static func parts(from now: Date, to target: Date) -> (hours: Int, minutes: Int) {
+        let minutes = max(1, Int((target.timeIntervalSince(now) / 60).rounded(.up)))
+        return (minutes / 60, minutes % 60)
+    }
+
+    /// "in 1 hour 12 minutes".
+    static func spoken(from now: Date, to target: Date) -> String {
+        let (hours, minutes) = parts(from: now, to: target)
+        var words: [String] = []
+        if hours > 0 {
+            words.append(hours == 1 ? "1 hour" : "\(hours) hours")
+        }
+        if minutes > 0 {
+            words.append(minutes == 1 ? "1 minute" : "\(minutes) minutes")
+        }
+        return "in " + words.joined(separator: " ")
     }
 }
 
@@ -734,30 +791,39 @@ private struct PrayerRow: View {
 
     @Environment(\.motionEnabled) private var motionEnabled
     @Environment(\.fsSkin) private var skin
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let ink = isNext ? skin.accent : skin.text
         return Button(action: toggle) {
             HStack(spacing: 10) {
-                Text(prayer.displayName)
-                    .font(.headline.weight(isNext ? .bold : .semibold))
-                if isNext {
-                    HStack(spacing: 5) {
-                        NextDot(color: skin.accent)
-                        Text("Next")
-                            .font(.caption.weight(.bold))
+                // The name over the time at the accessibility sizes, so neither is cut off.
+                FSAdaptiveStack(spacing: 10, stackedSpacing: 0) {
+                    FSAdaptiveStack(spacing: 10, stackedSpacing: 0) {
+                        Text(prayer.displayName)
+                            .font(.headline.weight(isNext ? .bold : .semibold))
+                        if isNext {
+                            HStack(spacing: 5) {
+                                NextDot(color: skin.accent)
+                                Text("Next")
+                                    .font(.caption.weight(.bold))
+                            }
+                            .accessibilityHidden(true)
+                        }
                     }
-                    .accessibilityHidden(true)
+                    Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 8)
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(timeText)
+                            .font(.body.weight(.semibold))
+                            .monospacedDigit()
+                        if let periodText = periodText {
+                            Text(periodText)
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
                 }
-                Spacer(minLength: 8)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(timeText)
-                        .font(.body.weight(.semibold))
-                        .monospacedDigit()
-                    if let periodText = periodText {
-                        Text(periodText)
-                            .font(.caption.weight(.semibold))
-                    }
+                if typeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
                 }
                 checkCircle
             }
@@ -766,6 +832,7 @@ private struct PrayerRow: View {
             .foregroundStyle(ink)
             .padding(.leading, FSCardPadding.regular)
             .padding(.trailing, FSCardPadding.compact)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(isNext ? skin.emphasisFill : Color.clear)
             .contentShape(Rectangle())
@@ -775,7 +842,7 @@ private struct PrayerRow: View {
             prayed ? .success : .selection
         }
         .accessibilityLabel(Text(accessibilityText))
-        .accessibilityValue(Text(spokenTime))
+        .accessibilityValue(Text(isNext ? "\(spokenTime), next prayer" : spokenTime))
         .accessibilityIdentifier("tile-\(prayer.rawValue)")
     }
 

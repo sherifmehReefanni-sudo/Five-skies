@@ -146,7 +146,7 @@ struct TrackerDayEditor: View {
                     }
                     .padding(.horizontal, 16)
                     .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
-                    HStack(spacing: 10) {
+                    FSAdaptiveStack(spacing: 10) {
                         bulkButton(title: "Mark all five", identifier: "dayEditorAll") {
                             setAll(true)
                         }

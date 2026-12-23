@@ -31,13 +31,13 @@ struct SettingsView: View {
         _location = StateObject(wrappedValue: LocationProvider())
     }
 
-    /// Where "Match your mosque" shows times for. A city chosen on this screen wins over
-    /// the place Today passed in when it opened settings.
+    /// Where "Match your mosque" shows times for. This screen's own place wins over the one Today
+    /// passed in when it opened settings: it follows a city chosen, or given up, on this screen.
     private var place: Place {
         SettingsPlace.resolve(
             passed: passedPlace,
             coordinate: location.coordinate,
-            prefersCoordinate: location.usesChosenCity,
+            prefersCoordinate: true,
             zone: location.knownPlace?.timeZone ?? TimeZone.current
         )
     }
@@ -88,7 +88,7 @@ struct SettingsView: View {
                     }
 
                     Group {
-                        footnote("Silent shows a banner with no sound. Sound adds a short alert tone.")
+                        footnote("Silent shows a banner with no sound. Sound plays a short tone, or what you pick under \(AdhanSettingsText.title).")
                         adhanSettingsLink
                             .padding(.top, 12)
 
@@ -129,7 +129,7 @@ struct SettingsView: View {
 
                             if settings.nightAlarmEnabled {
                                 SettingsDivider()
-                                HStack(spacing: 12) {
+                                SettingsAdaptiveRow {
                                     Text("Wake for")
                                         .font(.subheadline.weight(.bold))
                                     Spacer(minLength: 8)
@@ -156,11 +156,6 @@ struct SettingsView: View {
                             }
                         }
                         footnote("On iOS 26 this uses a real alarm. On earlier versions it is a notification and follows your Focus settings.")
-                        // The adhan sound test is the owner's test screen (Xcode and TestFlight builds).
-                        if OwnerMode.isOn {
-                            adhanLabLink
-                                .padding(.top, 12)
-                        }
                         placeSection
                     }
 
@@ -330,7 +325,7 @@ struct SettingsView: View {
     /// Opens the list of methods with today's Fajr and Isha (plan N5).
     private var matchMosqueLink: some View {
         NavigationLink {
-            MatchMosqueView(place: place)
+            MatchMosqueView(place: place, cityName: location.chosenCityName)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -408,14 +403,14 @@ struct SettingsView: View {
         }
     }
 
-    /// Opens the adhan sound choices (AdhanSettingsView): which prayers play the adhan and how.
+    /// Opens the alert sound choices (AdhanSettingsView): what each prayer plays and how.
     private var adhanSettingsLink: some View {
         SettingsCard {
             NavigationLink {
                 AdhanSettingsView()
             } label: {
                 HStack(spacing: 12) {
-                    Text("Adhan sound")
+                    Text(AdhanSettingsText.title)
                         .font(.subheadline.weight(.bold))
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
@@ -431,29 +426,6 @@ struct SettingsView: View {
         }
     }
 
-    /// Opens the adhan sound test (AdhanLabView), a test screen for the owner.
-    private var adhanLabLink: some View {
-        SettingsCard {
-            NavigationLink {
-                AdhanLabView()
-            } label: {
-                HStack(spacing: 12) {
-                    Text("Adhan sound test")
-                        .font(.subheadline.weight(.bold))
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(FSColor.accent)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 50)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("adhanLabLink")
-        }
-    }
-
     /// A row with a bold title and a menu picker on the right.
     private func menuRow(
         _ title: String,
@@ -462,11 +434,10 @@ struct SettingsView: View {
         options: [Int],
         label: @escaping (Int) -> String
     ) -> some View {
-        HStack(spacing: 12) {
+        SettingsAdaptiveRow {
             Text(title)
                 .font(.subheadline.weight(.bold))
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Picker(accessibilityName, selection: selection) {
                 ForEach(options, id: \.self) { value in
@@ -509,7 +480,8 @@ struct SettingsView: View {
             Text(Self.shortWeekdayName(weekday))
                 .font(.caption.weight(.heavy))
                 .foregroundStyle(isOn ? FSColor.onAccent : FSColor.text)
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Capsule())
                 .background(
                     Capsule().fill(isOn ? FSColor.accent : FSColor.emphasisFill)
                 )
@@ -555,6 +527,7 @@ struct SettingsView: View {
                 Image(systemName: isPushed ? "chevron.left" : "xmark")
                     .font(.system(size: 15, weight: .bold))
                     .frame(width: 44, height: 44)
+                    .contentShape(Circle())
                     .background(Circle().fill(FSColor.panel))
                     .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
             }
@@ -563,9 +536,9 @@ struct SettingsView: View {
             .accessibilityIdentifier("settingsBack")
 
             Text("Adhan and alerts")
-                .font(.system(size: 28, weight: .heavy))
+                .font(.title.weight(.heavy))
                 .kerning(-0.8)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -608,7 +581,7 @@ struct SettingsView: View {
     }
 
     private func alertRow(for prayer: Prayer) -> some View {
-        HStack(spacing: 12) {
+        SettingsAdaptiveRow {
             VStack(alignment: .leading, spacing: 1) {
                 Text(prayer.displayName)
                     .font(.subheadline.weight(.heavy))
@@ -631,6 +604,7 @@ struct SettingsView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 196)
+            .frame(minHeight: 44)
         }
         .frame(minHeight: 50)
     }
@@ -660,8 +634,8 @@ enum SettingsPlace {
 
     /// A real place passed in by Today wins. Without one, the device coordinate is used.
     /// With neither, it is the labelled Makkah fallback.
-    /// `prefersCoordinate` is true when the coordinate is a city the person chose, which
-    /// then wins over the place Today passed in before the choice was made.
+    /// `prefersCoordinate` is true when the caller's coordinate is at least as new as the place
+    /// Today passed in, and then wins over it.
     /// `zone` is the time zone that goes with the coordinate (a chosen city's own zone);
     /// it is the phone's unless the caller knows better.
     static func resolve(
@@ -680,6 +654,27 @@ enum SettingsPlace {
             return Place(coordinate: coordinate, timeZone: zone, isFallback: false)
         }
         return Place.makkahFallback
+    }
+}
+
+/// A title with its control on the right. At the accessibility text sizes the control moves
+/// under the title, so neither is squeezed.
+struct SettingsAdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

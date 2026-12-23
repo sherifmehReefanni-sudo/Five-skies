@@ -6,6 +6,9 @@ import UIKit
 /// the mission page and "What's new". Pushed from `SettingsHomeView`, inside its NavigationStack.
 struct AppPreferencesView: View {
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var scheduler: NotificationScheduler
 
     @State private var service: BackupService
     @State private var draftName: String = FirstNameStore.load() ?? ""
@@ -135,7 +138,11 @@ struct AppPreferencesView: View {
                 .foregroundStyle(FSColor.accentSmallText)
                 .accessibilityIdentifier("backupLastDate")
 
-            HStack(spacing: 10) {
+            // Side by side, or one above the other at the largest text sizes.
+            let buttons = textSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 10))
+            buttons {
                 Button(action: backUp) {
                     Label("Back up now", systemImage: "icloud.and.arrow.up")
                         .font(.subheadline.weight(.heavy))
@@ -211,7 +218,14 @@ struct AppPreferencesView: View {
     private func restore() {
         do {
             try service.restore()
-            statusMessage = "Restored. Close and reopen Five Skies to see everything."
+            // The stores follow the restore notice; the settings are shared with the widgets,
+            // which do not have it, so they are read again here.
+            settings.reload()
+            // After the stores have read theirs (they do it on the next turn of the main queue).
+            DispatchQueue.main.async {
+                scheduler.refreshNow()
+            }
+            statusMessage = "Restored. If a screen still shows the old marks, close and reopen Five Skies."
             successCount += 1
         } catch {
             statusMessage = error.localizedDescription

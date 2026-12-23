@@ -122,7 +122,8 @@ final class GuideTests: XCTestCase {
         XCTAssertFalse(GuidePresentation.isGuide(collectionID: "prophets", story: story))
         let empty = Story(id: "x", title: "X", subtitle: nil, minutes: nil, sections: [])
         XCTAssertFalse(GuidePresentation.isGuide(collectionID: "howto", story: empty))
-        XCTAssertEqual(GuidePresentation.stepText(step: 2, count: 9), "Step 3 of 9")
+        XCTAssertEqual(GuidePresentation.cardText(index: 4, count: 14), "5 of 14")
+        XCTAssertEqual(GuidePresentation.spokenCardText(index: 4, count: 14), "Card 5 of 14")
     }
 
     // MARK: - Moving between steps
@@ -287,23 +288,36 @@ final class GuideTests: XCTestCase {
 
     func testLastStepIsRememberedPerGuide() {
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 0)
-        GuideMemory.remember(step: 3, guide: "howto/a", defaults: defaults)
-        GuideMemory.remember(step: 1, guide: "howto/b", defaults: defaults)
+        GuideMemory.remember(step: 3, stepCount: 5, guide: "howto/a", defaults: defaults)
+        GuideMemory.remember(step: 1, stepCount: 5, guide: "howto/b", defaults: defaults)
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 3)
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/b", stepCount: 5, defaults: defaults), 1)
 
         // Going back is remembered too: it is the last step, not the furthest.
-        GuideMemory.remember(step: 2, guide: "howto/a", defaults: defaults)
+        GuideMemory.remember(step: 2, stepCount: 5, guide: "howto/a", defaults: defaults)
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 2)
 
-        // A guide that became shorter opens at its start.
+        // A guide that became shorter or longer opens at its start.
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 2, defaults: defaults), 0)
-        GuideMemory.remember(step: -1, guide: "howto/a", defaults: defaults)
+        XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 14, defaults: defaults), 0)
+        // A place that is not a card of the guide is never saved.
+        GuideMemory.remember(step: -1, stepCount: 5, guide: "howto/a", defaults: defaults)
+        GuideMemory.remember(step: 5, stepCount: 5, guide: "howto/a", defaults: defaults)
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 2)
 
         GuideMemory.clear(guide: "howto/a", defaults: defaults)
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 0)
         XCTAssertEqual(GuideMemory.lastStep(guide: "howto/b", stepCount: 5, defaults: defaults), 1)
+    }
+
+    /// Before the card count was kept, a place was a bare number. It may belong to an older shape
+    /// of the guide, so it is not used, and it does not get in the way of new places.
+    func testABareNumberFromBeforeOpensAtTheStart() {
+        defaults.set(["howto/a": 3, "howto/b": 1], forKey: GuideMemory.key)
+        XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 0)
+        GuideMemory.remember(step: 2, stepCount: 5, guide: "howto/a", defaults: defaults)
+        XCTAssertEqual(GuideMemory.lastStep(guide: "howto/a", stepCount: 5, defaults: defaults), 2)
+        XCTAssertEqual(GuideMemory.lastStep(guide: "howto/b", stepCount: 5, defaults: defaults), 0)
     }
 
     // MARK: - What the voice reads for a step

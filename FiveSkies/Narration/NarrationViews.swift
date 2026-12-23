@@ -70,7 +70,6 @@ struct NarrationListenControl: View {
                     }
                 }
             }
-            .background(NarrationRecitationLink())
             .sheet(isPresented: $showsVoiceOffer, onDismiss: {
                 // Download, Not now or a swipe: reading starts either way.
                 player.play(source: source, segments: segments)
@@ -83,20 +82,6 @@ struct NarrationListenControl: View {
                 }
             }
         }
-    }
-}
-
-/// Hands the app's recitation player to the narrator, so the two never play together.
-private struct NarrationRecitationLink: View {
-    @EnvironmentObject private var recitation: ListenPlayer
-
-    var body: some View {
-        Color.clear
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-            .onAppear {
-                NarrationPlayer.shared.attach(recitation: recitation)
-            }
     }
 }
 
@@ -163,6 +148,7 @@ struct NarrationControlBar: View {
 
             NarrationFallbackLine()
         }
+        .ownAudioControls(.narration(source: source))
         .sheet(isPresented: $showsVoice) {
             NarrationVoiceSheet()
         }

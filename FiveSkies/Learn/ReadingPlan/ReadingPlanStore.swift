@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// The saved reading plan. Every key starts with "readingPlan." so the whole plan can be
@@ -26,10 +27,14 @@ final class ReadingPlanStore: ObservableObject {
     @Published private(set) var plan: ReadingPlan?
 
     private let defaults: UserDefaults
+    private var restoreObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         plan = Self.read(from: defaults)
+        restoreObserver = RestoreObserver.observe { [weak self] in
+            self?.reload()
+        }
     }
 
     /// The real store in the app. In screenshot mode (`-FSFixedPhase`) a throwaway suite,
@@ -42,18 +47,22 @@ final class ReadingPlanStore: ObservableObject {
         }
         suite.removePersistentDomain(forName: screenshotSuiteName)
         let store = ReadingPlanStore(defaults: suite)
+        #if DEBUG
         if processInfo.arguments.contains(sampleArgument) {
             store.save(sample(now: now, calendar: calendar))
         }
+        #endif
         return store
     }
 
+    #if DEBUG
     /// A 30 day plan that started 3 days ago, with pages 1 to 60 read.
     static func sample(now: Date, calendar: Calendar) -> ReadingPlan {
         let today = calendar.startOfDay(for: now)
         let start = calendar.date(byAdding: .day, value: -3, to: today) ?? today
         return ReadingPlan(kind: .days(30), startDate: start, nextPage: 61, lastDoneDate: nil)
     }
+    #endif
 
     // MARK: - Reading
 

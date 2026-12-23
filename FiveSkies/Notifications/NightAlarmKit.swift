@@ -94,17 +94,16 @@ enum NightAlarmKitScheduler {
             }
         }
 
+        var made = 0
         for item in alarms {
             guard let id = alarmID(for: item), !ringing.contains(id) else { continue }
             do {
                 _ = try await manager.schedule(id: id, configuration: configuration(for: item, isPrivate: isPrivate))
+                made += 1
             } catch {
-                // Fall back to notifications rather than leave a half-made set.
-                let current = ((try? manager.alarms) ?? []).filter { isOurs($0.id) }
-                for alarm in current where !ringing.contains(alarm.id) {
-                    try? manager.cancel(id: alarm.id)
-                }
-                return false
+                // The phone takes no more. The nearer nights that are set stay; with none set
+                // the caller falls back to notifications.
+                return made > 0
             }
         }
         return true
