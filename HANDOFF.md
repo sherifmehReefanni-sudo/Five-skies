@@ -895,3 +895,11 @@ Open
 - New look drawn for him before more Swift: https://claude.ai/artifact/RTDXdbPqJY2YhHTkcjaVKi (private to him). A "Five skies" (recommended: Today, Quran, Reader, Learn, You), B "Tilework", C "Lantern". WAITING for his pick. Do not build teams B, D or G before it.
 - `revamp-r1`: Release build green on 925513a, its tests were still waiting for a Mac (run 51453438773). Its components can carry any of the three; its You tab would be replaced.
 - He asked about the cost of a private repo: about $0.062 a Mac minute; going private on the Free plan also takes the privacy page offline. Staying public for now.
+
+### The mix (Dec 23, 2026, 18:50 ET)
+- Reef asked for "an ultimate mix" of the three looks with the best graphics, animation and transitions, learning that is fun and hands on, attractive to everyone. Built as a playable web preview (private to him): https://claude.ai/artifact/6fR9HfaVW1m111Z44hmQRG. Source copy on his PC: `ClaudeWork\FiveSkies\revamp-2026-12-23\playable\`.
+- The rule that joins the looks: sky = where you are in the day, tile = what you have done, lantern = what you have learned.
+- One shader draws every screen; screens only move its numbers (six horizons, sun, lantern), so every change of screen is one camera move. In the app this is a Metal shader behind SwiftUI.
+- Four hands-on lessons: wudu, ba/ta/tha, the moves of prayer, finish the ayah. Wudu and prayer wording is shortened from the checked guides (still draft). The letter sound hints are new and unreviewed.
+- Rule found while building: never draw stars or sparks behind Quran text, they can be read as the dots of letters.
+- WAITING for his yes before building it in Swift. `revamp-r1` tests never got a Mac; do not rerun until the look is settled.
