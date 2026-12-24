@@ -207,10 +207,12 @@ final class TodayLookTests: XCTestCase {
 
     /// Isha marked at twenty past midnight belongs to the evening that has just passed.
     func testAMarkAfterMidnightBelongsToTheEveningBefore() {
-        let store = PrayedStore()
-        XCTAssertEqual(store.dayKey(for: day.trackedDate(at: date(0, 20))), store.dayKey(for: date(0, 20).addingTimeInterval(-86_400)))
-        XCTAssertEqual(day.trackedDate(at: date(5)), date(5))
-        XCTAssertEqual(day.trackedDate(at: date(23, 50)), date(23, 50))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let marked = day.trackedDate(at: date(0, 20), calendar: calendar)
+        XCTAssertTrue(calendar.isDate(marked, inSameDayAs: date(0, 20).addingTimeInterval(-86_400)))
+        XCTAssertEqual(day.trackedDate(at: date(5), calendar: calendar), date(5))
+        XCTAssertEqual(day.trackedDate(at: date(23, 50), calendar: calendar), date(23, 50))
     }
 
     /// In a northern summer Isha can begin after midnight. The evening is one day all the same.

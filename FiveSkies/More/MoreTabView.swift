@@ -85,6 +85,7 @@ struct MoreTabView: View {
             .environment(\.colorScheme, .dark)
         }
         .worldScroll(.you)
+        .overlay { YouNightfall() }
         .onScrollGeometryChange(for: Double.self) { geometry in
             Double(geometry.contentOffset.y + geometry.contentInsets.top)
         } action: { _, offset in
@@ -433,5 +434,28 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .glossary: GlossaryView()
         case .sources: SourcesView()
         }
+    }
+}
+
+/// The page darkens under the tab bar. The bar's glass takes its light or dark form from what is behind
+/// it; over the bare blue it changed to light by day, and the chosen tab could not be read.
+private struct YouNightfall: View {
+    var body: some View {
+        let night = Color(hex: WorldSky.nightGround.bottom)
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            LinearGradient(
+                stops: [
+                    Gradient.Stop(color: night.opacity(0), location: 0),
+                    Gradient.Stop(color: night.opacity(0.9), location: 0.45),
+                    Gradient.Stop(color: night, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 130)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
