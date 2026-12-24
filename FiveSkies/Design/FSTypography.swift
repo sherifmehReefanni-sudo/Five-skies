@@ -7,10 +7,7 @@ enum FSFont {
     /// PostScript names to try, best first. The files are variable fonts: the first name is the
     /// weight the mockups use, the second is the file's default weight.
     static func candidateNames(for skin: FSSkin) -> [String] {
-        switch skin {
-        case .mihrab: return ["CormorantGaramond-SemiBold", "CormorantGaramond-Light"]
-        case .iznik: return ["ElMessiri-Bold", "ElMessiri-Regular"]
-        }
+        ["ElMessiri-Bold", "ElMessiri-Regular"]
     }
 
     /// Looked up once per skin: the first candidate the system can load, or nil.

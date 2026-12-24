@@ -87,7 +87,7 @@ struct IntroOverlay: ViewModifier {
     @State private var exit: Double = 0
     @State private var fade: Double = 1
     @State private var greeting = IntroGreeting.text(at: Date())
-    @State private var launchIsDark = FSSystemAppearance.isDark()
+    @State private var launchIsDark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
 
     init(isFirstRunPending: Bool) {
         self.isFirstRunPending = isFirstRunPending

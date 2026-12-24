@@ -369,8 +369,8 @@ final class WelcomeTests: XCTestCase {
         XCTAssertEqual(SkinPreviewChoice.appearance(for: .iznik), .light)
         for skin in FSSkin.allCases {
             let appearance = SkinPreviewChoice.appearance(for: skin)
-            XCTAssertEqual(appearance.skin(systemIsDark: true), skin)
-            XCTAssertEqual(appearance.skin(systemIsDark: false), skin)
+            XCTAssertEqual(appearance.skin(phase: .isha), skin)
+            XCTAssertEqual(appearance.skin(phase: .dhuhr), skin)
             XCTAssertTrue(SkinPreviewChoice.isChosen(skin, appearance: appearance))
             XCTAssertFalse(SkinPreviewChoice.isChosen(skin, appearance: .auto))
         }

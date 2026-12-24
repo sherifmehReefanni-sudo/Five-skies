@@ -26,6 +26,10 @@ struct FiveSkiesApp: App {
     /// Lets any screen open the reader at an ayah and bring the Quran tab forward.
     @StateObject private var navigator = QuranNavigator(route: AppRoute.launchRoute(in: ProcessInfo.processInfo.arguments))
 
+    /// The living background every tab stands on, and the sparks over it.
+    @State private var camera = WorldCamera()
+    @State private var sparks = WorldSparks()
+
     private let launch: LaunchOptions
     private let service: PrayerTimesService
     private let clock: AppClock
@@ -171,13 +175,17 @@ struct FiveSkiesApp: App {
             // Shows the adhan player over the app after a tap on an adhan alert or alarm.
             // Inside the motion and skin values below, so the player gets them too.
             .modifier(AdhanPlaybackHost())
+            .overlay { WorldSparksLayer() }
             .modifier(MotionEnvironment(
                 isFixedPhase: launch.fixedPhase != nil,
                 forcesAnimation: MotionPolicy.forcesAnimation()
             ))
             .tint(FSColor.accent)
-            // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
+            // The day or the night page, and the window's colour scheme to match.
             .modifier(FSSkinEnvironment())
+            .modifier(WorldClock(settings: settings, location: location, service: service))
+            .environment(camera)
+            .environment(sparks)
             .environment(\.appClock, clock)
             .environmentObject(settings)
             .environmentObject(scheduler)

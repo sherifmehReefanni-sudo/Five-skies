@@ -1,0 +1,153 @@
+import SwiftUI
+
+/// The living background: one shader over the whole screen. Every tab puts it behind its
+/// `NavigationStack` with `WorldTab`; pages are clear and move the shared camera.
+struct WorldBackdrop: View {
+    @Environment(WorldCamera.self) private var camera
+    @Environment(\.ambientMotionEnabled) private var ambient
+
+    var body: some View {
+        let isMoving = camera.isMoving
+        // Read here so a change made without a move is drawn too.
+        let _ = camera.stillness
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: isMoving ? nil : AmbientPace.drift, paused: !isMoving && !ambient)) { context in
+                WorldPicture(
+                    numbers: camera.numbers(at: max(context.date, Date.now)),
+                    time: ambient || isMoving ? camera.clock(at: context.date) : 4,
+                    size: proxy.size
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+/// One still of the background.
+struct WorldPicture: View {
+    let numbers: WorldNumbers
+    let time: Double
+    let size: CGSize
+
+    var body: some View {
+        Rectangle()
+            .fill(Color(hex: WorldSky.nightGround.middle))
+            .colorEffect(ShaderLibrary.skyWorld(
+                .float2(Float(size.width), Float(size.height)),
+                .float(Float(time)),
+                .floatArray(Array(numbers.values.prefix(WorldNumbers.shaderCount)))
+            ))
+    }
+}
+
+/// Draws its content with the background's numbers, every frame while the camera moves. For words
+/// that ride on a horizon.
+struct WorldTimeline<Content: View>: View {
+    @Environment(WorldCamera.self) private var camera
+    let content: (WorldNumbers) -> Content
+
+    init(@ViewBuilder content: @escaping (WorldNumbers) -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        let isMoving = camera.isMoving
+        let _ = camera.stillness
+        TimelineView(.animation(minimumInterval: nil, paused: !isMoving)) { context in
+            content(camera.numbers(at: max(context.date, Date.now)))
+        }
+    }
+}
+
+/// A tab standing on the living background. Put the tab's `NavigationStack` inside.
+struct WorldTab<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack {
+            WorldBackdrop()
+            content
+        }
+    }
+}
+
+extension View {
+    /// Frames the background for this page: when it comes to the front, when its size, the hour or
+    /// `value` changes. Also makes the page itself clear, so the background shows.
+    /// `scroll` is the page's own scroll offset at the moment it returns to the front.
+    func worldPage<Value: Equatable>(
+        _ page: WorldPage,
+        value: Value,
+        scroll: @escaping () -> Double = { 0 },
+        shot: @escaping (WorldStage) -> WorldShot
+    ) -> some View {
+        modifier(WorldPageModifier(page: page, value: value, scroll: scroll, shot: shot))
+    }
+
+    func worldPage(_ page: WorldPage, shot: @escaping (WorldStage) -> WorldShot) -> some View {
+        worldPage(page, value: 0, shot: shot)
+    }
+
+    /// Lets the background follow this scroll view.
+    func worldScroll(_ page: WorldPage) -> some View {
+        modifier(WorldScrollModifier(page: page))
+    }
+}
+
+private struct WorldPageModifier<Value: Equatable>: ViewModifier {
+    let page: WorldPage
+    let value: Value
+    let scroll: () -> Double
+    let shot: (WorldStage) -> WorldShot
+
+    @Environment(WorldCamera.self) private var camera
+    @Environment(\.motionEnabled) private var motion
+    @Environment(\.fsSkin) private var skin
+    @State private var isInFront = false
+
+    func body(content: Content) -> some View {
+        content
+            .containerBackground(.clear, for: .navigation)
+            .background {
+                GeometryReader { proxy in
+                    let stage = WorldStage(
+                        width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
+                        height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom,
+                        topInset: proxy.safeAreaInsets.top,
+                        bottomInset: proxy.safeAreaInsets.bottom,
+                        phase: camera.phase,
+                        isDayGround: !skin.isDark
+                    )
+                    Color.clear
+                        .onAppear {
+                            isInFront = true
+                            camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
+                        }
+                        .onDisappear { isInFront = false }
+                        .onChange(of: stage) { _, now in
+                            guard isInFront else { return }
+                            camera.update(page, shot: shot(now), animated: motion)
+                        }
+                        .onChange(of: value) { _, _ in
+                            guard isInFront else { return }
+                            camera.update(page, shot: shot(stage), animated: motion)
+                        }
+                }
+            }
+    }
+}
+
+private struct WorldScrollModifier: ViewModifier {
+    let page: WorldPage
+    @Environment(WorldCamera.self) private var camera
+
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: Double.self) { geometry in
+            Double(geometry.contentOffset.y + geometry.contentInsets.top)
+        } action: { _, offset in
+            camera.follow(page, scroll: offset)
+        }
+    }
+}
