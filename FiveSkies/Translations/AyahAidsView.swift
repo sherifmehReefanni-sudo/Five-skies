@@ -58,6 +58,8 @@ struct QuranAyahWithAids: View {
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
                 .arabicSpeech(ayah.displayText)
+                // No word of an ayah is ever broken in the middle.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             AyahAidsView(sura: ayah.sura, ayah: ayah.number, lineLimit: lineLimit, showsNotice: showsNotice)
         }
     }

@@ -8,6 +8,8 @@ struct FinishAyahLessonView: View {
     private let finish: () -> Void
 
     @EnvironmentObject private var quran: QuranStore
+    @EnvironmentObject private var translations: TranslationStore
+    @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
     @Environment(\.motionEnabled) private var motion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -243,6 +245,7 @@ struct FinishAyahLessonView: View {
                 VStack(spacing: 4) {
                     ForEach(surah.indices, id: \.self) { place in
                         FinishAyahTextView(words: surah[place], size: 25, isLit: true)
+                        aids(place + 1)
                         number(place + 1)
                     }
                 }
@@ -250,10 +253,32 @@ struct FinishAyahLessonView: View {
             .padding(.horizontal, 8)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("finishAyahWhole")
+            VStack(spacing: 6) {
+                AyahAidsNotice()
+                LessonQuranCredit(showsTransliteration: translations.showsTransliteration, showsTranslation: showsTranslation)
+                    .font(.caption)
+                    .foregroundStyle(LessonInk.quiet)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 24)
             HandsOnButton(title: "Finish", identifier: "finishAyahDone", action: finish)
         }
         .padding(.top, 36)
         .padding(.bottom, 28)
+    }
+
+    /// The transliteration and meaning on this phone, under the whole ayah, as everywhere else.
+    @ViewBuilder
+    private func aids(_ ayah: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let line = translations.transliteration(for: FinishAyahLesson.sura, aya: ayah) {
+                LessonTransliteration(text: line)
+            }
+            if showsTranslation, let line = translations.text(for: FinishAyahLesson.sura, aya: ayah) {
+                LessonTranslation(text: line)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The ayah's number, on its own line under the text and apart from it.

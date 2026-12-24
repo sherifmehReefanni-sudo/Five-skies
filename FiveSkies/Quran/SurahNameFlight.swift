@@ -76,16 +76,19 @@ final class SurahNameFlights {
     }
 }
 
-/// Hides part of the reader while the name is on its way. With motion off there is no trip.
+/// Hides part of the reader while the name is on its way, and Quran text also until the ground stands
+/// behind it, so no star ever shows through an ayah. With motion off nothing waits.
 struct HiddenDuringNameFlight: ViewModifier {
     let sura: Int
     /// The name itself is swapped at once; the ayahs fade in.
     let fades: Bool
+    /// The page is not ready for text yet.
+    var isWaiting: Bool = false
 
     @Environment(SurahNameFlights.self) private var flights
 
     func body(content: Content) -> some View {
-        let isHidden = flights.isFlying(to: sura)
+        let isHidden = isWaiting || flights.isFlying(to: sura)
         content
             .opacity(isHidden ? 0 : 1)
             .animation(fades && !isHidden ? .easeOut(duration: 0.3) : nil, value: isHidden)

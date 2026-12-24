@@ -122,7 +122,7 @@ private struct ProphetPassageCard: View {
 
     @EnvironmentObject private var translations: TranslationStore
     @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
-    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 24
+    private let arabicSize: CGFloat = 24
 
     /// The chosen English translation's text for the ayahs of this passage, in order.
     /// Empty, so the button hides, when the meaning is off or not on the device.

@@ -209,7 +209,7 @@ private struct LessonWordCard: View {
     let showsTranslation: Bool
     let say: () -> Void
 
-    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 29
+    private let arabicSize: CGFloat = 29
 
     var body: some View {
         Button(action: say) {
@@ -258,7 +258,7 @@ private struct LessonAyahCard: View {
 
     @EnvironmentObject private var quran: QuranStore
     @EnvironmentObject private var translations: TranslationStore
-    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 29
+    private let arabicSize: CGFloat = 29
 
     private static let opening = AyahRef(sura: 1, aya: 1)
 
@@ -347,7 +347,7 @@ private struct LessonAidsNote: View {
 }
 
 /// The credit for the meaning and transliteration under the ayahs, as everywhere in the app.
-private struct LessonQuranCredit: View {
+struct LessonQuranCredit: View {
     let showsTransliteration: Bool
     let showsTranslation: Bool
 
@@ -363,7 +363,8 @@ private struct LessonQuranCredit: View {
     }
 }
 
-/// Arabic from the content or from the Quran store, drawn exactly as it is stored.
+/// Arabic from the content or from the Quran store, drawn exactly as it is stored. The font grows with
+/// the text size by itself, so `size` is the size at the standard setting.
 struct LessonArabic: View {
     let text: String
     let size: CGFloat
@@ -379,6 +380,8 @@ struct LessonArabic: View {
             .padding(.vertical, size * 0.15)
             .environment(\.layoutDirection, .rightToLeft)
             .quranSpeechLanguage("ar")
+            // The longest word of the prayer still fits on the smallest phone, so none is ever broken.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 }
 
@@ -394,7 +397,7 @@ struct LessonTransliteration: View {
     }
 }
 
-private struct LessonTranslation: View {
+struct LessonTranslation: View {
     let text: String
 
     var body: some View {

@@ -124,7 +124,8 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
                     Color.clear
                         .onAppear {
                             isInFront = true
-                            if page == .quran || page == .reader { sparks?.clear() }
+                            // A star in flight never crosses Quran text.
+                            if page == .quran || page == .reader || page == .lesson { sparks?.clear() }
                             camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
                         }
                         .onDisappear { isInFront = false }

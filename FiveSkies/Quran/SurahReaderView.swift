@@ -58,6 +58,9 @@ struct SurahReaderView: View {
     /// The ayah whose Words sheet is open (E2.2).
     @State private var wordsAyah: Ayah?
     @State private var wordsProvider: (any AyahWordsProviding)? = AyahWordsProviderFactory.live()
+    /// See `ReaderGround`.
+    @State private var groundIsUp = false
+    private var waitsForGround: Bool { !isPlain && !groundIsUp }
     /// The ayah whose tafsir sheet is open.
     @State private var tafsirAyah: Ayah?
     @State private var tafsirProvider: (any TafsirProviding)? = TafsirProviderFactory.live()
@@ -148,7 +151,7 @@ struct SurahReaderView: View {
                             .quranSpeechLanguage("ar")
                             .arabicSpeech(basmala)
                             .accessibilityIdentifier("basmalaHeader")
-                            .modifier(HiddenDuringNameFlight(sura: sura.number, fades: true))
+                            .modifier(HiddenDuringNameFlight(sura: sura.number, fades: true, isWaiting: waitsForGround))
                         // The header's aids are those of 1:1 (FABLE approved, D1). Not shown for
                         // surah 9 (no header) or surah 1 (ayah 1 shows its own).
                         AyahAidsView(sura: 1, ayah: 1)
@@ -187,7 +190,7 @@ struct SurahReaderView: View {
                 .padding(.bottom, 28)
                 .background(alignment: .top) {
                     if !isPlain {
-                        ReaderGround()
+                        ReaderGround(isUp: $groundIsUp)
                     }
                 }
             }
@@ -478,7 +481,7 @@ struct SurahReaderView: View {
         .buttonStyle(.plain)
         .disabled(isHidden)
         .quranFadeIn()
-        .modifier(HiddenDuringNameFlight(sura: ayah.sura, fades: true))
+        .modifier(HiddenDuringNameFlight(sura: ayah.sura, fades: true, isWaiting: waitsForGround))
         .accessibilityLabel(Text(verbatim: Self.ayahAccessibilityLabel(ayah: ayah.number, captions: captions, bookmarked: isBookmarked, known: isKnown)))
         .accessibilityValue(ArabicSpeech.text(Self.ayahSpeechParts(arabic: ayah.displayText, transliteration: transliteration, translation: translation)))
         .accessibilityHint("Shows play, bookmark and share")

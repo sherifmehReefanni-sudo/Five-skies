@@ -182,7 +182,7 @@ private struct LessonMatchGame: View {
     @State private var misses: [String: Int] = [:]
     @State private var line = "Tap the words that belong to this position."
     @State private var center = CGPoint.zero
-    @ScaledMetric(relativeTo: .title2) private var arabicSize: CGFloat = 26
+    private let arabicSize: CGFloat = 26
 
     @Environment(\.motionEnabled) private var motion
     @Environment(WorldSparks.self) private var sparks

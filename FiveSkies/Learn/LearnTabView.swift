@@ -65,6 +65,9 @@ struct LearnTabView: View {
         }
         .sensoryFeedback(.success, trigger: lampsLit)
         .task(id: fresh) { await lightTheLamp() }
+        .onChange(of: path) { _, now in
+            if !now.isEmpty { sparks.clear() }
+        }
         .onChange(of: lamps.done) { _, done in
             // A restored backup. A lamp from a lesson waits for its moment.
             if lesson == nil, fresh == nil { lit = done }
@@ -215,7 +218,7 @@ struct LearnTabView: View {
         }
         lit = lamps.done
         lampsLit += 1
-        if lesson == nil {
+        if lesson == nil, path.isEmpty {
             sparks.burst(at: lamp, colors: LessonInk.sparks, count: 34, speed: 230, radius: 6, life: 1.2)
         }
         if motion {

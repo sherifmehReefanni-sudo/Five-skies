@@ -78,7 +78,7 @@ struct QuranDuasView: View {
 
     @EnvironmentObject private var translations: TranslationStore
     @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
-    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 26
+    private let arabicSize: CGFloat = 26
 
     var body: some View {
         ScrollView {

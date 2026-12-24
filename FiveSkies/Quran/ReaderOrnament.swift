@@ -73,7 +73,18 @@ struct ReaderGround: View {
 
     @Environment(\.fsSkin) private var skin
     @Environment(\.motionEnabled) private var motion
+    /// Drawn, but not yet covering what is behind it.
     @State private var isShown = false
+    /// True once the ground covers the sky, stars and all. The ayahs wait for it.
+    @Binding var isUp: Bool
+
+    /// The horizon of the background needs a moment to come up to this place.
+    private static let wait: Double = 0.35
+    private static let rise: Double = 0.2
+
+    init(isUp: Binding<Bool>) {
+        _isUp = isUp
+    }
 
     var body: some View {
         let ground = skin.isDark ? WorldSky.nightGround : WorldSky.dayGround
@@ -85,12 +96,22 @@ struct ReaderGround: View {
             Color(hex: ground.bottom)
         }
         .opacity(isShown ? 1 : 0)
-        .onAppear {
-            guard !isShown else { return }
-            // The horizon of the background needs a moment to come up to this place.
-            withAnimation(motion ? .easeIn(duration: 0.25).delay(0.45) : nil) {
+        .task {
+            guard !isUp else {
+                isShown = true
+                return
+            }
+            guard motion else {
+                isShown = true
+                isUp = true
+                return
+            }
+            withAnimation(.easeIn(duration: Self.rise).delay(Self.wait)) {
                 isShown = true
             }
+            // Cut short when the page goes away; the ayahs are never left hidden.
+            try? await Task.sleep(for: .seconds(Self.wait + Self.rise + 0.05))
+            isUp = true
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
