@@ -56,10 +56,29 @@ enum MiniPlayerPlace {
 
 /// How the one bar is dressed.
 enum MiniPlayerStyle {
-    /// A panel of its own, inside a screen.
+    /// A warm capsule of its own, inside a screen.
     case floating
     /// Inside the system's glass above the tab bar, which draws the shape and sets the height.
     case accessory
+
+    /// The first line, the second line and the plain buttons.
+    var text: Color { self == .floating ? FSColor.onSky : FSColor.text }
+    var secondary: Color { self == .floating ? FSColor.onSkySecondary : FSColor.secondary }
+    var control: Color { self == .floating ? FSColor.onSky : FSColor.accent }
+    /// The play button: white on the warm capsule, warm on the glass.
+    var disc: Color { self == .floating ? FSColor.onSky : Color(hex: PlayingBarColors.end) }
+    var onDisc: Color { self == .floating ? Color(hex: PlayingBarColors.ink) : FSColor.onSky }
+}
+
+/// The colours of the playing bar: the sunset of Maghrib, dark enough for white words. Values only,
+/// so tests can check them.
+enum PlayingBarColors {
+    private static let sunset = WorldSky.of(.maghrib)
+
+    static let start = FSContrast.blend(sunset.gradient.top, over: sunset.gradient.middle, opacity: 0.35)
+    static let end = FSContrast.blend(sunset.gradient.top, over: sunset.gradient.middle, opacity: 0.15)
+    /// The symbol on the white play button.
+    static let ink = sunset.onButton
 }
 
 /// What a tap on the bar opens. The bar sits outside the screens, so they tell this what is open.
@@ -186,6 +205,8 @@ private struct MiniPlayerHost: ViewModifier {
     /// Here and not in the bar: iOS 26 forgets the state of views inside an accessory when the tab
     /// changes.
     @State private var showsNarration = false
+    @Environment(WorldCamera.self) private var camera
+    @Environment(\.colorScheme) private var scheme
 
     init(recitation: ListenPlayer, navigator: QuranNavigator) {
         self.recitation = recitation
@@ -216,6 +237,8 @@ private struct MiniPlayerHost: ViewModifier {
                 MiniPlayerBar(shown: model.shown, style: .accessory)
                     .environmentObject(recitation)
                     .environmentObject(navigator)
+                    // Light words while a night sky is behind the glass, also by day.
+                    .environment(\.colorScheme, camera.isNightBehindBar ? .dark : scheme)
             }
         } else {
             content
@@ -327,7 +350,7 @@ struct MiniPlayerBar: View {
 }
 
 extension View {
-    /// The panel under the bar, or only the spacing where the system draws the glass. The accessory
+    /// The warm capsule under the bar, or only the spacing where the system draws the glass. The accessory
     /// has a set height, so very large text stops growing there; VoiceOver reads every line whole.
     @ViewBuilder
     func miniPlayerSurface(_ style: MiniPlayerStyle) -> some View {
@@ -336,7 +359,7 @@ extension View {
             quranFloatingBar()
         case .accessory:
             self
-                .padding(.leading, 16)
+                .padding(.leading, 8)
                 .padding(.trailing, 6)
                 .frame(maxWidth: .infinity)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -371,17 +394,19 @@ struct NarrationMiniBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
+            NarrationPlayPauseButton(size: 44, identifier: "narrationQueuePause", fill: style.disc, ink: style.onDisc)
+                .padding(.trailing, 6)
             Button {
                 MiniPlayerDesk.shared.narrationRequested.send()
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FSColor.text)
+                        .foregroundStyle(style.text)
                         .lineLimit(1)
                     Text(verbatim: detail)
                         .font(.caption)
-                        .foregroundStyle(FSColor.secondary)
+                        .foregroundStyle(style.secondary)
                         .lineLimit(1)
                 }
                 .multilineTextAlignment(.leading)
@@ -393,15 +418,14 @@ struct NarrationMiniBar: View {
             .accessibilityHint("Opens the player")
             .accessibilityIdentifier("narrationQueueOpen")
 
-            NarrationPlayPauseButton(size: 44, identifier: "narrationQueuePause")
             if queue.isRunning {
-                MiniPlayerIconButton(symbol: "forward.end.fill", label: "Next one", identifier: "narrationNextItem") {
+                MiniPlayerIconButton(symbol: "forward.end.fill", label: "Next one", identifier: "narrationNextItem", ink: style.control) {
                     queue.next()
                 }
                 .disabled(!queue.hasNext)
                 .opacity(queue.hasNext ? 1 : 0.4)
             }
-            MiniPlayerIconButton(symbol: "xmark", label: "Stop and close", identifier: "narrationQueueStop") {
+            MiniPlayerIconButton(symbol: "xmark", label: "Stop and close", identifier: "narrationQueueStop", ink: style.control) {
                 queue.stop()
                 player.stop()
             }
@@ -412,17 +436,21 @@ struct NarrationMiniBar: View {
     }
 }
 
-/// Play or pause for the narrator, in the accent disc the recitation's button has.
+/// Play or pause for the narrator, in the disc the recitation's button has.
 struct NarrationPlayPauseButton: View {
     @ObservedObject private var player = NarrationPlayer.shared
     @ObservedObject private var queue = NarrationQueue.shared
 
     let size: CGFloat
     let identifier: String
+    let fill: Color
+    let ink: Color
 
-    init(size: CGFloat, identifier: String) {
+    init(size: CGFloat, identifier: String, fill: Color = FSColor.accent, ink: Color = FSColor.onAccent) {
         self.size = size
         self.identifier = identifier
+        self.fill = fill
+        self.ink = ink
     }
 
     private var isLoading: Bool { queue.phase == .loading }
@@ -431,20 +459,7 @@ struct NarrationPlayPauseButton: View {
         Button {
             player.togglePlayPause()
         } label: {
-            ZStack {
-                Circle()
-                    .fill(FSColor.accent)
-                if isLoading {
-                    ProgressView()
-                        .tint(FSColor.onAccent)
-                } else {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: size * 0.38, weight: .heavy))
-                        .foregroundStyle(FSColor.onAccent)
-                }
-            }
-            .frame(width: size, height: size)
-            .contentShape(Circle())
+            PlayerDisc(symbol: player.isPlaying ? "pause.fill" : "play.fill", isLoading: isLoading, size: size, fill: fill, ink: ink)
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.92))
         .disabled(isLoading)
@@ -454,18 +469,46 @@ struct NarrationPlayPauseButton: View {
     }
 }
 
+/// The round face of a play button: a symbol, or a spinner while the sound is on its way.
+struct PlayerDisc: View {
+    let symbol: String
+    let isLoading: Bool
+    let size: CGFloat
+    let fill: Color
+    let ink: Color
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(fill)
+            if isLoading {
+                ProgressView()
+                    .tint(ink)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.38, weight: .heavy))
+                    .foregroundStyle(ink)
+                    .offset(x: symbol == "play.fill" ? size * 0.03 : 0)
+            }
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
+    }
+}
+
 /// A plain icon button of the players, never smaller than 44 points.
 struct MiniPlayerIconButton: View {
     let symbol: String
     let label: String
     let identifier: String
+    var ink: Color = FSColor.accent
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
-                .foregroundStyle(FSColor.accent)
+                .foregroundStyle(ink)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }

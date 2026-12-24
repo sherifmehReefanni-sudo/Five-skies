@@ -16,7 +16,7 @@ enum WhatsNew {
             id: "polish",
             symbol: "sparkles",
             title: "A fresh look",
-            detail: "A shooting star crosses the sky when you open the app, when the prayer time changes and when you mark a prayer. Smoother screens and clearer cards."
+            detail: "The whole app now stands on one living sky that follows the prayers of the day. Marking a prayer sends its stars to your tile, and Learn is a path of lanterns to light."
         ),
         Item(
             id: "dayView",
@@ -120,7 +120,7 @@ struct WhatsNewView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 24)
+                    .moreGlass(.dark, cornerRadius: FSRadius.large)
                     .accessibilityElement(children: .combine)
                 }
 

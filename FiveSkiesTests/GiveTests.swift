@@ -208,6 +208,5 @@ final class GiveTests: XCTestCase {
         XCTAssertEqual(MoreTool.give.rawValue, "give")
         XCTAssertEqual(MoreTool.give.title, "Give")
         XCTAssertEqual(MoreGroup.group(of: .give), .tools)
-        XCTAssertFalse(MoreGroup.tools.showsSupportRow)
     }
 }

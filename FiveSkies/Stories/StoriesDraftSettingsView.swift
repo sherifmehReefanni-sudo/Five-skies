@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The owner's switch for unreviewed stories, with a few facts about the copy on this phone.
-/// Shown as a sheet from Learn (long press on the line under the title) and from the Stories screen.
+/// Pushed from Learn, Settings and the Stories screen.
 /// A Settings row can push it too: `StoriesDraftSettingsView(showsDone: false)`.
 struct StoriesDraftSettingsView: View {
     let showsDone: Bool
@@ -48,7 +48,7 @@ struct StoriesDraftSettingsView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 22)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
 
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(statusLines.enumerated()), id: \.offset) { _, line in
@@ -60,7 +60,7 @@ struct StoriesDraftSettingsView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 22)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("storiesDraftStatus")
 
@@ -71,7 +71,7 @@ struct StoriesDraftSettingsView: View {
                         .font(.subheadline.weight(.heavy))
                         .foregroundStyle(FSColor.text)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .moreGlass(.light, cornerRadius: 18)
+                        .moreGlass(.light, cornerRadius: FSRadius.medium)
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .disabled(isChecking || !store.isConnected)
@@ -85,7 +85,7 @@ struct StoriesDraftSettingsView: View {
                             .font(.subheadline.weight(.heavy))
                             .foregroundStyle(FSColor.text)
                             .frame(maxWidth: .infinity, minHeight: 48)
-                            .moreGlass(.dark, cornerRadius: 18)
+                            .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     }
                     .buttonStyle(PressScaleButtonStyle())
                     .accessibilityIdentifier("storiesRemoveCopy")

@@ -171,7 +171,8 @@ final class BackupService {
 
     /// Key prefixes added in version 4: what each prayer plays.
     static let version4Prefixes: [String] = [
-        "adhanAlarm.choice."
+        "adhanAlarm.choice.",
+        "lessons."
     ]
 
     /// Key prefixes included in the backup: settings, tasbih, Ramadan, tracker, and the

@@ -142,7 +142,7 @@ private struct StartHereStepCard: View {
                         if step.isComplete {
                             Image(systemName: "checkmark.seal.fill")
                                 .font(.title3)
-                                .foregroundStyle(FSColor.accentSmallText)
+                                .foregroundStyle(FSColor.done)
                                 .accessibilityLabel("All known")
                                 .accessibilityIdentifier("pathSeal-\(step.sura.number)")
                         }
@@ -183,9 +183,9 @@ private struct StartHereStepCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(isNext ? .dark : .light, cornerRadius: 24)
+        .moreGlass(isNext ? .dark : .light, cornerRadius: FSRadius.large)
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
                 .strokeBorder(isNext ? MorePalette.gold.opacity(0.8) : Color.clear, lineWidth: 1.5)
                 .allowsHitTesting(false)
         )

@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// One compact card on Today, in the current skin: "Continue: Al-Baqara, ayah 45", for whichever of
-/// reading or listening was last. Tapping opens the reader there. Shows nothing when there is
-/// nothing to continue. Carries its own padding like `TodayDayCards`, so place it without any.
+/// One row on Today's ground: "Continue: Al-Baqara, ayah 45", for whichever of reading or listening
+/// was last. Tapping opens the reader there. Shows nothing when there is nothing to continue.
 /// With `-FSFixedPhase` it shows nothing, unless `-FSContinueSample` asks for a sample entry.
 /// No timer of its own: it follows `now`, which Today already refreshes.
 struct ContinueCard: View {
@@ -12,7 +11,6 @@ struct ContinueCard: View {
     @EnvironmentObject private var navigator: QuranNavigator
     @ObservedObject private var store: ContinueStore
     @State private var tapCount = 0
-    @Environment(\.fsSkin) private var skin
 
     private let mode: ContinueCardMode
 
@@ -26,16 +24,14 @@ struct ContinueCard: View {
         let entry = mode.displayedEntry(stored: store.entry(now: now), now: now)
         VStack(spacing: 0) {
             if let entry {
-                card(entry)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                row(entry)
+                TodayRowLine()
             }
         }
         .sensoryFeedback(.selection, trigger: tapCount)
     }
 
-    private func card(_ entry: ContinueEntry) -> some View {
-        let shape = RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+    private func row(_ entry: ContinueEntry) -> some View {
         let suraName = quran.sura(entry.sura)?.transliteratedName
         let title = ContinueCardText.title(for: entry, suraName: suraName)
         let subtitle = ContinueCardText.subtitle(for: entry)
@@ -43,37 +39,9 @@ struct ContinueCard: View {
             tapCount += 1
             navigator.open(QuranReaderTarget(sura: entry.sura, aya: entry.ayah))
         } label: {
-            HStack(spacing: 9) {
-                Image(systemName: ContinueCardText.symbol(for: entry.kind))
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(skin.onAccent)
-                    .frame(width: 34, height: 34)
-                    .background(RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous).fill(skin.accent))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: title)
-                        .font(.footnote.weight(.heavy))
-                        .foregroundStyle(skin.text)
-                    Text(verbatim: subtitle)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(skin.secondary)
-                }
-                .multilineTextAlignment(.leading)
-                .fsOneLine(minimumScale: 0.85)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.heavy))
-                    .foregroundStyle(skin.accent)
-                    .accessibilityHidden(true)
-            }
-            .padding(.leading, FSCardPadding.compact)
-            .padding(.trailing, 14)
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .fsCard(padding: 0, cornerRadius: FSRadius.medium)
-            .contentShape(shape)
+            FSRow(title, symbol: ContinueCardText.symbol(for: entry.kind), line: subtitle)
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(FSRowButtonStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(title). \(subtitle)"))
         .accessibilityHint(Text("Opens the Quran at this place"))

@@ -36,12 +36,12 @@ struct GoalsView: View {
                     .foregroundStyle(MorePalette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
 
-                FSSectionHeader(title: "Quran reading")
+                FSGroupTitle("Quran reading")
                     .padding(.top, 6)
                 GoalsReadingSection()
                     .riseIn(revealed: revealed, delay: 0)
 
-                FSSectionHeader(title: "Your goals")
+                FSGroupTitle("Your goals")
                     .padding(.top, 10)
                 if goals.isEmpty {
                     emptyCard

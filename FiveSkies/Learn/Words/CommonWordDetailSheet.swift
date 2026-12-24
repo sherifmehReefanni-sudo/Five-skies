@@ -151,7 +151,7 @@ struct CommonWordDetailSheet: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("commonWordLoading")
             case .found(meaning: let meaning, transliteration: let transliteration, audio: _):
@@ -180,7 +180,7 @@ struct CommonWordDetailSheet: View {
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 }
             case .notAligned:
                 messageCard(CommonWordsText.notAlignedLine, symbol: "info.circle", identifier: "commonWordNotAligned")
@@ -205,7 +205,7 @@ struct CommonWordDetailSheet: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityIdentifier("commonWordError")
             }
         }
@@ -244,7 +244,7 @@ struct CommonWordDetailSheet: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
     }
 
     private func messageCard(_ text: String, symbol: String, identifier: String) -> some View {
@@ -261,7 +261,7 @@ struct CommonWordDetailSheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }

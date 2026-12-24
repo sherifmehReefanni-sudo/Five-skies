@@ -74,11 +74,7 @@ struct AyahToolbar: View {
         .padding(.horizontal, 8)
         .padding(.top, 2)
         .padding(.bottom, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.ultraThickMaterial)
-        )
-        .moreGlass(.dark, cornerRadius: 26)
+        .fsFloatingPanel()
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ayahToolbar")

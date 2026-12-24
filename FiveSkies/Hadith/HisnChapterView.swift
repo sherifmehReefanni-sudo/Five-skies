@@ -96,7 +96,7 @@ struct HisnChapterView: View {
                 .foregroundStyle(FSColor.accentSmallText)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
-                .moreGlass(.light, cornerRadius: 18)
+                .moreGlass(.light, cornerRadius: FSRadius.medium)
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
         .accessibilityLabel(Text(verbatim: isSaved ? "Remove from saved" : "Save"))

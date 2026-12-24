@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// The day reminders on Today, as normal cards on the ground between the sky hero and the prayer
-/// list: Friday, Ramadan, the white days, Monday and Thursday, the Eid days and the Day of Arafah.
-/// Same rules, dismissals, testing hook and identifiers as `DayCardsView`, drawn in the current skin.
-/// At most two show. Each can be hidden for the day. Shows nothing, and takes no space, when no
-/// card applies. Carries its own padding, so place it without any.
+/// The day reminders, as the first rows of the ground on Today: Friday, Ramadan, the white days,
+/// Monday and Thursday, the Eid days and the Day of Arafah (`DayCardRules`). At most two show. Each
+/// can be hidden for the day. Shows nothing, and takes no space, when none applies.
 /// No timer of its own: it follows `now`, which Today already refreshes.
 struct TodayDayCards: View {
     let now: Date
@@ -12,7 +10,6 @@ struct TodayDayCards: View {
 
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.motionEnabled) private var motionEnabled
-    @Environment(\.fsSkin) private var skin
     /// Bumped on each dismissal, so the view reads the store again and plays a light haptic.
     @State private var dismissCount = 0
 
@@ -36,59 +33,31 @@ struct TodayDayCards: View {
         // An empty stack takes no space, and keeps the haptic alive when the last card goes.
         VStack(spacing: 0) {
             if !shown.isEmpty {
-                row(shown, dayKey: key)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 14)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("dayCards")
+                VStack(spacing: 0) {
+                    ForEach(shown) { card in
+                        row(card, dayKey: key)
+                        TodayRowLine()
+                    }
+                }
+                .transition(.opacity)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("dayCards")
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: dismissCount)
     }
 
-    private func row(_ cards: [DayCard], dayKey: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                ForEach(cards) { card in
-                    cardView(card, dayKey: dayKey)
-                }
-            }
-            // Too wide side by side: stack them, each full width, so no text is cut off.
-            VStack(spacing: 8) {
-                ForEach(cards) { card in
-                    cardView(card, dayKey: dayKey)
-                }
-            }
-        }
-    }
-
-    private func cardView(_ card: DayCard, dayKey: String) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: card.symbol)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(skin.accent)
-                .frame(width: 22)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(card.title)
-                    .font(.footnote.weight(.heavy))
-                    .foregroundStyle(skin.text)
-                if let subtitle = card.subtitle {
-                    Text(subtitle)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(skin.secondary)
-                }
-            }
-            .fsOneLine(minimumScale: 0.85)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("dayCard-\(card.id)")
-            Spacer(minLength: 0)
+    private func row(_ card: DayCard, dayKey: String) -> some View {
+        HStack(spacing: 0) {
+            FSRow(card.title, symbol: card.symbol, line: card.subtitle, trailing: .none)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("dayCard-\(card.id)")
             Button {
                 dismiss(card, dayKey: dayKey)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(skin.secondary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(FSColor.secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -96,10 +65,7 @@ struct TodayDayCards: View {
             .accessibilityLabel(Text("Hide \(card.title) for today"))
             .accessibilityIdentifier("dayCardHide-\(card.id)")
         }
-        .padding(.leading, 12)
-        .padding(.vertical, 3)
-        .frame(minHeight: 50)
-        .fsCard(padding: 0, cornerRadius: FSRadius.medium)
+        .padding(.trailing, 4)
         .transition(.opacity)
     }
 

@@ -52,29 +52,3 @@ enum GreetingText {
         return "\(salutation(hour: hour)), \(name)"
     }
 }
-
-/// One line of greeting for Today. Shows nothing when no name is stored.
-struct GreetingLine: View {
-    let now: Date
-    let timeZone: TimeZone
-
-    @AppStorage(FirstNameStore.storageKey) private var storedName: String = ""
-
-    init(now: Date, timeZone: TimeZone) {
-        self.now = now
-        self.timeZone = timeZone
-    }
-
-    var body: some View {
-        if let text = GreetingText.make(firstName: storedName, now: now, timeZone: timeZone) {
-            Text(verbatim: text)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(FSColor.onSky)
-                .shadow(color: Color.black.opacity(0.35), radius: 6, y: 2)
-                .fsOneLine(minimumScale: 0.8)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
-                .accessibilityIdentifier("greetingLine")
-        }
-    }
-}

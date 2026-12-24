@@ -19,15 +19,14 @@ final class LearnPathUITests: XCTestCase {
 
         let openPath = element(app, "learnOpenPath")
         XCTAssertTrue(openPath.waitForExistence(timeout: 20), "The Start here link did not appear")
-        // Three titled groups, with the path as the one large card at the top.
-        for group in ["start", "quranTools", "library"] {
-            XCTAssertTrue(element(app, "learnGroup-\(group)").exists, "The \(group) group title is missing")
+        // The round buttons and the rows on the ground below the climb.
+        for place in ["learnOpenMemorize", "learnPronounce", "learnOpenPlan", "learnOpenReview", "learnOpenWords", "learnOpenDuas", "learnOpenProphets", "learnOpenHadith", "learnOpenAdhkar"] {
+            XCTAssertTrue(element(app, place).exists, "\(place) is missing on Learn")
         }
-        XCTAssertTrue(openPath.isHittable, "Start here should be at the top of Learn")
-        XCTAssertTrue(element(app, "learnOpenReview").exists, "Review is missing from Start here")
         attachScreenshot(named: "learn-tab")
 
-        bringOnScreen(app, openPath)
+        app.scrollUntilHittable(openPath)
+        attachScreenshot(named: "learn-ground")
         openPath.tap()
         let path = element(app, "startHere")
         XCTAssertTrue(path.waitForExistence(timeout: 20), "Start here did not open")
@@ -41,7 +40,7 @@ final class LearnPathUITests: XCTestCase {
 
         let openPlan = element(app, "learnOpenPlan")
         XCTAssertTrue(openPlan.waitForExistence(timeout: 20), "The reading plan link did not appear")
-        bringOnScreen(app, openPlan)
+        app.scrollUntilHittable(openPlan)
         openPlan.tap()
         let plan = element(app, "readingPlan")
         XCTAssertTrue(plan.waitForExistence(timeout: 20), "The reading plan did not open")
@@ -53,16 +52,6 @@ final class LearnPathUITests: XCTestCase {
     @MainActor
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    /// Swipes up a few times until the element can be tapped.
-    @MainActor
-    private func bringOnScreen(_ app: XCUIApplication, _ target: XCUIElement) {
-        var swipes = 0
-        while !target.isHittable && swipes < 5 {
-            app.swipeUp()
-            swipes += 1
-        }
     }
 
     @MainActor

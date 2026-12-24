@@ -1,133 +1,319 @@
 import SwiftUI
 
-/// The You tab (the earlier More tab, same screen and identifiers): every tool in the app in three
-/// short groups, with the tip row under App. Drawn on the skin ground.
+/// Where the two coloured shelves of You start, in points from the top of the page's content.
+struct YouShelves: Equatable {
+    // Close to the real places at the usual text size, until they have been measured.
+    var first: Double = 430
+    var second: Double = 628
+}
+
+/// How far You is scrolled, for the background when the page comes back to the front. A plain object
+/// and not state: it is only read at that moment, so scrolling draws nothing again.
+private final class YouScroll {
+    var offset: Double = 0
+}
+
+private let youContent = "youContent"
+
+/// The You tab (the earlier More tab, same identifiers): a night sky with the month as a wall of
+/// tiles, two coloured shelves with the tools as buttons, then settings, the sources and the tip row.
 struct MoreTabView: View {
-    @State private var showsTipJar = false
-    /// Turns true on first appearance to play the tile entrance once.
+    @State private var history = TrackerHistory(days: [:], pauses: [], calculator: StreakCalculator())
+    @State private var today = Date()
+    @State private var monthsBack = 0
+    @State private var editDay: TrackerEditDay?
+    @State private var shelves = YouShelves()
+    @State private var scroll = YouScroll()
+    /// False while another screen lies over the page: the sky behind it then rests.
+    @State private var isInFront = true
+    /// Turns true on first appearance to play the entrance once.
     @State private var revealed = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showsTipJar = false
+    @State private var showsGallery = false
+    /// The launch argument opens the gallery once, not again on the way back from it.
+    @State private var didOpenGallery = false
+
+    @AppStorage(FirstNameStore.storageKey) private var storedName: String = ""
+    @Environment(\.appClock) private var clock
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.motionEnabled) private var motionEnabled
+    @EnvironmentObject private var quran: QuranStore
+    @EnvironmentObject private var navigator: QuranNavigator
+    @ObservedObject private var places = ContinueStore.shared
+
+    private let placeMode = ContinueCardMode()
 
     init() {}
 
-    /// Three tiles a row, or two when three would leave one tile alone on the last row.
-    /// One a row at the accessibility text sizes, so no title is cut off.
-    private func columns(for group: MoreGroup) -> [GridItem] {
-        let count = typeSize.isAccessibilitySize ? 1 : group.columnCount
-        return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
-    }
-
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    ShellScreenTitle(text: "You", identifier: "moreTitle")
-                        .padding(.horizontal, 4)
-
-                    ForEach(MoreGroup.allCases) { group in
-                        section(for: group)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+        ZStack {
+            // Like `WorldTab`, but the sky stops drifting while a plain page covers it.
+            WorldBackdrop()
+                .ambientMotionPaused(!isInFront)
+            NavigationStack {
+                page
             }
-            .background(FSColor.ground.ignoresSafeArea())
-            .miniPlayer()
-            .onAppear {
-                revealed = true
-            }
-            .navigationTitle("You")
-            .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showsTipJar) {
-                TipJarView()
-            }
+            .arrivalRise()
+        }
+        .sheet(item: $editDay) { day in
+            TrackerDayEditor(
+                day: day,
+                title: history.formatter(template: "EEEEdMMMM").string(from: day.date),
+                store: PrayedStore(),
+                onChange: { refresh(animated: true) }
+            )
+        }
+        .sheet(isPresented: $showsTipJar) {
+            TipJarView()
         }
     }
 
-    private func section(for group: MoreGroup) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(group.title)
-                .fsSectionHeader()
-                .padding(.horizontal, 4)
-                .accessibilityIdentifier("moreGroup-\(group.rawValue)")
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                wall
+                shelf(.prayer) { shelves.first = $0 }
+                shelf(.tools) { shelves.second = $0 }
+                rows
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .coordinateSpace(.named(youContent))
+            // The page is a night sky at every hour, so its words are light in both skins.
+            .environment(\.fsSkin, .mihrab)
+            .environment(\.colorScheme, .dark)
+        }
+        .worldScroll(.you)
+        .overlay { YouNightfall() }
+        .onScrollGeometryChange(for: Double.self) { geometry in
+            Double(geometry.contentOffset.y + geometry.contentInsets.top)
+        } action: { _, offset in
+            scroll.offset = offset
+        }
+        .fsScreenTitle("You", ink: FSColor.onSky)
+        // For the bar's own blur before iOS 26, once the page has scrolled under it.
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .worldPage(.you, value: shelves, scroll: { scroll.offset }) { stage in
+            // The content starts under the bar, the background at the top of the screen.
+            WorldShot.you(stage, shelves: (first: stage.topInset + shelves.first, second: stage.topInset + shelves.second))
+        }
+        .fsLightStatusBar()
+        .miniPlayer()
+        .onAppear {
+            isInFront = true
+            refresh(animated: false)
+            revealed = true
+            if FSGalleryLaunch.isRequested(), !didOpenGallery {
+                didOpenGallery = true
+                showsGallery = true
+            }
+        }
+        .onDisappear {
+            isInFront = false
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // The day may have changed while the app was away.
+            if phase == .active {
+                refresh(animated: false)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            // Midnight, or another time zone, while this screen is showing.
+            refresh(animated: true)
+        }
+        .onBackupRestored {
+            refresh(animated: false)
+        }
+        .sensoryFeedback(.selection, trigger: monthsBack)
+        .navigationDestination(isPresented: $showsGallery) {
+            FSGallery()
+        }
+    }
 
-            LazyVGrid(columns: columns(for: group), spacing: 10) {
+    // MARK: - The wall
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            FSScreenTitle("You", line: greeting, identifier: "moreTitle")
+            Text(verbatim: YouText.lead(isPaused: history.activePause(on: today) != nil))
+                .font(.body)
+                .foregroundStyle(FSColor.onSkySecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("youLead")
+        }
+        .padding(.bottom, 14)
+    }
+
+    /// "Good evening, Yusuf" when a name is stored on this iPhone, nothing otherwise.
+    private var greeting: String? {
+        GreetingText.make(firstName: storedName, now: clock.now(), timeZone: .current)
+    }
+
+    private var wall: some View {
+        let starts = history.monthStarts(today: today)
+        let last = max(0, starts.count - 1)
+        let back = min(monthsBack, last)
+        let start = starts.isEmpty ? history.monthStart(containing: today) : starts[last - back]
+        return YouWall(
+            history: history,
+            today: today,
+            month: history.month(startingAt: start),
+            canGoBack: back < last,
+            canGoForward: back > 0,
+            revealed: revealed,
+            turn: { step in turnMonth(by: step) },
+            open: { date in
+                editDay = TrackerEditDay(date: date, key: history.calculator.dayKey(for: date))
+            }
+        )
+        .padding(.bottom, 26)
+    }
+
+    private func turnMonth(by step: Int) {
+        let last = max(0, history.monthStarts(today: today).count - 1)
+        let next = min(max(monthsBack + step, 0), last)
+        guard next != monthsBack else { return }
+        withAnimation(motionEnabled ? .spring(response: 0.45, dampingFraction: 0.82) : nil) {
+            monthsBack = next
+        }
+    }
+
+    private func refresh(animated: Bool) {
+        // Made here each time: they keep the time zone they were made in, and the phone may have moved.
+        let now = clock.now()
+        let fresh = TrackerHistory.load(calculator: StreakCalculator())
+        withAnimation(animated && motionEnabled ? .spring(response: 0.45, dampingFraction: 0.7) : nil) {
+            today = now
+            history = fresh
+            monthsBack = min(monthsBack, max(0, fresh.monthStarts(today: now).count - 1))
+        }
+    }
+
+    // MARK: - The shelves
+
+    /// A group of tools on its own horizon. `moved` hears where the shelf starts in the content.
+    private func shelf(_ group: MoreGroup, moved: @escaping (Double) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FSGroupTitle(group.title, identifier: "moreGroup-\(group.rawValue)")
+            StoriesFlowLayout(spacing: 8) {
                 ForEach(group.tiles) { tool in
-                    tile(for: tool)
-                        .riseIn(
-                            revealed: revealed,
-                            delay: 0.035 * Double(MoreGroup.position(of: tool)),
-                            distance: 12,
-                            duration: 0.4
-                        )
+                    link(to: tool) {
+                        Text(verbatim: tool.shortTitle)
+                    }
+                    .buttonStyle(YouCapsuleStyle())
                 }
             }
-
-            if group.showsSupportRow {
-                supportRow
-            }
+        }
+        // The horizon is highest in the middle of the screen: the title stands clear of its sides.
+        .padding(.top, 34)
+        .padding(.bottom, 30)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: Double.self) { proxy in
+            Double(proxy.frame(in: .named(youContent)).minY)
+        } action: { top in
+            moved(top)
         }
     }
 
-    private func tile(for tool: MoreTool) -> some View {
+    private func link<Label: View>(to tool: MoreTool, @ViewBuilder label: () -> Label) -> some View {
         NavigationLink {
             tool.destination
                 .miniPlayer()
+                .modifier(YouPlainPage())
         } label: {
-            MoreTile(tool: tool)
+            label()
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(tool.title))
+        .accessibilityLabel(Text(verbatim: tool.title))
         .accessibilityIdentifier("moreTile-\(tool.rawValue)")
     }
 
-    /// The row's button carries `supportRow`; the earlier `moreSupport` identifier stays on a
-    /// container around it.
-    private var supportRow: some View {
-        VStack(spacing: 0) {
-            supportButton
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("moreSupport")
-    }
+    // MARK: - The rows under the shelves
 
-    private var supportButton: some View {
-        Button {
-            showsTipJar = true
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Support this app")
-                        .font(.headline.weight(.heavy))
-                    Text("Free forever. No ads. Tips keep it running.")
-                        .font(.caption.weight(.semibold))
+    private var rows: some View {
+        let now = clock.now()
+        let entry = placeMode.displayedEntry(stored: places.entry(now: now), now: now)
+        return FSRowGroup {
+            if let entry {
+                Button {
+                    navigator.open(QuranReaderTarget(sura: entry.sura, aya: entry.ayah))
+                } label: {
+                    FSRow(
+                        YouText.place(for: entry, suraName: quran.sura(entry.sura)?.transliteratedName),
+                        symbol: "book"
+                    )
                 }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.body.weight(.bold))
-                    .accessibilityHidden(true)
+                .accessibilityHint(Text("Opens the Quran at this place"))
+                .accessibilityIdentifier("youPlace")
             }
-            .foregroundStyle(FSColor.onAccent)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .fill(FSColor.accent)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                    .strokeBorder(FSColor.hairline, lineWidth: 1)
-            )
+            ForEach(MoreGroup.app.tiles) { tool in
+                link(to: tool) {
+                    FSRow(tool.title, symbol: tool.symbol)
+                }
+            }
+            Button {
+                showsTipJar = true
+            } label: {
+                FSRow("Support this app", symbol: "heart", line: "Free forever. No ads. Tips keep it running.")
+            }
+            .accessibilityIdentifier("supportRow")
+            // The owner's builds only (Xcode and TestFlight); App Store builds never show it.
+            if OwnerMode.isOn {
+                Button {
+                    showsGallery = true
+                } label: {
+                    FSRow("Components", symbol: "square.on.circle", line: "Every shared piece on one screen. For the owner.")
+                }
+                .accessibilityIdentifier("moreGallery")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("supportRow")
+        .buttonStyle(FSRowButtonStyle())
+        .environment(\.fsIsOnSky, true)
+        .padding(.horizontal, -FSRow.sideInset)
     }
 }
 
-/// The three groups on the You screen, in display order.
+/// Gives a screen opened from You the page of the hour again, whatever it takes over from the night
+/// sky it was opened on. It reads the choice itself, so a change made on the Themes screen shows there.
+private struct YouPlainPage: ViewModifier {
+    @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
+    @Environment(WorldCamera.self) private var camera
+
+    // Written out because the private properties above would make the memberwise init private.
+    init() {}
+
+    func body(content: Content) -> some View {
+        let skin = FSSkin.effective(appearance: appearance, phase: camera.phase, arguments: SkyTheme.processArguments)
+        content
+            .environment(\.fsIsOnSky, false)
+            .environment(\.fsSkin, skin)
+            .environment(\.colorScheme, skin.isDark ? ColorScheme.dark : ColorScheme.light)
+    }
+}
+
+/// A tool on a shelf: a dark capsule with its name. A long name at a large text size takes two lines.
+private struct YouCapsuleStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PressScaleLabel(
+            label: configuration.label
+                .font(.body.weight(.semibold))
+                .foregroundStyle(FSColor.onSky)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .background(FSColor.onSkyFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .contentShape(Rectangle()),
+            isPressed: configuration.isPressed,
+            pressedScale: 0.95
+        )
+    }
+}
+
+/// The groups on the You screen: two shelves, then the plain rows.
 enum MoreGroup: String, CaseIterable, Identifiable {
     case prayer
     case tools
@@ -138,56 +324,32 @@ enum MoreGroup: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .prayer: return "Prayer"
-        case .tools: return "Tools"
+        case .tools: return "Around you"
         case .app: return "App"
         }
     }
 
-    /// The tiles in this group, in display order.
+    /// The tools in this group, in display order.
     var tiles: [MoreTool] {
         switch self {
-        case .prayer: return [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih]
-        case .tools: return [.zakat, .mosques, .halal, .themes, .give]
-        case .app: return [.preferences, .glossary, .sources]
+        case .prayer: return [.tracker, .goals, .timetable, .tasbih, .ramadan, .hijriCalendar]
+        case .tools: return [.mosques, .halal, .zakat, .give, .glossary]
+        case .app: return [.preferences, .themes, .sources]
         }
     }
 
-    /// How many tiles go on a row in this group.
-    var columnCount: Int {
-        MoreGroup.columnCount(forTileCount: tiles.count)
-    }
-
-    /// Three a row. When that would leave a single tile on the last row and the tiles pair up
-    /// evenly (four tiles, for example), two a row instead.
-    static func columnCount(forTileCount count: Int) -> Int {
-        if count % 3 == 1 && count % 2 == 0 {
-            return 2
-        }
-        return 3
-    }
-
-    /// The tip row sits under the App tiles.
-    var showsSupportRow: Bool {
-        self == .app
-    }
-
-    /// Every tile in the order it is shown on screen.
+    /// Every tool in the order it is shown on screen.
     static var orderedTools: [MoreTool] {
         allCases.flatMap { $0.tiles }
     }
 
-    /// The group a tile belongs to. Every tile is in exactly one (checked by DeclutterTests).
+    /// The group a tool belongs to. Every tool is in exactly one (checked by DeclutterTests).
     static func group(of tool: MoreTool) -> MoreGroup {
         allCases.first { $0.tiles.contains(tool) } ?? .app
     }
-
-    /// Where a tile comes on screen, counted from 0, for the entrance delay.
-    static func position(of tool: MoreTool) -> Int {
-        orderedTools.firstIndex(of: tool) ?? 0
-    }
 }
 
-/// Every tile on the You screen. Hadith, duas and stories open from Learn, so they have no tile.
+/// Every tool on the You screen. Hadith, duas and stories open from Learn, so they have no row here.
 enum MoreTool: String, CaseIterable, Identifiable {
     case tracker
     case goals
@@ -222,6 +384,16 @@ enum MoreTool: String, CaseIterable, Identifiable {
         case .give: return "Give"
         case .glossary: return "Words used in the app"
         case .sources: return "About and sources"
+        }
+    }
+
+    /// The name on a shelf, where the shelf already says part of it.
+    var shortTitle: String {
+        switch self {
+        case .tracker: return "Tracker"
+        case .hijriCalendar: return "Calendar"
+        case .mosques: return "Mosques"
+        default: return title
         }
     }
 
@@ -265,30 +437,25 @@ enum MoreTool: String, CaseIterable, Identifiable {
     }
 }
 
-private struct MoreTile: View {
-    let tool: MoreTool
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
+/// The page darkens under the tab bar. The bar's glass takes its light or dark form from what is behind
+/// it; over the bare blue it changed to light by day, and the chosen tab could not be read.
+private struct YouNightfall: View {
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: tool.symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(FSColor.accent)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(FSColor.emphasisFill))
-                .accessibilityHidden(true)
-            Text(tool.title)
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(FSColor.text)
-                .multilineTextAlignment(.center)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
-                .minimumScaleFactor(0.8)
+        let night = Color(hex: WorldSky.nightGround.bottom)
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            LinearGradient(
+                stops: [
+                    Gradient.Stop(color: night.opacity(0), location: 0),
+                    Gradient.Stop(color: night.opacity(0.9), location: 0.45),
+                    Gradient.Stop(color: night, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 130)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: 84)
-        .fsCard(padding: 0, cornerRadius: MoreMetrics.cardRadius)
-        .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

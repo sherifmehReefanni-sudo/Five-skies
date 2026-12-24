@@ -18,6 +18,9 @@ final class DayCardsUITests: XCTestCase {
             app.descendants(matching: .any)["dayCard-friday"].waitForExistence(timeout: 5),
             "Friday card did not appear"
         )
+        // They stand on the ground below Isha.
+        app.scrollUntilHittable(app.buttons["dayCardHide-friday"])
+        XCTAssertTrue(app.buttons["dayCardHide-friday"].isHittable, "The day cards cannot be reached")
         attachScreenshot(named: "day-cards")
     }
 

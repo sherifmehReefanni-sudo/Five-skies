@@ -384,7 +384,7 @@ private struct RamadanScreen: View {
                     .fill(fasted ? MorePalette.mint : Color.clear)
                 Circle()
                     .strokeBorder(
-                        isToday ? MorePalette.gold : (fasted ? MorePalette.mint : FSColor.secondary.opacity(0.6)),
+                        isToday ? (fasted ? FSColor.onDone : MorePalette.gold) : (fasted ? MorePalette.mint : FSColor.secondary.opacity(0.6)),
                         lineWidth: isToday ? 2.5 : 1.5
                     )
                 Text("\(day)")

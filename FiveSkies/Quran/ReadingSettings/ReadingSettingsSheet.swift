@@ -5,6 +5,7 @@ import SwiftUI
 /// Needs the `TranslationStore` environment object. Suggested detents: `[.medium, .large]`.
 struct ReadingSettingsSheet: View {
     @EnvironmentObject private var translations: TranslationStore
+    @Environment(WorldCamera.self) private var camera
 
     @AppStorage(ReadingPreferences.textSizeKey) private var textSize: Double = ReadingPreferences.defaultTextSize
     @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
@@ -120,7 +121,7 @@ struct ReadingSettingsSheet: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
     }
 
     // MARK: - Meaning
@@ -140,7 +141,7 @@ struct ReadingSettingsSheet: View {
         .tint(MorePalette.gold)
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
         .accessibilityIdentifier("readingShowMeaningToggle")
     }
 
@@ -164,8 +165,8 @@ struct ReadingSettingsSheet: View {
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 14)
-            .moreGlass(.light, cornerRadius: 18)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
+            .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.98))
         .accessibilityLabel(Text("Translation"))
@@ -193,7 +194,23 @@ struct ReadingSettingsSheet: View {
             }
         }
         .padding(12)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
+    }
+
+    /// A small picture of the page: the sky of the hour over the ground, or the ground alone.
+    private func swatchFill(_ option: QuranBackground) -> some View {
+        ZStack(alignment: .bottom) {
+            FSColor.ground
+            if option == .sky {
+                let sky = WorldSky.of(camera.phase).gradient
+                LinearGradient(
+                    colors: [Color(hex: sky.top), Color(hex: sky.middle), Color(hex: sky.bottom)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .padding(.bottom, 26)
+            }
+        }
     }
 
     private func backgroundSwatch(_ option: QuranBackground) -> some View {
@@ -203,7 +220,7 @@ struct ReadingSettingsSheet: View {
         } label: {
             VStack(spacing: 8) {
                 ZStack(alignment: .topTrailing) {
-                    QuranBackgroundFill(background: option)
+                    swatchFill(option)
                         .frame(height: 64)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(

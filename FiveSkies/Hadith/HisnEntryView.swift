@@ -47,7 +47,7 @@ struct HisnEntryContent: View {
                     .foregroundStyle(FSColor.arabic)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     .accessibilityIdentifier("\(identifierPrefix)Arabic")
                 }
                 if let english = hadith.english?.body, !english.isEmpty {
@@ -55,7 +55,7 @@ struct HisnEntryContent: View {
                         .foregroundStyle(FSColor.text)
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .moreGlass(.dark, cornerRadius: 20)
+                        .moreGlass(.dark, cornerRadius: FSRadius.medium)
                         .accessibilityIdentifier("\(identifierPrefix)English")
                 }
             }

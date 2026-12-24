@@ -43,6 +43,7 @@ struct FirstRunFlowView: View {
                     .id(page)
                     .transition(.opacity)
             }
+            .fsLightStatusBar()
             VStack(spacing: 0) {
                 HStack {
                     Spacer()
@@ -69,12 +70,6 @@ struct FirstRunFlowView: View {
                     .id(page)
                     .transition(.opacity)
                 }
-                FSGirihBand()
-                    .stroke(Self.gold.opacity(0.5), lineWidth: 1)
-                    .frame(height: 16)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .padding(.bottom, 14)
                 OnboardingPageDots(current: page)
                     .padding(.bottom, 16)
                 primaryButton
@@ -367,8 +362,8 @@ private struct OnboardingSky: View {
     }
 }
 
-/// The round mark at the top of a page: a 16 fold rosette in thin gold with a small sign inside.
-/// The rosette turns once every two minutes while ambient motion is on.
+/// The round mark at the top of a page: the star of the app in thin gold with a small sign inside.
+/// The star turns once every two minutes while ambient motion is on.
 private struct OnboardingEmblem: View {
     let page: OnboardingPage
 
@@ -392,7 +387,7 @@ private struct OnboardingEmblem: View {
                 )
                 .frame(width: size * 1.4, height: size * 1.4)
             AmbientTimeline { time in
-                FSRosette16(ring: 0)
+                WorldStar()
                     .stroke(OnboardingTone.gold.opacity(0.85), lineWidth: 1)
                     .rotationEffect(.degrees(360 * MotionWave.fraction((time ?? 0) / 120)))
             }
@@ -410,15 +405,12 @@ private struct OnboardingEmblem: View {
     private var sign: some View {
         switch page {
         case .welcome:
-            FSCrescent()
-                .fill(OnboardingTone.goldLight)
-                .frame(width: size * 0.24, height: size * 0.24)
+            Image(systemName: "moon.fill")
+                .font(.system(size: size * 0.2, weight: .bold))
+                .foregroundStyle(OnboardingTone.goldLight)
         case .done:
-            ZStack {
-                FSLanternGlass().fill(OnboardingTone.gold.opacity(0.35))
-                FSLantern().stroke(OnboardingTone.goldLight, lineWidth: 1)
-            }
-            .frame(width: size * 0.16, height: size * 0.34)
+            WorldLantern(isLit: true)
+                .frame(width: size * 0.26, height: size * 0.34)
         case .location, .alerts:
             Image(systemName: page.symbol)
                 .font(.system(size: size * 0.18, weight: .bold))
@@ -443,21 +435,6 @@ private struct OnboardingPageText: View {
                     RoundedRectangle(cornerRadius: 28, style: .continuous)
                         .fill(OnboardingTone.ink.opacity(0.5))
                 )
-                .overlay(
-                    FSDoubleFrame(gap: 5, cornerRadius: 28)
-                        .stroke(OnboardingTone.gold.opacity(0.7), lineWidth: 1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                )
-                .overlay(alignment: .top) {
-                    FSScallopEdge(lobeWidth: 20, tiers: 2)
-                        .stroke(OnboardingTone.gold.opacity(0.5), lineWidth: 1)
-                        .frame(height: 14)
-                        .padding(.horizontal, 30)
-                        .padding(.top, 6)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
                 .padding(.top, 12)
         } else {
             words

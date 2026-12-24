@@ -49,6 +49,35 @@ final class QuranUITests: XCTestCase {
         attachScreenshot(named: "quran-text-size")
     }
 
+    /// The sun of the list holds the surah that was read last, by day and by night, and opens it.
+    @MainActor
+    func testTheSunKeepsTheReadingPlace() throws {
+        for (skin, phase) in [("iznik", "asr"), ("mihrab", "maghrib")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-FSSkin", skin, "-FSFixedPhase", phase, "-FSOpenTab", "quran"]
+            app.launch()
+
+            let second = app.buttons["suraRow-2"]
+            XCTAssertTrue(second.waitForExistence(timeout: 20), "The sura list did not load")
+            second.tap()
+            waitForReader(app)
+            attachScreenshot(named: "quran-look-reader-\(phase)")
+            // The reader saves the place once the page has rested for a moment.
+            Thread.sleep(forTimeInterval: 2)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+
+            let keep = app.buttons["continueReading"]
+            XCTAssertTrue(keep.waitForExistence(timeout: 10), "The sun has no button")
+            let shown = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label CONTAINS %@", "Al-Baqara"), object: keep)
+            XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 10), .completed, "The sun does not hold the surah that was read: \(keep.label)")
+            attachScreenshot(named: "quran-look-list-\(phase)")
+            keep.tap()
+            waitForReader(app)
+            app.terminate()
+        }
+    }
+
     @MainActor
     private func waitForReader(_ app: XCUIApplication) {
         let title = app.descendants(matching: .any)["readerTitle"]

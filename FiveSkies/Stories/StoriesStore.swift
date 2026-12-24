@@ -131,6 +131,7 @@ final class StoriesStore: ObservableObject {
 
     static let etagKey = "stories.etag"
     static let lastCheckedKey = "stories.lastChecked"
+    static let relayReviewedKey = "stories.relayReviewed"
     static let furthestKey = "stories.progress"
     static let sectionField = "section"
     static let countField = "count"
@@ -146,6 +147,9 @@ final class StoriesStore: ObservableObject {
     @Published private(set) var document: StoriesDocument?
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var showDrafts: Bool
+    /// What the relay last said about the content, or nil when it was never asked. Tells "a draft we
+    /// may not show" from "not downloaded yet".
+    @Published private(set) var relayReviewed: Bool?
     /// Per story, the furthest section reached and how many sections the story had then.
     @Published private(set) var furthest: [String: [String: Int]]
     @Published private(set) var readKeys: Set<String>
@@ -178,6 +182,7 @@ final class StoriesStore: ObservableObject {
         self.furthest = Self.savedFurthest(defaults)
         self.readKeys = Self.savedReadKeys(defaults)
         self.document = Self.loadSaved(from: directory)
+        self.relayReviewed = defaults.object(forKey: Self.relayReviewedKey) as? Bool
         // A restored backup writes the reading progress straight to UserDefaults.
         backupRestored = RestoreObserver.observe { [weak self] in
             self?.reloadProgress()
@@ -252,6 +257,7 @@ final class StoriesStore: ObservableObject {
             if !showDrafts {
                 // Drafts off: learn "reviewed" from the headers first. No text is downloaded unless it is.
                 let probe = try await fetcher.head()
+                if probe.status == 200 { note(relayReviewed: probe.reviewed) }
                 guard probe.status == 200,
                       StoriesGate.mayDownload(showDrafts: false, remoteReviewed: probe.reviewed)
                 else {
@@ -269,6 +275,7 @@ final class StoriesStore: ObservableObject {
             switch answer.status {
             case 200:
                 let fresh = try StoriesDocument.decode(answer.body)
+                note(relayReviewed: fresh.reviewed)
                 guard StoriesGate.mayDownload(showDrafts: showDrafts, remoteReviewed: fresh.reviewed) else {
                     // The content changed to a draft between the two calls. Do not keep it.
                     markChecked()
@@ -300,6 +307,12 @@ final class StoriesStore: ObservableObject {
     /// With a saved copy the screen just shows it; without one it shows the message.
     private func settle(emptyMessage: String) {
         phase = document == nil ? .failed(emptyMessage) : .idle
+    }
+
+    private func note(relayReviewed reviewed: Bool?) {
+        guard let reviewed, reviewed != relayReviewed else { return }
+        relayReviewed = reviewed
+        defaults.set(reviewed, forKey: Self.relayReviewedKey)
     }
 
     private func markChecked() {

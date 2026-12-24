@@ -180,7 +180,7 @@ struct HadithDetailView: View {
                 .foregroundStyle(FSColor.arabic)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityIdentifier("hadithArabic")
         }
         if !gradeLines.isEmpty {
@@ -208,7 +208,7 @@ struct HadithDetailView: View {
                 .foregroundStyle(FSColor.text)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 20)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
                 .accessibilityIdentifier("hadithEnglish")
         }
         if !gradeLines.isEmpty {

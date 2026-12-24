@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The two skins of the app. Same layout and components; palette, display font and ornament differ.
-/// Mihrab is the dark appearance (night ink, gold line). Iznik is the light one (white, cobalt, turquoise).
+/// The page of the app by night and by day. The living sky (`WorldSky`) is the same in both; these are
+/// the ground words stand on and the colours of plain screens. Mihrab is the night, Iznik the day.
 enum FSSkin: String, CaseIterable, Identifiable {
     case mihrab
     case iznik
@@ -23,12 +23,12 @@ enum FSSkin: String, CaseIterable, Identifiable {
         return FSSkin(rawValue: arguments[index + 1].lowercased())
     }
 
-    /// The skin to draw: `-FSSkin` wins, otherwise the appearance choice, where Auto follows the iPhone.
-    static func effective(appearance: FSAppearance, systemIsDark: Bool, arguments: [String]) -> FSSkin {
+    /// The skin to draw: `-FSSkin` wins, otherwise the appearance choice, where Auto follows the sky.
+    static func effective(appearance: FSAppearance, phase: Prayer, arguments: [String]) -> FSSkin {
         if let forced = launchSkin(in: arguments) {
             return forced
         }
-        return appearance.skin(systemIsDark: systemIsDark)
+        return appearance.skin(phase: phase)
     }
 }
 
@@ -59,9 +59,11 @@ struct FSPalette: Equatable {
     let arabicText: UInt32
     /// Error and warning text.
     let error: UInt32
-    /// The fill of a done mark, and the glyph drawn on it.
-    let success: UInt32
-    let onSuccess: UInt32
+    /// The one colour for "done": marks, fills and small words. Never the accent, so a done day and
+    /// today can be told apart.
+    let done: UInt32
+    /// The tick or number drawn on a done fill.
+    let onDone: UInt32
 }
 
 extension FSSkin {
@@ -69,39 +71,39 @@ extension FSSkin {
         switch self {
         case .mihrab:
             return FSPalette(
-                ground: 0x0A0F24,
-                panel: 0x111838,
-                text: 0xF4EFE3,
-                secondary: 0xB9B3A2,
-                accent: 0xE3C27A,
-                accentSmallText: 0xE3C27A,
-                accentBright: 0xF1E3BE,
-                onAccent: 0x0A0F24,
-                emphasisFill: 0x2A2C40,
-                hairline: 0xE3C27A,
-                hairlineOpacity: 0.28,
-                arabicText: 0xF4EFE3,
+                ground: 0x0B0F2C,
+                panel: 0x161C48,
+                text: 0xFBFAFF,
+                secondary: 0xBFC5EA,
+                accent: 0xFFD48A,
+                accentSmallText: 0xFFD48A,
+                accentBright: 0xFFE9C2,
+                onAccent: 0x141A4A,
+                emphasisFill: 0x262C63,
+                hairline: 0x9FA8E8,
+                hairlineOpacity: 0.24,
+                arabicText: 0xFFFFFF,
                 error: 0xFF9A8A,
-                success: 0xE3C27A,
-                onSuccess: 0x0A0F24
+                done: 0x8FF0C8,
+                onDone: 0x0B0F2C
             )
         case .iznik:
             return FSPalette(
-                ground: 0xF7F9FC,
+                ground: 0xF3F8FF,
                 panel: 0xFFFFFF,
-                text: 0x0F1B3D,
-                secondary: 0x4E5B7A,
-                accent: 0x1F3FA8,
-                accentSmallText: 0x076E6E,
-                accentBright: 0x39C6C6,
+                text: 0x12204A,
+                secondary: 0x4B5A80,
+                accent: 0x0F5CAD,
+                accentSmallText: 0x0A4E9E,
+                accentBright: 0x3D95E6,
                 onAccent: 0xFFFFFF,
-                emphasisFill: 0xE7EDFB,
-                hairline: 0xD5DCEA,
+                emphasisFill: 0xE1EEFD,
+                hairline: 0xD3DFF0,
                 hairlineOpacity: 1,
-                arabicText: 0x0F1B3D,
+                arabicText: 0x12204A,
                 error: 0xB3261E,
-                success: 0x0B8A8A,
-                onSuccess: 0xFFFFFF
+                done: 0x076E6E,
+                onDone: 0xFFFFFF
             )
         }
     }
@@ -119,8 +121,51 @@ extension FSSkin {
     var hairline: Color { Color(hex: palette.hairline, opacity: palette.hairlineOpacity) }
     var arabicText: Color { Color(hex: palette.arabicText) }
     var error: Color { Color(hex: palette.error) }
-    var success: Color { Color(hex: palette.success) }
-    var onSuccess: Color { Color(hex: palette.onSuccess) }
+    var done: Color { Color(hex: palette.done) }
+    var onDone: Color { Color(hex: palette.onDone) }
+}
+
+/// The colours of a hero card. Worked out from the skin's own tokens, so a hero never brings in a
+/// colour of its own, and kept as values so tests can check contrast.
+struct FSHeroPalette: Equatable {
+    let top: UInt32
+    let bottom: UInt32
+    let text: UInt32
+    let secondary: UInt32
+    let mark: UInt32
+    let onMark: UInt32
+    let line: UInt32
+    let lineOpacity: Double
+}
+
+extension FSPalette {
+    /// Day: a deep blue field. Night: the panel's ink, a little lighter at the top. The line is the
+    /// far horizon at the foot.
+    var hero: FSHeroPalette {
+        let isLight = FSContrast.luminance(ground) > 0.5
+        if isLight {
+            return FSHeroPalette(
+                top: accent,
+                bottom: FSContrast.blend(text, over: accent, opacity: 0.45),
+                text: onAccent,
+                secondary: FSContrast.blend(onAccent, over: accent, opacity: 0.92),
+                mark: onAccent,
+                onMark: accent,
+                line: onAccent,
+                lineOpacity: 0.1
+            )
+        }
+        return FSHeroPalette(
+            top: emphasisFill,
+            bottom: panel,
+            text: text,
+            secondary: FSContrast.blend(text, over: secondary, opacity: 0.5),
+            mark: accent,
+            onMark: onAccent,
+            line: hairline,
+            lineOpacity: 0.16
+        )
+    }
 }
 
 /// WCAG contrast maths on 0xRRGGBB values.
@@ -157,6 +202,8 @@ enum FSContrast {
 
 /// One scale for corner radius, used by every converted card.
 enum FSRadius {
+    /// Marks smaller than a control: legend swatches and chart bars. Not for cards.
+    static let mark: CGFloat = 3
     /// Chips, small buttons, thumbnails.
     static let small: CGFloat = 12
     /// Cards and rows.

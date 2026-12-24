@@ -24,27 +24,19 @@ enum FSAppearance: String, CaseIterable, Identifiable {
     /// The plain label under the picker.
     var label: String {
         switch self {
-        case .auto: return "Auto: follows your iPhone"
-        case .light: return "Light: Iznik"
-        case .dark: return "Dark: Mihrab"
+        case .auto: return "Auto: follows the sky outside"
+        case .light: return "Light: always day"
+        case .dark: return "Dark: always night"
         }
     }
 
-    /// Light is Iznik, Dark is Mihrab, Auto follows the iPhone.
-    func skin(systemIsDark: Bool) -> FSSkin {
+    /// Auto is the day page from Dhuhr until Maghrib and the night page after it.
+    func skin(phase: Prayer) -> FSSkin {
         switch self {
-        case .auto: return systemIsDark ? .mihrab : .iznik
+        case .auto: return WorldSky.isDay(phase) ? .iznik : .mihrab
         case .light: return .iznik
         case .dark: return .mihrab
         }
-    }
-}
-
-/// The iPhone's own light or dark setting. Read from the screen, not from the window, because the
-/// window is held dark while most screens are still drawn white on a dark sky.
-enum FSSystemAppearance {
-    static func isDark() -> Bool {
-        UIScreen.main.traitCollection.userInterfaceStyle == .dark
     }
 }
 
@@ -60,19 +52,11 @@ extension EnvironmentValues {
     }
 }
 
-/// Works out the skin from the stored appearance and the iPhone setting, and hands it to
-/// everything below. Applied once, at the root of the window.
-///
-/// The window itself stays in the dark colour scheme in both skins for now: every screen that
-/// has not been converted to the skin tokens draws white text on a dark sky, and its sheets,
-/// forms and navigation bars rely on the dark scheme. Converted screens read `fsSkin` and
-/// colour everything themselves. When all screens are converted, set `windowFollowsSkin` to true.
+/// Works out the skin from the stored appearance and the prayer period, and hands it to everything
+/// below, with the window's colour scheme to match. Applied once, at the root of the window.
 struct FSSkinEnvironment: ViewModifier {
-    static let windowFollowsSkin = true
-
     @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var systemIsDark = FSSystemAppearance.isDark()
+    @Environment(WorldCamera.self) private var camera
 
     // Written out because the private properties above would make the memberwise init private.
     init() {}
@@ -80,25 +64,11 @@ struct FSSkinEnvironment: ViewModifier {
     func body(content: Content) -> some View {
         let skin = FSSkin.effective(
             appearance: appearance,
-            systemIsDark: systemIsDark,
+            phase: camera.phase,
             arguments: SkyTheme.processArguments
         )
         return content
             .environment(\.fsSkin, skin)
-            .preferredColorScheme(Self.windowFollowsSkin && !skin.isDark ? ColorScheme.light : ColorScheme.dark)
-            .onAppear {
-                refresh()
-            }
-            .onChange(of: scenePhase) { _, _ in
-                // The iPhone setting can only change while the app is away or behind Control Centre.
-                refresh()
-            }
-    }
-
-    private func refresh() {
-        let now = FSSystemAppearance.isDark()
-        if now != systemIsDark {
-            systemIsDark = now
-        }
+            .preferredColorScheme(skin.isDark ? ColorScheme.dark : ColorScheme.light)
     }
 }

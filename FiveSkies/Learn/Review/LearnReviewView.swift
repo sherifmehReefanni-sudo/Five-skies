@@ -64,7 +64,7 @@ struct LearnReviewView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .moreGlass(.dark, cornerRadius: 24)
+                        .moreGlass(.dark, cornerRadius: FSRadius.large)
                         .accessibilityIdentifier("learnReviewEmpty")
                 } else {
                     ForEach(due, id: \.self) { ref in
@@ -106,30 +106,12 @@ struct LearnReviewView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .moreGlass(.light, cornerRadius: 22)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
+            .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(Text(verbatim: reference))
         .accessibilityHint(Text("Opens the review card"))
         .accessibilityIdentifier("reviewRow-\(ref.sura)-\(ref.aya)")
-    }
-}
-
-/// One line for the Review card on the Learn tab. Follows `now`; no timer of its own.
-struct LearnReviewSummary: View {
-    let now: Date
-
-    @ObservedObject private var progress = MemorizeProgressStore.shared
-
-    init(now: Date) {
-        self.now = now
-    }
-
-    var body: some View {
-        Text(LearnReviewText.summary(count: progress.dueForReview(now: now).count))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
-            .accessibilityIdentifier("learnReviewSummary")
     }
 }

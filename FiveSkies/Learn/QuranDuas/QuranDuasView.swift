@@ -78,7 +78,7 @@ struct QuranDuasView: View {
 
     @EnvironmentObject private var translations: TranslationStore
     @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
-    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 26
+    private let arabicSize: CGFloat = 26
 
     var body: some View {
         ScrollView {
@@ -156,7 +156,7 @@ struct QuranDuasView: View {
                     .font(.subheadline.weight(.heavy))
                     .foregroundStyle(FSColor.text)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .moreGlass(.light, cornerRadius: 18)
+                    .moreGlass(.light, cornerRadius: FSRadius.medium)
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("quranDuaOpen-\(index)")
@@ -171,7 +171,7 @@ struct QuranDuasView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 22)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("quranDua-\(index)")
     }

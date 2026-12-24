@@ -47,7 +47,7 @@ struct HadithBooksView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .moreGlass(.dark, cornerRadius: 22)
+                .moreGlass(.dark, cornerRadius: FSRadius.medium)
 
                 MoreCaption(text: "Books")
                     .padding(.top, 8)

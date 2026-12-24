@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// The few sizes shared by the More tools, Listen, the tracker and goals.
-/// Local for now, so a later round can point them at the design system in one place.
+/// The sizes More had before the shared scales. They pass on to `FSRadius` and `FSCardPadding`, so
+/// there is one scale in the app. Use those in new code.
 enum MoreMetrics {
-    /// Small controls: chips, preset buttons, banners, day cells.
-    static let controlRadius: CGFloat = 14
-    /// Cards and tiles.
-    static let cardRadius: CGFloat = 20
-    /// Large panels: the headline card of a screen.
-    static let panelRadius: CGFloat = 28
-    /// Marks smaller than a control, such as legend swatches and chart bars. Not for cards.
-    static let markRadius: CGFloat = 3
-    /// Padding inside a card.
-    static let cardPadding: CGFloat = 16
+    static let controlRadius = FSRadius.small
+    static let cardRadius = FSRadius.medium
+    static let panelRadius = FSRadius.large
+    static let markRadius = FSRadius.mark
+    static let cardPadding = FSCardPadding.regular
     /// Big numbers follow the user's text size up to here, so the cards around them still fit.
     static let bigNumberLimit = DynamicTypeSize.accessibility2
 }

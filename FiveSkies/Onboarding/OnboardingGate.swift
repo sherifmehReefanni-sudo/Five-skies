@@ -124,7 +124,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         case .alerts:
             return "An alert at each prayer time, so you do not have to watch the clock. Each can be sound, silent or off. All five start with sound. Change them from the gear on Today."
         case .done:
-            return "Tap a prayer on Today when you have prayed it, and watch the sky change through the day."
+            return "Tap the star beside a prayer when you have prayed it, and watch the sky change through the day."
         }
     }
 

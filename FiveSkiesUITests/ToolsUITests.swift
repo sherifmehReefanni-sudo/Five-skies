@@ -29,11 +29,9 @@ final class ToolsUITests: XCTestCase {
         goBackToMore(app)
 
         // Tip jar, from the support row.
-        let support = supportRow(app)
+        let support = app.buttons["supportRow"]
         XCTAssertTrue(support.waitForExistence(timeout: 15), "Support row did not appear")
-        if !support.isHittable {
-            app.swipeUp()
-        }
+        app.scrollUntilHittable(support)
         support.tap()
         waitForAny(app, "tipJarTitle", message: "Tip jar did not appear")
         // Wait for loading to settle on either the products or the calm unavailable message.
@@ -48,23 +46,11 @@ final class ToolsUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// The support row, by the identifier the More tab is being given, or its current one.
-    @MainActor
-    private func supportRow(_ app: XCUIApplication) -> XCUIElement {
-        let wanted = app.buttons["supportRow"]
-        if wanted.waitForExistence(timeout: 10) {
-            return wanted
-        }
-        return app.buttons["moreSupport"]
-    }
-
     @MainActor
     private func openTool(_ app: XCUIApplication, tile identifier: String, title: String, timeout: TimeInterval = 15) {
         let tile = app.buttons[identifier]
         XCTAssertTrue(tile.waitForExistence(timeout: 15), "\(identifier) did not appear")
-        if !tile.isHittable {
-            app.swipeUp()
-        }
+        app.scrollUntilHittable(tile)
         tile.tap()
         waitForAny(app, title, timeout: timeout, message: "\(title) did not appear")
     }
@@ -75,15 +61,16 @@ final class ToolsUITests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: timeout), message)
     }
 
-    /// Taps the back button until the More grid is showing again.
+    /// Taps the back button until You is showing again. The list may come back scrolled, so its first
+    /// row only has to exist, not to be on screen.
     @MainActor
     private func goBackToMore(_ app: XCUIApplication) {
         let grid = app.buttons["moreTile-tracker"]
         for _ in 0..<5 {
-            if grid.waitForExistence(timeout: 2), grid.isHittable {
+            let back = app.navigationBars.buttons.element(boundBy: 0)
+            if grid.waitForExistence(timeout: 2), !back.exists {
                 return
             }
-            let back = app.navigationBars.buttons.element(boundBy: 0)
             guard back.waitForExistence(timeout: 10) else { break }
             back.tap()
         }

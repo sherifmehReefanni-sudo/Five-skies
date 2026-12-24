@@ -144,8 +144,8 @@ struct GuideCompletionCard: View {
         let shape = RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
         return ScrollView {
             VStack(spacing: 20) {
-                FSRosette()
-                    .stroke(FSColor.accent, lineWidth: 1.5)
+                WorldStar()
+                    .fill(FSColor.accent)
                     .frame(width: 96, height: 96)
                     .padding(.top, 28)
                     .accessibilityHidden(true)

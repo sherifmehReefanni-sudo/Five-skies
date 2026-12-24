@@ -1,62 +1,67 @@
 import SwiftUI
 
-private struct FSCardModifier: ViewModifier {
-    let padding: CGFloat
+/// The one card surface: the panel colour and a hairline edge. No shadow and no blur, so a list of
+/// them costs nothing to scroll. It follows the window's light or dark setting, not the skin value,
+/// so it is also right on a sheet that is always dark.
+private struct FSPanelModifier: ViewModifier {
     let cornerRadius: CGFloat
-
-    @Environment(\.fsSkin) private var skin
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return content
-            .padding(padding)
-            .background(shape.fill(skin.panel))
-            .overlay(shape.strokeBorder(skin.hairline, lineWidth: 1))
-            .clipShape(shape)
+            .background(shape.fill(FSColor.panel))
+            .overlay(shape.strokeBorder(FSColor.hairline, lineWidth: 1).allowsHitTesting(false))
     }
 }
 
-private struct FSSectionHeaderModifier: ViewModifier {
-    @Environment(\.fsSkin) private var skin
+/// The surface of a bar or control that floats over content and holds words: the solid panel, so what
+/// passes under it never shows through the letters, with a hairline and one soft shadow to lift it.
+/// For the few floating pieces only, never for a card or a row.
+private struct FSFloatingPanelModifier<S: Shape>: ViewModifier {
+    let shape: S
 
     func body(content: Content) -> some View {
         content
-            .font(.caption.weight(.bold))
-            .tracking(2.5)
-            .textCase(.uppercase)
-            .foregroundStyle(skin.accentSmallText)
+            .background(shape.fsFill(FSColor.panel, shadow: FSColor.floatingShadow, radius: 12, y: 4))
+            .overlay(shape.stroke(FSColor.hairline, lineWidth: 1).allowsHitTesting(false))
+    }
+}
+
+private struct FSEyebrowModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(FSColor.secondary)
+    }
+}
+
+/// The title above a group of rows or a section of a screen, in the display font.
+struct FSGroupTitle: View {
+    private let text: String
+    private let identifier: String?
+
+    init(_ text: String, identifier: String? = nil) {
+        self.text = text
+        self.identifier = identifier
+    }
+
+    var body: some View {
+        Text(verbatim: text)
+            .fsDisplayFont(size: 22, relativeTo: .title3)
+            .foregroundStyle(FSColor.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
+            .fsIdentifier(identifier)
     }
 }
 
 /// A one point line in the skin's hairline colour.
 struct FSHairline: View {
-    @Environment(\.fsSkin) private var skin
-
     var body: some View {
         Rectangle()
-            .fill(skin.hairline)
+            .fill(FSColor.hairline)
             .frame(height: 1)
             .accessibilityHidden(true)
-    }
-}
-
-/// A section header with a hairline running to the edge and a small diamond at its end.
-struct FSSectionHeader: View {
-    let title: String
-
-    @Environment(\.fsSkin) private var skin
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(title).fsSectionHeader()
-            FSHairline()
-            Rectangle()
-                .fill(skin.accentSmallText)
-                .frame(width: 6, height: 6)
-                .rotationEffect(.degrees(45))
-                .accessibilityHidden(true)
-        }
     }
 }
 
@@ -71,17 +76,16 @@ private struct FSAccentButtonLabel<Label: View>: View {
     let label: Label
     let isPressed: Bool
 
-    @Environment(\.fsSkin) private var skin
     @Environment(\.motionEnabled) private var motionEnabled
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         label
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(skin.onAccent)
-            .padding(.horizontal, FSCardPadding.roomy)
-            .frame(minHeight: 44)
-            .background(Capsule().fill(skin.accent))
+            .font(.body.weight(.semibold))
+            .foregroundStyle(FSColor.onAccent)
+            .padding(.horizontal, 22)
+            .frame(minHeight: 48)
+            .background(Capsule().fill(FSColor.accent))
             .opacity(isEnabled ? 1 : 0.5)
             .scaleEffect(motionEnabled && isPressed ? 0.96 : 1)
             .animation(motionEnabled ? .spring(response: 0.3, dampingFraction: 0.6) : nil, value: isPressed)
@@ -89,19 +93,46 @@ private struct FSAccentButtonLabel<Label: View>: View {
 }
 
 extension View {
-    /// The shared card: the skin's panel colour, a hairline edge and one of the three radii.
-    func fsCard(padding: CGFloat = FSCardPadding.regular, cornerRadius: CGFloat = FSRadius.medium) -> some View {
-        modifier(FSCardModifier(padding: padding, cornerRadius: cornerRadius))
+    /// The panel surface behind a view, without padding. `fsCard` is this plus padding and a clip.
+    func fsPanel(cornerRadius: CGFloat = FSRadius.medium) -> some View {
+        modifier(FSPanelModifier(cornerRadius: cornerRadius))
     }
 
-    /// Small spaced capitals in the skin's small text accent, for the line above a section.
-    func fsSectionHeader() -> some View {
-        modifier(FSSectionHeaderModifier())
+    /// A solid bar that floats over content, such as the play bar over the Quran list. A control
+    /// without running text can use `fsGlassControl` instead.
+    func fsFloatingPanel<S: Shape>(
+        in shape: S = RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
+    ) -> some View {
+        modifier(FSFloatingPanelModifier(shape: shape))
+    }
+
+    /// The shared card: the skin's panel colour, a hairline edge and one of the three radii.
+    func fsCard(padding: CGFloat = FSCardPadding.regular, cornerRadius: CGFloat = FSRadius.medium) -> some View {
+        self
+            .padding(padding)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .fsPanel(cornerRadius: cornerRadius)
+    }
+
+    /// The quiet line above a title inside a card. For the title of a section use `FSGroupTitle` or
+    /// `FSRowGroup(title:)`.
+    func fsEyebrow() -> some View {
+        modifier(FSEyebrowModifier())
     }
 
     /// The gentle entrance from the motion kit: fade in while rising 16 points.
     /// With Reduce Motion or the still screenshot mode the view is simply in place.
     func fsRise(revealed: Bool, delay: Double = 0) -> some View {
         riseIn(revealed: revealed, delay: delay, distance: 16, duration: 0.7)
+    }
+
+    /// An accessibility identifier when there is one, and nothing otherwise.
+    @ViewBuilder
+    func fsIdentifier(_ identifier: String?) -> some View {
+        if let identifier {
+            accessibilityIdentifier(identifier)
+        } else {
+            self
+        }
     }
 }

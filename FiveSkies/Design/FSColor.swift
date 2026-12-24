@@ -25,6 +25,18 @@ enum FSColor {
     static let arabic = dynamic { $0.arabicText }
     /// Error and warning text.
     static let error = dynamic { $0.error }
+    /// Done: marks, fills and small words. In Iznik it equals `accentSmallText`, so a done mark always
+    /// has its own symbol or word too. `onDone` is the tick or number drawn on a done fill.
+    static let done = dynamic { $0.done }
+    static let onDone = dynamic { $0.onDone }
+    /// Done, drawn on a sky. A sky is dark in both skins, so this is always the light one.
+    static let onSkyDone = Color(hex: FSSkin.mihrab.palette.done)
+    /// Under a bar that floats: ink on the light page, black on the night one.
+    static let floatingShadow = Color(UIColor { traits in
+        traits.userInterfaceStyle == .light
+            ? UIColor(FSSkin.iznik.text.opacity(0.2))
+            : UIColor(Color.black.opacity(0.6))
+    })
     /// Hairlines and card strokes.
     static let hairline = Color(UIColor { traits in
         let palette = FSColor.palette(for: traits)
@@ -32,8 +44,27 @@ enum FSColor {
     })
     /// Text and icons drawn on a sky. Light in both skins.
     static let onSky = Color.white
-    /// Supporting text drawn on a sky.
-    static let onSkySecondary = Color.white.opacity(0.84)
+    /// Supporting text drawn on a sky. Strong enough for small words on the lightest blue of You.
+    static let onSkySecondary = Color.white.opacity(0.9)
+    /// Behind the words of a button that stands on a sky.
+    static let onSkyFill = Color(hex: 0x140A28, opacity: 0.36)
+    /// Lines between rows on a sky.
+    static let onSkyHairline = Color.white.opacity(0.26)
+
+    // On an `FSHeroCard`.
+    /// The hero's own ground, top and bottom.
+    static let heroTop = dynamic { $0.hero.top }
+    static let heroBottom = dynamic { $0.hero.bottom }
+    static let heroText = dynamic { $0.hero.text }
+    static let heroSecondary = dynamic { $0.hero.secondary }
+    /// Filled marks and the button on a hero, and what is drawn on them.
+    static let heroMark = dynamic { $0.hero.mark }
+    static let onHeroMark = dynamic { $0.hero.onMark }
+    /// The far horizon of the hero, already faint enough for text to cross it.
+    static let heroLine = Color(UIColor { traits in
+        let hero = FSColor.palette(for: traits).hero
+        return UIColor(Color(hex: hero.line, opacity: hero.lineOpacity))
+    })
 
     static func palette(for traits: UITraitCollection) -> FSPalette {
         traits.userInterfaceStyle == .light ? FSSkin.iznik.palette : FSSkin.mihrab.palette

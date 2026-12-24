@@ -155,12 +155,12 @@ struct MatchMosqueView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .moreGlass(.light, cornerRadius: 20)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
                     .strokeBorder(MorePalette.gold.opacity(row.isCurrent ? 0.9 : 0), lineWidth: 1.5)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(Text("\(row.method.displayName). Fajr \(fajr). Isha \(isha)."))

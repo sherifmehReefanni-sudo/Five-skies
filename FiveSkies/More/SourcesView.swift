@@ -12,11 +12,11 @@ struct SourcesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                MoreScreenTitle(text: "About and sources", identifier: "sourcesTitle")
+                FSScreenTitle("About and sources", identifier: "sourcesTitle")
 
                 Text("Everything in Five Skies comes from a named source. Here is each one, and the terms it is used under.")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
 
@@ -47,7 +47,7 @@ struct SourcesView: View {
                     ForEach(translations.downloaded) { summary in
                         Text(verbatim: TranslationText.attribution(name: summary.name, authorName: summary.authorName))
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                     }
                 }
 
@@ -105,7 +105,7 @@ struct SourcesView: View {
                 }
 
                 card {
-                    Text("Title typefaces: Cormorant Garamond by the Cormorant Project Authors and El Messiri by the El Messiri Project Authors, SIL Open Font License 1.1.")
+                    Text("Title typeface: El Messiri by the El Messiri Project Authors, SIL Open Font License 1.1.")
                 }
 
                 }
@@ -142,22 +142,22 @@ struct SourcesView: View {
                     if let version = Self.versionText {
                         Text(verbatim: version)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .accessibilityIdentifier("sourcesVersion")
                     }
                 }
                 }
             }
-            .foregroundStyle(MorePalette.primaryText)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .moreSkyBackground(.more)
-        .navigationBarTitleDisplayMode(.inline)
+        .fsGround()
+        .fsScreenTitle("About and sources")
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        FSSectionHeader(title: title)
+        FSGroupTitle(title)
             .padding(.horizontal, 4)
             .padding(.top, 6)
     }
@@ -179,7 +179,7 @@ struct SourcesView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.cardRadius)
+        .fsPanel(cornerRadius: FSRadius.medium)
     }
 }
 

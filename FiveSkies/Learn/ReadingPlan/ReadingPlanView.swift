@@ -154,7 +154,7 @@ struct ReadingPlanView: View {
                 .padding(.bottom, 14)
                 .accessibilityIdentifier("planMinutesPicker")
             }
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
 
             Button {
                 choose(.juzPerWeek(1))
@@ -192,7 +192,7 @@ struct ReadingPlanView: View {
                 .padding(.bottom, 14)
                 .accessibilityIdentifier("planPacePicker")
             }
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
 
             VStack(alignment: .leading, spacing: 8) {
                 Button {
@@ -219,7 +219,7 @@ struct ReadingPlanView: View {
                 .padding(.bottom, 12)
                 .accessibilityIdentifier("planEndDatePicker")
             }
-            .moreGlass(.light, cornerRadius: 22)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
 
             speedCard
 
@@ -378,7 +378,7 @@ struct ReadingPlanView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planCard")
     }
@@ -476,7 +476,7 @@ struct ReadingPlanView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.title2)
-                        .foregroundStyle(FSColor.accentSmallText)
+                        .foregroundStyle(FSColor.done)
                         .accessibilityHidden(true)
                     Text(ReadingPlanText.finished)
                         .font(.title3.weight(.heavy))
@@ -511,7 +511,7 @@ struct ReadingPlanView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 28)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planCard")
     }
@@ -553,25 +553,6 @@ enum ReadingPlanScheduleText {
     /// "Catching up: 24 pages a day until 1 Mar 2027."
     static func catchingUp(_ schedule: ReadingPlanSchedule) -> String {
         "Catching up: \(ReadingPlanText.pagesPerDay(schedule.catchUpPages)) until \(schedule.endDay.mediumText)."
-    }
-}
-
-/// One line for the Learn tab: "Today: pages 12 to 31" or "Make a reading plan".
-@MainActor
-struct ReadingPlanSummary: View {
-    @ObservedObject private var store: ReadingPlanStore
-    @Environment(\.appClock) private var clock
-
-    init() {
-        _store = ObservedObject(wrappedValue: ReadingPlanStore.shared)
-    }
-
-    var body: some View {
-        Text(verbatim: ReadingPlanText.summary(plan: store.plan, today: clock.now(), calendar: .current))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("readingPlanSummary")
     }
 }
 
@@ -645,10 +626,10 @@ private struct ReadingPlanChoiceLabel: View {
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .background {
             if hasGlass {
-                Color.clear.moreGlass(.light, cornerRadius: 22)
+                Color.clear.moreGlass(.light, cornerRadius: FSRadius.medium)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
     }
 }
 

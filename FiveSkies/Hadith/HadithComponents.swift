@@ -21,7 +21,7 @@ struct HadithLoadingCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -53,7 +53,7 @@ struct HadithErrorCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
@@ -79,7 +79,7 @@ struct HadithMessageCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -234,8 +234,8 @@ struct HadithRowLabel: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 22)
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
+        .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
     }
 }
 
@@ -267,7 +267,7 @@ struct HadithGoToField: View {
                     .foregroundStyle(FSColor.text)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
-                    .moreGlass(.light, cornerRadius: 14)
+                    .moreGlass(.light, cornerRadius: FSRadius.small)
                     .accessibilityLabel(Text(verbatim: "Hadith number in \(collectionTitle)"))
                     .accessibilityIdentifier("\(identifierPrefix)Field-\(collection)")
                 Button {
@@ -352,8 +352,8 @@ struct HadithContinueRow: View {
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .moreGlass(.light, cornerRadius: 16)
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
+            .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityElement(children: .combine)
@@ -379,7 +379,7 @@ struct HadithLoadMoreButton: View {
                     .foregroundStyle(FSColor.text)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
-            .moreGlass(.light, cornerRadius: 18)
+            .moreGlass(.light, cornerRadius: FSRadius.medium)
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isLoading)

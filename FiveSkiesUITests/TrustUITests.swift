@@ -55,11 +55,7 @@ final class TrustUITests: XCTestCase {
 
     @MainActor
     private func scrollUntilHittable(_ app: XCUIApplication, _ element: XCUIElement) {
-        var swipes = 0
-        while !element.isHittable && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilHittable(element)
     }
 
     @MainActor

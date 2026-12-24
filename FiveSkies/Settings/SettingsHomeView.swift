@@ -40,12 +40,11 @@ struct SettingsHomeView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ShellScreenTitle(text: "Settings", identifier: "settingsHomeTitle")
+                FSScreenTitle("Settings", identifier: "settingsHomeTitle")
                     .padding(.horizontal, 4)
 
                 ForEach(SettingsHomeSection.allCases) { section in
-                    Text(section.header)
-                        .fsSectionHeader()
+                    FSGroupTitle(section.header)
                         .padding(.horizontal, 4)
                         .padding(.top, 12)
                     NavigationLink {
@@ -80,8 +79,7 @@ struct SettingsHomeView: View {
             .padding(.bottom, 24)
         }
         .background(FSColor.ground.ignoresSafeArea())
-        .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.inline)
+        .fsScreenTitle("Settings")
     }
 
     @ViewBuilder
@@ -178,19 +176,4 @@ enum SettingsHomeDraftRow {
     static let title = "Draft content"
     static let caption = "Stories a scholar has not reviewed yet. For the owner."
     static let symbol = "doc.text.magnifyingglass"
-}
-
-/// A large screen title in the current skin's display font, for screens on the skin ground.
-struct ShellScreenTitle: View {
-    let text: String
-    let identifier: String
-
-    var body: some View {
-        Text(text)
-            .fsDisplayFont(size: 40, relativeTo: .largeTitle)
-            .foregroundStyle(FSColor.text)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier(identifier)
-    }
 }

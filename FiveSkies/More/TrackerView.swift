@@ -29,7 +29,7 @@ struct TrackerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                MoreScreenTitle(text: "Your prayers", identifier: "trackerTitle")
+                FSScreenTitle("Your prayers", identifier: "trackerTitle")
                 streakCard
                     .riseIn(revealed: revealed, delay: 0)
                 weekCard
@@ -49,12 +49,12 @@ struct TrackerView: View {
                 exportCard
                     .riseIn(revealed: revealed, delay: 0.4)
             }
-            .foregroundStyle(MorePalette.primaryText)
+            .foregroundStyle(FSColor.text)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .moreSkyBackground(.tracker)
-        .navigationBarTitleDisplayMode(.inline)
+        .fsGround()
+        .fsScreenTitle("Your prayers")
         .onAppear {
             revealed = true
             reload()
@@ -95,42 +95,25 @@ struct TrackerView: View {
 
     private var streakCard: some View {
         let current = history.currentStreak(today: today)
-        let best = history.bestStreak()
         let pause = history.activePause(on: today)
-        return VStack(alignment: .leading, spacing: 6) {
-            MoreCaption(text: "Current streak")
-            Text(Self.daysText(current))
-                .moreScaledFont(size: 64, weight: .black)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityIdentifier("currentStreak")
-            Text("Best: \(Self.daysText(best))")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(MorePalette.secondaryText)
-                .accessibilityIdentifier("bestStreak")
-            if let pause {
-                Label("Paused: \(pause.reason.title). Your streak is held.", systemImage: pause.reason.symbol)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(TrackerPalette.pause)
-                    .padding(.top, 4)
-            } else if !history.hasTracked {
-                Text("Mark a prayer to begin. Counting starts that day.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
-                    .padding(.top, 4)
-            } else if current == 0 {
-                Text("A new streak starts on the next day you mark all five.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
+        return FSHeroCard(
+            title: Self.daysText(current),
+            line: "Current streak. Best: \(Self.daysText(history.bestStreak()))",
+            titleSize: 52,
+            identifier: "currentStreak"
+        ) {
+            Group {
+                if let pause {
+                    Label("Paused: \(pause.reason.title). Your streak is held.", systemImage: pause.reason.symbol)
+                } else if !history.hasTracked {
+                    Text("Mark a prayer to begin. Counting starts that day.")
+                } else if current == 0 {
+                    Text("A new streak starts on the next day you mark all five.")
+                }
             }
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Week strip
@@ -141,7 +124,7 @@ struct TrackerView: View {
         let showsNotStarted = days.contains { $0.status.phase == .notStarted }
         return VStack(alignment: .leading, spacing: 12) {
             Text("This week")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(days) { day in
@@ -151,14 +134,14 @@ struct TrackerView: View {
             weekLegend(showsPaused: showsPaused, showsNotStarted: showsNotStarted)
         }
         .padding(16)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     private func weekColumn(_ day: TrackerDay) -> some View {
         VStack(spacing: 0) {
             Text(day.shortName)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(day.isToday ? MorePalette.gold : MorePalette.secondaryText)
+                .foregroundStyle(day.isToday ? FSColor.accent : FSColor.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 // Seven columns leave no room for more; each dot speaks its whole day.
@@ -173,7 +156,7 @@ struct TrackerView: View {
         .frame(maxWidth: .infinity)
         .background {
             if day.status.isPaused {
-                RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
                     .fill(TrackerPalette.pause.opacity(0.14))
                     .padding(.horizontal, 2)
             }
@@ -199,14 +182,14 @@ struct TrackerView: View {
         .accessibilityIdentifier("dot-\(day.key)-\(prayer.rawValue)")
     }
 
-    /// Prayed: a mint dot. Not marked: a plain ring. Paused: a dashed soft ring.
+    /// Prayed: a filled dot. Not marked: a plain ring. Paused: a dashed soft ring.
     /// Before the user started: a faint blank point, never a ring.
     private func dotMark(prayed: Bool, status: TrackerDayStatus) -> some View {
         let blank = !prayed && status.phase == .notStarted
         let pausedRing = !prayed && status.isPaused
         let ringColor: Color
         if prayed {
-            ringColor = MorePalette.mint
+            ringColor = FSColor.done
         } else if pausedRing {
             ringColor = TrackerPalette.pause.opacity(0.85)
         } else if blank {
@@ -216,7 +199,7 @@ struct TrackerView: View {
         }
         return ZStack {
             Circle()
-                .fill(prayed ? MorePalette.mint : (blank ? TrackerPalette.notStarted : Color.clear))
+                .fill(prayed ? FSColor.done : (blank ? TrackerPalette.notStarted : Color.clear))
                 .scaleEffect(prayed ? 1 : 0.34)
             Circle()
                 .strokeBorder(ringColor, style: StrokeStyle(lineWidth: 2, dash: pausedRing ? [3, 3] : []))
@@ -226,7 +209,7 @@ struct TrackerView: View {
     private func weekLegend(showsPaused: Bool, showsNotStarted: Bool) -> some View {
         FSAdaptiveStack(spacing: 12, stackedSpacing: 4) {
             legendItem("Prayed") {
-                Circle().fill(MorePalette.mint)
+                Circle().fill(FSColor.done)
             }
             legendItem("Not marked") {
                 Circle().strokeBorder(FSColor.secondary, lineWidth: 2)
@@ -243,7 +226,7 @@ struct TrackerView: View {
             }
         }
         .font(.caption.weight(.semibold))
-        .foregroundStyle(MorePalette.secondaryText)
+        .foregroundStyle(FSColor.secondary)
         .fsOneLine(minimumScale: 0.75)
         .accessibilityHidden(true)
     }
@@ -264,24 +247,24 @@ struct TrackerView: View {
         return VStack(alignment: .leading, spacing: 12) {
             FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text("Prayers marked")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text(sinceText)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fsOneLine(minimumScale: 0.8)
             }
             FSAdaptiveStack(spacing: 0, stackedAlignment: .center, stackedSpacing: 12) {
                 ForEach(Prayer.allCases) { prayer in
                     VStack(spacing: 2) {
                         Text(verbatim: String(totals[prayer] ?? 0))
-                            .font(.title2.weight(.black))
+                            .font(.title2.weight(.bold))
                             .monospacedDigit()
                             .fsOneLine(minimumScale: 0.6)
                         Text(prayer.displayName)
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(MorePalette.secondaryText)
+                            .foregroundStyle(FSColor.secondary)
                             .fsOneLine()
                     }
                     .frame(maxWidth: .infinity)
@@ -291,12 +274,12 @@ struct TrackerView: View {
             }
             Text(verbatim: full == 1 ? "1 day with all five" : "\(full) days with all five")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.mint)
+                .foregroundStyle(FSColor.done)
                 .accessibilityIdentifier("fullDayCount")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     private var sinceText: String {
@@ -327,31 +310,31 @@ struct TrackerView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     private var startPauseContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Need a break?")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text("Pause for travel, illness or a monthly break. Paused days hold your streak and are not counted.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
                 showsPauseEditor = true
             } label: {
                 Label("Start a pause", systemImage: "pause.circle")
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(MorePalette.primaryText)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.text)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
-                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
+                        RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
                             .fill(TrackerPalette.pause.opacity(0.22))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
+                        RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
                             .strokeBorder(TrackerPalette.pause.opacity(0.7), lineWidth: 1)
                     )
             }
@@ -363,23 +346,23 @@ struct TrackerView: View {
     private func activePauseContent(_ pause: TrackerPause) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Paused: \(pause.reason.title)", systemImage: pause.reason.symbol)
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .foregroundStyle(TrackerPalette.pause)
                 .accessibilityAddTraits(.isHeader)
             Text(rangeText(pause) + ". Your streak is held while you are paused.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
                 resume(pause)
             } label: {
                 Label("Resume tracking", systemImage: "play.circle")
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(MorePalette.ink)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
-                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                            .fill(MorePalette.goldGradient)
+                        RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+                            .fill(FSColor.accent)
                     )
             }
             .buttonStyle(PressScaleButtonStyle())
@@ -396,10 +379,10 @@ struct TrackerView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(pause.reason.title)
-                    .font(.footnote.weight(.heavy))
+                    .font(.footnote.weight(.semibold))
                 Text(rangeText(pause))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
             }
             Spacer(minLength: 8)
             Button {
@@ -408,7 +391,7 @@ struct TrackerView: View {
             } label: {
                 Image(systemName: "xmark.circle")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -444,12 +427,12 @@ struct TrackerView: View {
         VStack(alignment: .leading, spacing: 12) {
             FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text(fasting.isRamadan ? "Ramadan fasts" : "Voluntary fasts")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text(verbatim: fasting.count == 1 ? "1 logged" : "\(fasting.count) logged")
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(MorePalette.mint)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.done)
                     .accessibilityIdentifier("trackerFastCount")
             }
             Button(action: toggleFast) {
@@ -457,8 +440,8 @@ struct TrackerView: View {
                     fasting.loggedToday ? "Logged today. Tap to undo" : "Log a fast today",
                     systemImage: fasting.loggedToday ? "checkmark.circle.fill" : "plus.circle"
                 )
-                .font(.subheadline.weight(.heavy))
-                .foregroundStyle(fasting.loggedToday ? MorePalette.primaryText : MorePalette.ink)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(fasting.loggedToday ? FSColor.text : FSColor.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(fastButtonBackground)
             }
@@ -467,17 +450,17 @@ struct TrackerView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     @ViewBuilder
     private var fastButtonBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
         if fasting.loggedToday {
             shape.fill(FSColor.emphasisFill)
-                .overlay(shape.strokeBorder(MorePalette.mint, lineWidth: 1))
+                .overlay(shape.strokeBorder(FSColor.done, lineWidth: 1))
         } else {
-            shape.fill(MorePalette.goldGradient)
+            shape.fill(FSColor.accent)
         }
     }
 
@@ -571,11 +554,11 @@ struct TrackerView: View {
     private var makeUpCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Prayers to make up")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text("A private count you keep yourself. It changes only when you change it.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 makeUpButton(symbol: "minus", label: "One fewer", identifier: "makeUpMinus", enabled: makeUpCount > 0) {
@@ -586,7 +569,7 @@ struct TrackerView: View {
                     showsMakeUpEntry = true
                 } label: {
                     Text(verbatim: String(makeUpCount))
-                        .moreScaledFont(size: 40, weight: .black)
+                        .moreScaledFont(size: 40, weight: .bold)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -607,7 +590,7 @@ struct TrackerView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
         .sensoryFeedback(.selection, trigger: makeUpCount)
     }
 
@@ -620,8 +603,8 @@ struct TrackerView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.headline.weight(.heavy))
-                .foregroundStyle(MorePalette.primaryText)
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(FSColor.text)
                 .frame(width: 52, height: 52)
                 .background(Circle().fill(FSColor.emphasisFill))
                 .overlay(Circle().strokeBorder(FSColor.hairline, lineWidth: 1))
@@ -639,29 +622,29 @@ struct TrackerView: View {
     private var exportCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Keep a copy")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text("Your record as plain text: one line for each day since you began, up to a year.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ShareLink(item: TrackerExport.text(history: history, today: today, makeUpCount: makeUpCount)) {
                 Label("Export as text", systemImage: "square.and.arrow.up")
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(MorePalette.ink)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
-                        RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous)
-                            .fill(MorePalette.goldGradient)
+                        RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+                            .fill(FSColor.accent)
                     )
-                    .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("trackerExport")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     private func changeMonth(by step: Int) {

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Themes: choose the appearance (Auto, Light, Dark) and the app's sky, and save sky wallpapers.
+/// Themes: light, dark or following the sky outside, the drawn sky of the few screens that still have
+/// one, and sky wallpapers to save.
 struct ThemesView: View {
     @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
     @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
@@ -10,240 +11,177 @@ struct ThemesView: View {
 
     init() {}
 
-    /// Two cards a row, or one at the accessibility text sizes.
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
-    }
-
     /// The card shown as chosen: the `-FSTheme` screenshot choice when present, else the stored one.
     private var selectedTheme: SkyTheme {
         SkyTheme.launchTheme(in: SkyTheme.processArguments) ?? storedTheme
     }
 
     var body: some View {
-        ZStack {
-            // The page follows the skin. The theme and wallpaper previews below stay fixed pictures of skies.
-            Color.clear
-                .moreSkyBackground(.more)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    MoreScreenTitle(text: "Themes", identifier: "themesTitle")
-                    appearanceCard
-                    MoreCaption(text: "App theme")
-                        .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(SkyTheme.allCases) { theme in
-                            themeCard(theme)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 14) {
-                        MoreCaption(text: "Wallpapers for your phone")
-                            .accessibilityAddTraits(.isHeader)
-                        FSAdaptiveStack(alignment: .top, spacing: 12, stackedAlignment: .center) {
-                            ForEach(ThemeWallpaper.allCases) { wallpaper in
-                                wallpaperCard(wallpaper)
-                            }
-                        }
-                        Text("Save opens the share sheet. Choose Save Image to keep it in Photos.")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(MorePalette.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(FSColor.ground.opacity(0.92))
-                    )
-                    .padding(.top, 8)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 16) {
+                    FSScreenTitle("Themes", identifier: "themesTitle")
+                    appearanceChoice
                 }
-                .foregroundStyle(MorePalette.primaryText)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                skyChoice
+                wallpapers
             }
+            .foregroundStyle(FSColor.text)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .fsGround()
+        .fsScreenTitle("Themes")
         .sheet(item: $shareImage) { item in
             QuranActivityView(items: [item.image])
                 .presentationDetents([.medium, .large])
         }
     }
 
-    // MARK: - Appearance
+    // MARK: - Light or dark
 
-    /// Auto, Light or Dark. Light is the Iznik skin and Dark is the Mihrab skin.
-    private var appearanceCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            MoreCaption(text: "Appearance")
-                .accessibilityAddTraits(.isHeader)
-            FSAdaptiveStack(alignment: .top, spacing: 12) {
-                ForEach(FSSkin.allCases) { skin in
-                    skinCard(skin)
-                }
-            }
-            Picker("Appearance", selection: $appearance) {
+    private var appearanceChoice: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            FSAdaptiveStack(alignment: .top, spacing: 12, stackedAlignment: .center, stackedSpacing: 20) {
                 ForEach(FSAppearance.allCases) { choice in
-                    Text(choice.title).tag(choice)
+                    appearanceCard(choice)
                 }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("appearancePicker")
-            // The two cards above show what Light and Dark look like; this line names the choice.
-            Text(appearance.label)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("appearanceLabel")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: appearance.label)
+                    .font(.body.weight(.semibold))
+                    .accessibilityIdentifier("appearanceLabel")
+                Text(verbatim: ThemeText.appearanceNote)
+                    .font(.subheadline)
+                    .foregroundStyle(FSColor.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(FSCardPadding.regular)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .sensoryFeedback(.selection, trigger: appearance)
     }
 
-    /// A live picture of Today in one skin. Tapping it picks that skin for good; Auto stays on the picker.
-    private func skinCard(_ skin: FSSkin) -> some View {
-        let selected = SkinPreviewChoice.isChosen(skin, appearance: appearance)
-        let shape = RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+    private func appearanceCard(_ choice: FSAppearance) -> some View {
+        let isChosen = appearance == choice
         return Button {
-            appearance = SkinPreviewChoice.appearance(for: skin)
+            appearance = choice
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                SkinPreview(skin: skin)
-                    .overlay(alignment: .topTrailing) {
-                        if selected {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .heavy))
-                                .foregroundStyle(MorePalette.ink)
-                                .frame(width: 24, height: 24)
-                                .background(Circle().fill(MorePalette.gold))
-                                .padding(6)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SkinPreviewChoice.title(for: skin))
-                        .font(.subheadline.weight(.heavy))
-                        .foregroundStyle(MorePalette.primaryText)
-                        .fsOneLine(minimumScale: 0.8)
-                    Text(SkinPreviewChoice.caption(for: skin))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 4)
+            VStack(spacing: 8) {
+                ThemePreview(appearance: choice)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? CGFloat(200) : CGFloat.infinity)
+                    .overlay(chosenEdge(isChosen))
+                Text(verbatim: choice.title)
+                    .font(.body.weight(isChosen ? .semibold : .regular))
             }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(FSColor.panel))
-            .overlay(
-                shape.strokeBorder(selected ? MorePalette.gold : FSColor.hairline, lineWidth: selected ? 2 : 1)
-            )
-            .contentShape(shape)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel(Text("\(SkinPreviewChoice.title(for: skin)) appearance"))
-        .accessibilityHint(Text(SkinPreviewChoice.caption(for: skin)))
-        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
-        .accessibilityIdentifier("skinCard-\(skin.rawValue)")
+        .accessibilityLabel(Text(verbatim: choice.label))
+        .accessibilityAddTraits(isChosen ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .accessibilityIdentifier("appearance-\(choice.rawValue)")
     }
 
-    // MARK: - Theme cards
+    private func chosenEdge(_ isChosen: Bool) -> some View {
+        RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
+            .strokeBorder(isChosen ? FSColor.accent : FSColor.hairline, lineWidth: isChosen ? 3 : 1)
+    }
+
+    // MARK: - The drawn sky
+
+    private var skyChoice: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FSGroupTitle("Drawn sky")
+            Text(verbatim: ThemeText.skyNote)
+                .font(.subheadline)
+                .foregroundStyle(FSColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
+                spacing: 18
+            ) {
+                ForEach(SkyTheme.allCases) { theme in
+                    themeCard(theme)
+                }
+            }
+        }
+    }
 
     private func themeCard(_ theme: SkyTheme) -> some View {
-        let selected = theme == selectedTheme
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let isChosen = selectedTheme == theme
         return Button {
             storedTheme = theme
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 SkyView(phase: .maghrib, showsCelestial: true, themeOverride: theme, fillsScreen: false)
-                    // Only the chosen sky is live, so one card moves at most, and only while in sight.
-                    .ambientMotionPaused(!selected)
-                    .ambientMotionWhileOnScreen(inScrollView: true)
-                    .frame(height: 120)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(alignment: .topTrailing) {
-                        if selected {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 12, weight: .heavy))
-                                .foregroundStyle(MorePalette.ink)
-                                .frame(width: 26, height: 26)
-                                .background(Circle().fill(MorePalette.gold))
-                                .padding(8)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(theme.title)
-                        .font(.subheadline.weight(.heavy))
-                        .fsOneLine(minimumScale: 0.8)
-                    Text(theme.caption)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(MorePalette.secondaryText)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 4)
+                    .environment(\.ambientMotionEnabled, false)
+                    .frame(height: 104)
+                    .clipShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
+                    .overlay(chosenEdge(isChosen))
+                Text(verbatim: theme.title)
+                    .font(.body.weight(isChosen ? .semibold : .regular))
+                Text(verbatim: theme.caption)
+                    .font(.footnote)
+                    .foregroundStyle(FSColor.secondary)
             }
-            .padding(8)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if selected {
-                    shape.fsFill(FSColor.panel, shadow: MorePalette.gold.opacity(0.3), radius: 14, y: 10)
-                } else {
-                    shape.fill(FSColor.panel)
-                }
-            }
-            .overlay(
-                shape.strokeBorder(selected ? MorePalette.gold : FSColor.hairline, lineWidth: selected ? 2 : 1)
-            )
-            .contentShape(shape)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle())
-        .sensoryFeedback(.selection, trigger: selected)
-        .accessibilityLabel(Text("\(theme.title) theme"))
-        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+        .sensoryFeedback(.selection, trigger: isChosen)
+        .accessibilityLabel(Text(verbatim: "\(theme.title) sky"))
+        .accessibilityHint(Text(verbatim: theme.caption))
+        .accessibilityAddTraits(isChosen ? AccessibilityTraits.isSelected : AccessibilityTraits())
         .accessibilityIdentifier("themeCard-\(theme.rawValue)")
     }
 
     // MARK: - Wallpapers
+
+    private var wallpapers: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FSGroupTitle("Wallpapers for your phone")
+            Text(verbatim: ThemeText.wallpaperNote)
+                .font(.subheadline)
+                .foregroundStyle(FSColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            FSAdaptiveStack(alignment: .top, spacing: 12, stackedAlignment: .center, stackedSpacing: 20) {
+                ForEach(ThemeWallpaper.allCases) { wallpaper in
+                    wallpaperCard(wallpaper)
+                }
+            }
+        }
+    }
 
     private func wallpaperCard(_ wallpaper: ThemeWallpaper) -> some View {
         VStack(spacing: 8) {
             wallpaper.sky
                 .environment(\.ambientMotionEnabled, false)
                 .aspectRatio(ThemeWallpaper.pixelSize.width / ThemeWallpaper.pixelSize.height, contentMode: .fit)
-                .frame(maxWidth: typeSize.isAccessibilitySize ? CGFloat(160) : CGFloat.infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(FSColor.hairline, lineWidth: 1)
-                )
+                .frame(maxWidth: typeSize.isAccessibilitySize ? CGFloat(200) : CGFloat.infinity)
+                .clipShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
                 .accessibilityHidden(true)
-            Text(wallpaper.title)
-                .font(.footnote.weight(.heavy))
+            Text(verbatim: wallpaper.title)
+                .font(.body)
             Button {
                 save(wallpaper)
             } label: {
                 Group {
                     if renderingWallpaper == wallpaper {
                         ProgressView()
-                            .tint(MorePalette.ink)
+                            .tint(FSColor.onAccent)
                     } else {
                         Text("Save")
-                            .font(.footnote.weight(.heavy))
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
-                .foregroundStyle(MorePalette.ink)
+                .foregroundStyle(FSColor.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Capsule().fill(MorePalette.goldGradient))
+                .background(FSColor.accent, in: Capsule())
             }
             .buttonStyle(PressScaleButtonStyle())
             .disabled(renderingWallpaper != nil)
-            .accessibilityLabel(Text("Save \(wallpaper.title) wallpaper"))
+            .accessibilityLabel(Text(verbatim: "Save \(wallpaper.title) wallpaper"))
             .accessibilityIdentifier("wallpaperSave-\(wallpaper.rawValue)")
         }
         .frame(maxWidth: .infinity)
@@ -293,4 +231,12 @@ enum ThemeWallpaper: String, CaseIterable, Identifiable {
     var sky: SkyView {
         SkyView(phase: phase, showsCelestial: true, themeOverride: .living, fillsScreen: false)
     }
+}
+
+/// The words on the Themes screen that say what each choice changes.
+enum ThemeText {
+    static let appearanceNote = "On Auto the page is light from Dhuhr until Maghrib and dark for the rest of the day."
+    /// Keep this in step with the screens that draw `SkyView` without a theme of their own.
+    static let skyNote = "Today, Quran, Learn and You always follow the time of day. This sky is for Qibla, the day page, the welcome and the adhan screen."
+    static let wallpaperNote = "Save opens the share sheet. Choose Save Image to keep it in Photos."
 }

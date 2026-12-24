@@ -119,7 +119,7 @@ struct PronouncePracticeView: View {
 
     private var recordCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FSSectionHeader(title: PronounceText.recordHeader)
+            FSGroupTitle(PronounceText.recordHeader)
             Button {
                 if recorder.phase == .recording {
                     recorder.stopRecording()
@@ -224,8 +224,9 @@ private struct PronounceAyahCard: View {
     @ObservedObject var session: PronounceSession
     @ObservedObject var player: PronouncePlayer
 
-    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 30
-    @ScaledMetric(relativeTo: .title3) private var chipArabicSize: CGFloat = 24
+    // The font grows with the text size by itself.
+    private let arabicSize: CGFloat = 30
+    private let chipArabicSize: CGFloat = 24
 
     private var playingWord: Int? {
         session.playingWord(at: player.position, isPlaying: player.isPlaying)
@@ -244,6 +245,8 @@ private struct PronounceAyahCard: View {
                 .environment(\.layoutDirection, .rightToLeft)
                 .quranSpeechLanguage("ar")
                 .arabicSpeech(session.text.text)
+                // No word of an ayah is broken in the middle.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .transaction { $0.animation = nil }
                 .accessibilityIdentifier("practiceArabic")
             AyahAidsView(sura: session.ayah.sura, ayah: session.ayah.number, showsNotice: true)
@@ -354,7 +357,7 @@ private struct PronounceListenCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            FSSectionHeader(title: PronounceText.listenHeader)
+            FSGroupTitle(PronounceText.listenHeader)
 
             if session.hasWords {
                 PracticeChoiceRow(

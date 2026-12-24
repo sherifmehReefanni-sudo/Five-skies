@@ -19,11 +19,7 @@ final class GiveUITests: XCTestCase {
 
         let tile = app.buttons["moreTile-give"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "Give tile did not appear")
-        var swipes = 0
-        while !tile.isHittable && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilHittable(tile)
         tile.tap()
 
         let title = app.descendants(matching: .any)["giveTitle"]

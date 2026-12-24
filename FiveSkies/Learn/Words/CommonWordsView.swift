@@ -81,7 +81,7 @@ struct CommonWordsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("commonWordsLoading")
     }
@@ -102,7 +102,7 @@ struct CommonWordsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 24)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
 
         Picker("Show", selection: $topCount) {
             ForEach(CommonWordsText.choices, id: \.self) { choice in
@@ -177,6 +177,6 @@ private struct CommonWordRowView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
-        .moreGlass(.dark, cornerRadius: 20)
+        .moreGlass(.dark, cornerRadius: FSRadius.medium)
     }
 }

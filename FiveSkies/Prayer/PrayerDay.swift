@@ -97,6 +97,25 @@ struct PrayerDay: Equatable {
         return .isha
     }
 
+    /// The next moment `skyPhase(at:)` changes, or can change.
+    func skyChange(after date: Date) -> Date {
+        [fajr, sunrise, asr, sunsetStart, isha].first(where: { $0 > date }) ?? tomorrowFajr
+    }
+
+    /// The day the tile is about at `date`. An evening that has run past the phone's midnight is still
+    /// the day before: until Fajr, and also while Maghrib waits for a late Isha. Where the times are
+    /// those of a place far away, only the phone's own midnight counts.
+    func trackedDate(at date: Date, calendar: Calendar = .current) -> Date {
+        let evening = date < fajr ? maghrib.addingTimeInterval(-86_400) : maghrib
+        return date > evening && !calendar.isDate(date, inSameDayAs: evening) ? evening : date
+    }
+
+    /// The day a mark on `prayer` belongs to. Between midnight and Fajr only Isha is last evening's; the
+    /// other times on the page are those of the day that has begun.
+    func markDate(for prayer: Prayer, at date: Date, calendar: Calendar = .current) -> Date {
+        date < fajr && prayer != .isha ? date : trackedDate(at: date, calendar: calendar)
+    }
+
     /// The prayer whose time has begun at `date`, or nil between sunrise and Dhuhr when none has.
     /// Before Fajr this is the previous night's Isha.
     func currentPrayer(at date: Date) -> Prayer? {

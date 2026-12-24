@@ -86,7 +86,7 @@ private struct GlossaryRow: View {
         .padding(.trailing, 4)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.light, cornerRadius: 18)
+        .moreGlass(.light, cornerRadius: FSRadius.medium)
     }
 }
 

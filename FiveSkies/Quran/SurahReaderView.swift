@@ -12,6 +12,8 @@ struct SurahReaderView: View {
     /// The Quran tab's listening model, for "Play from this ayah". A plain reference, not observed,
     /// so the reader does not redraw when it changes. Nil hides the play option.
     var listen: QuranListenModel? = nil
+    /// Tells the tab whether the back button stands on the sky.
+    var barIsOverSky: Binding<Bool> = .constant(false)
 
     @EnvironmentObject private var quran: QuranStore
     @EnvironmentObject private var bookmarks: QuranBookmarksStore
@@ -21,6 +23,12 @@ struct SurahReaderView: View {
 
     @AppStorage(SurahReaderView.textSizeKey) private var textSize: Double = SurahReaderView.defaultTextSize
     @AppStorage(ReadingPreferences.showsTranslationKey) private var showsTranslation: Bool = ReadingPreferences.defaultShowsTranslation
+    @AppStorage(ReadingPreferences.backgroundKey) private var background: QuranBackground = ReadingPreferences.defaultBackground
+
+    @Environment(WorldCamera.self) private var camera
+    /// Changes only when the page passes one of two marks, not while it scrolls.
+    @State private var bar = ReaderBarState(isOverSky: true, showsTitle: false)
+    @State private var scrollPlace = QuranScrollPlace()
 
     /// The ayah whose toolbar is showing (E1.1).
     @State private var toolbarItem: AyahToolbarItem?
@@ -50,6 +58,9 @@ struct SurahReaderView: View {
     /// The ayah whose Words sheet is open (E2.2).
     @State private var wordsAyah: Ayah?
     @State private var wordsProvider: (any AyahWordsProviding)? = AyahWordsProviderFactory.live()
+    /// See `ReaderGround`.
+    @State private var groundIsUp = false
+    private var waitsForGround: Bool { !isPlain && !groundIsUp }
     /// The ayah whose tafsir sheet is open.
     @State private var tafsirAyah: Ayah?
     @State private var tafsirProvider: (any TafsirProviding)? = TafsirProviderFactory.live()
@@ -64,9 +75,9 @@ struct SurahReaderView: View {
                 ProgressView()
                     .tint(FSColor.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .quranReaderBackground()
             }
         }
+        .modifier(ReaderStage(isPlain: isPlain, isBarOverSky: isBarOverSky, tabBar: barIsOverSky, scrollPlace: scrollPlace))
         .navigationTitle(quran.sura(suraNumber)?.transliteratedName ?? "Quran")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -74,11 +85,14 @@ struct SurahReaderView: View {
             ToolbarItem(placement: .principal) {
                 Text(verbatim: quran.sura(suraNumber)?.transliteratedName ?? "Quran")
                     .fsDisplayFont(size: 22, relativeTo: .title3)
-                    .foregroundStyle(FSColor.text)
+                    .foregroundStyle(isBarOverSky ? Color(hex: camera.sky.ink) : FSColor.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .accessibilityAddTraits(.isHeader)
+                    // The sun carries the name until it has scrolled away.
+                    .opacity(bar.showsTitle ? 1 : 0)
+                    .accessibilityHidden(!bar.showsTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -86,7 +100,7 @@ struct SurahReaderView: View {
                 } label: {
                     Text("Aa")
                         .font(.headline.weight(.heavy))
-                        .foregroundStyle(FSColor.accent)
+                        .foregroundStyle(QuranSkyInk.bar(isOverSky: isBarOverSky, sky: camera.sky))
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -108,6 +122,8 @@ struct SurahReaderView: View {
         }
     }
 
+    private var isPlain: Bool { background == .plainDark }
+    private var isBarOverSky: Bool { bar.isOverSky && !isPlain }
 
     private func clampedTextSize() -> CGFloat {
         CGFloat(min(max(textSize, Self.textSizeRange.lowerBound), Self.textSizeRange.upperBound))
@@ -135,6 +151,7 @@ struct SurahReaderView: View {
                             .quranSpeechLanguage("ar")
                             .arabicSpeech(basmala)
                             .accessibilityIdentifier("basmalaHeader")
+                            .modifier(HiddenDuringNameFlight(sura: sura.number, fades: true, isWaiting: waitsForGround))
                         // The header's aids are those of 1:1 (FABLE approved, D1). Not shown for
                         // surah 9 (no header) or surah 1 (ayah 1 shows its own).
                         AyahAidsView(sura: 1, ayah: 1)
@@ -170,8 +187,23 @@ struct SurahReaderView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
                 .padding(.bottom, 28)
+                .background(alignment: .top) {
+                    if !isPlain {
+                        ReaderGround(isUp: $groundIsUp)
+                    }
+                }
+            }
+            .worldScroll(.reader)
+            .onScrollGeometryChange(for: ReaderBarState.self) { geometry in
+                ReaderBarState.at(offset: Double(geometry.contentOffset.y + geometry.contentInsets.top))
+            } action: { _, now in
+                bar = now
+            }
+            .onScrollGeometryChange(for: Double.self) { geometry in
+                Double(geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, offset in
+                scrollPlace.offset = offset
             }
             .modifier(ReaderStopsFollowingOnDrag(follows: $followsRecitation))
             .onAppear {
@@ -181,6 +213,7 @@ struct SurahReaderView: View {
             .background(FollowAlongTimingsWatcher(chapter: sura.number, ayahs: ayahs, followAlong: $followAlong))
             .background(RecitingWatcher(chapter: sura.number, followAlong: followAlong, reciting: reciting))
             .background(MemorizeTurnWatcher(chapter: sura.number, hiddenAyah: $hiddenAyah))
+            .background(ReaderSunBreath(chapter: sura.number))
             .onChange(of: hiddenAyah) { _, hidden in
                 peekedAyah = nil
                 guard let hidden else { return }
@@ -214,7 +247,6 @@ struct SurahReaderView: View {
                 .padding(.bottom, 6)
             }
         }
-        .quranReaderBackground()
         .foregroundStyle(FSColor.text)
         .ayahToolbar(item: $toolbarItem) { item in
             let ref = AyahRef(sura: item.sura, aya: item.ayah)
@@ -321,15 +353,15 @@ struct SurahReaderView: View {
                     Text(title)
                     if symbol == "chevron.right" { Image(systemName: symbol) }
                 }
-                .font(.caption.weight(.heavy))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(FSColor.accentSmallText)
                 Text(verbatim: name)
-                    .font(.headline.weight(.bold))
+                    .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 64)
-            .moreGlass(.dark, cornerRadius: 20)
+            .background(FSColor.emphasisFill, in: RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.97))
         .accessibilityElement(children: .combine)
@@ -341,20 +373,15 @@ struct SurahReaderView: View {
 
     private func header(_ sura: Sura) -> some View {
         VStack(spacing: 12) {
-            ReaderSurahTitlePanel(
-                caption: "Surah \(sura.number) · \(sura.revelation.title)",
-                arabicName: sura.arabicName,
-                name: sura.transliteratedName,
-                detail: "\(sura.englishName) · \(sura.ayahCount) ayahs"
-            )
+            ReaderSunHeader(sura: sura, isPlain: isPlain, isWaiting: waitsForGround)
             if listen?.offersPlayback == true {
                 Button {
                     playFromRequest = 1
                 } label: {
                     Label("Play", systemImage: "play.fill")
-                        .font(.subheadline.weight(.heavy))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.onAccent)
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, 24)
                         .frame(minHeight: 44)
                         .background(Capsule().fill(FSColor.accent))
                 }
@@ -370,19 +397,14 @@ struct SurahReaderView: View {
                         surahName: sura.transliteratedName
                     )
                     .miniPlayer()
+                    // That page has no sky behind its back button.
+                    .onAppear { barIsOverSky.wrappedValue = false }
                 } label: {
                     HadithTafsirEntryLabel()
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
                         .frame(minHeight: 44)
-                        .background(
-                            RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
-                                .fill(FSColor.panel)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
-                                .strokeBorder(FSColor.hairline, lineWidth: 1)
-                        )
+                        .background(FSColor.emphasisFill, in: RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
                 }
                 .buttonStyle(PressScaleButtonStyle())
                 .accessibilityElement(children: .combine)
@@ -412,10 +434,6 @@ struct SurahReaderView: View {
             toolbarItem = toolbarItem == tapped ? nil : tapped
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                if ayah.number > 1 {
-                    ReaderAyahDivider()
-                        .padding(.bottom, 4)
-                }
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .top, spacing: 12) {
                         AyahNumberMarker(number: ayah.number)
@@ -442,7 +460,7 @@ struct SurahReaderView: View {
                             if isKnown {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.footnote)
-                                    .foregroundStyle(FSColor.accentSmallText)
+                                    .foregroundStyle(FSColor.done)
                                     .accessibilityLabel("Known")
                             }
                             if isBookmarked {
@@ -463,6 +481,7 @@ struct SurahReaderView: View {
         .buttonStyle(.plain)
         .disabled(isHidden)
         .quranFadeIn()
+        .modifier(HiddenDuringNameFlight(sura: ayah.sura, fades: true, isWaiting: waitsForGround))
         .accessibilityLabel(Text(verbatim: Self.ayahAccessibilityLabel(ayah: ayah.number, captions: captions, bookmarked: isBookmarked, known: isKnown)))
         .accessibilityValue(ArabicSpeech.text(Self.ayahSpeechParts(arabic: ayah.displayText, transliteration: transliteration, translation: translation)))
         .accessibilityHint("Shows play, bookmark and share")
@@ -582,6 +601,48 @@ struct QuranActivityView: UIViewControllerRepresentable {
 }
 
 
+/// The reader's page: the hour's sky with the ground rising into it, or one flat colour.
+private struct ReaderStage: ViewModifier {
+    let isPlain: Bool
+    let isBarOverSky: Bool
+    let tabBar: Binding<Bool>
+    let scrollPlace: QuranScrollPlace
+
+    func body(content: Content) -> some View {
+        content
+            // Plain: nothing at all behind the text.
+            .background {
+                if isPlain {
+                    QuranPalette.plainDark.ignoresSafeArea()
+                }
+            }
+            .worldPage(.reader, value: 0, scroll: { scrollPlace.offset }) { stage in
+                QuranSkyLayout.readerShot(stage)
+            }
+            .modifier(QuranSkyBar(isOverSky: isBarOverSky))
+            .onAppear { tabBar.wrappedValue = isBarOverSky }
+            .onChange(of: isBarOverSky) { _, isOver in tabBar.wrappedValue = isOver }
+    }
+}
+
+/// What the bar over the reader has to know about the page under it.
+struct ReaderBarState: Equatable, Sendable {
+    let isOverSky: Bool
+    let showsTitle: Bool
+
+    static func at(offset: Double) -> ReaderBarState {
+        ReaderBarState(
+            isOverSky: QuranSkyBarRule.isOverSky(
+                offset: offset,
+                groundTop: Double(QuranSkyLayout.readerGroundTop),
+                titleDepth: 20,
+                barIsClear: QuranSkyBarRule.barIsClear
+            ),
+            showsTitle: offset > Double(QuranSkyLayout.nameLine)
+        )
+    }
+}
+
 /// What the reader marks as being recited, kept outside the reader's own state. It changes only
 /// when the current word or ayah changes, never on the player's frequent position updates.
 @Observable
@@ -654,7 +715,7 @@ private struct FollowAlongAyahText: View {
 }
 
 /// The Arabic of one ayah, drawn from the stored string exactly as it is (rule W1).
-/// While this surah plays, the current word is drawn in gold, or the whole ayah is marked when
+/// While this surah plays, the current word is drawn in a colour of its own, or the whole ayah is marked when
 /// it lines up at ayah level only (W3). The highlight is drawing only: no animation (W8, so
 /// nothing moves under Reduce Motion) and nothing is announced to VoiceOver.
 struct ReaderAyahText: View, Equatable {
@@ -706,8 +767,8 @@ struct ReaderAyahText: View, Equatable {
         }
         let lower = scalars.index(scalars.startIndex, offsetBy: offsets.lowerBound)
         let upper = scalars.index(scalars.startIndex, offsetBy: offsets.upperBound)
-        attributed[lower..<upper].foregroundColor = QuranPalette.gold
-        attributed[lower..<upper].backgroundColor = QuranPalette.gold.opacity(0.2)
+        attributed[lower..<upper].foregroundColor = QuranPalette.recited
+        attributed[lower..<upper].backgroundColor = QuranPalette.recited.opacity(0.2)
         return attributed
     }
 }
@@ -721,7 +782,7 @@ private struct ReaderAyahBand: View {
 
     var body: some View {
         let isCurrent = reciting.highlight(forAyah: ayah.number) != nil
-        return RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return RoundedRectangle(cornerRadius: FSRadius.large, style: .continuous)
             .fill(FSColor.emphasisFill.opacity(isSelected || isCurrent ? 1 : 0))
             .transaction { $0.animation = nil }
             .accessibilityHidden(true)

@@ -22,9 +22,9 @@ final class DeclutterTests: XCTestCase {
 
     func testGroupOrderAndContents() {
         XCTAssertEqual(MoreGroup.allCases, [.prayer, .tools, .app])
-        XCTAssertEqual(MoreGroup.prayer.tiles, [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih])
-        XCTAssertEqual(MoreGroup.tools.tiles, [.zakat, .mosques, .halal, .themes, .give])
-        XCTAssertEqual(MoreGroup.app.tiles, [.preferences, .glossary, .sources])
+        XCTAssertEqual(MoreGroup.prayer.tiles, [.tracker, .goals, .timetable, .tasbih, .ramadan, .hijriCalendar])
+        XCTAssertEqual(MoreGroup.tools.tiles, [.mosques, .halal, .zakat, .give, .glossary])
+        XCTAssertEqual(MoreGroup.app.tiles, [.preferences, .themes, .sources])
     }
 
     func testGroupOfMatchesTheLists() {
@@ -33,18 +33,6 @@ final class DeclutterTests: XCTestCase {
                 XCTAssertEqual(MoreGroup.group(of: tool), group, tool.rawValue)
             }
         }
-    }
-
-    func testPositionsCountUpInDisplayOrder() {
-        let positions = MoreGroup.orderedTools.map { MoreGroup.position(of: $0) }
-        XCTAssertEqual(positions, Array(0..<MoreTool.allCases.count))
-        XCTAssertEqual(MoreGroup.position(of: .tracker), 0)
-    }
-
-    func testOnlyTheAppGroupShowsTheTipRow() {
-        XCTAssertFalse(MoreGroup.prayer.showsSupportRow)
-        XCTAssertFalse(MoreGroup.tools.showsSupportRow)
-        XCTAssertTrue(MoreGroup.app.showsSupportRow)
     }
 
     func testDeadTilesAreGone() {
@@ -121,10 +109,12 @@ final class DeclutterTests: XCTestCase {
 
     // MARK: - Shared sizes
 
-    func testThreeCardRadiiInRisingOrder() {
-        XCTAssertEqual(MoreMetrics.controlRadius, 14)
-        XCTAssertEqual(MoreMetrics.cardRadius, 20)
-        XCTAssertEqual(MoreMetrics.panelRadius, 28)
+    /// The old More sizes are only other names for the shared scale, so there is one scale.
+    func testTheOldMoreSizesAreTheSharedScale() {
+        XCTAssertEqual(MoreMetrics.controlRadius, FSRadius.small)
+        XCTAssertEqual(MoreMetrics.cardRadius, FSRadius.medium)
+        XCTAssertEqual(MoreMetrics.panelRadius, FSRadius.large)
+        XCTAssertEqual(MoreMetrics.cardPadding, FSCardPadding.regular)
         XCTAssertLessThan(MoreMetrics.markRadius, MoreMetrics.controlRadius)
     }
 

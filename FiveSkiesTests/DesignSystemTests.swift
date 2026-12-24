@@ -21,20 +21,20 @@ final class DesignSystemTests: XCTestCase {
 
     func testPaletteValuesFromTheBrief() {
         let mihrab = FSSkin.mihrab.palette
-        XCTAssertEqual(mihrab.ground, 0x0A0F24)
-        XCTAssertEqual(mihrab.panel, 0x111838)
-        XCTAssertEqual(mihrab.text, 0xF4EFE3)
-        XCTAssertEqual(mihrab.secondary, 0xB9B3A2)
-        XCTAssertEqual(mihrab.accent, 0xE3C27A)
+        XCTAssertEqual(mihrab.ground, 0x0B0F2C)
+        XCTAssertEqual(mihrab.panel, 0x161C48)
+        XCTAssertEqual(mihrab.text, 0xFBFAFF)
+        XCTAssertEqual(mihrab.secondary, 0xBFC5EA)
+        XCTAssertEqual(mihrab.accent, 0xFFD48A)
 
         let iznik = FSSkin.iznik.palette
-        XCTAssertEqual(iznik.ground, 0xF7F9FC)
-        XCTAssertEqual(iznik.text, 0x0F1B3D)
-        XCTAssertEqual(iznik.secondary, 0x4E5B7A)
-        XCTAssertEqual(iznik.accent, 0x1F3FA8)
-        XCTAssertEqual(iznik.accentSmallText, 0x076E6E)
-        XCTAssertEqual(iznik.accentBright, 0x39C6C6)
-        XCTAssertEqual(iznik.hairline, 0xD5DCEA)
+        XCTAssertEqual(iznik.ground, 0xF3F8FF)
+        XCTAssertEqual(iznik.text, 0x12204A)
+        XCTAssertEqual(iznik.secondary, 0x4B5A80)
+        XCTAssertEqual(iznik.accent, 0x0F5CAD)
+        XCTAssertEqual(iznik.accentSmallText, 0x0A4E9E)
+        XCTAssertEqual(iznik.accentBright, 0x3D95E6)
+        XCTAssertEqual(iznik.hairline, 0xD3DFF0)
     }
 
     func testTextTokensMeetContrastOnGroundAndPanelInBothSkins() {
@@ -69,8 +69,8 @@ final class DesignSystemTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.accent, palette.emphasisFill), 4.5, skin.rawValue)
             // Buttons: text on the accent fill.
             XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.onAccent, palette.accent), 4.5, skin.rawValue)
-            // The check mark on its fill is a graphic: 3 to 1 is the bar.
-            XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.onSuccess, palette.success), 3, skin.rawValue)
+            // Done days carry their number on the done fill, so it is held to the bar for text.
+            XCTAssertGreaterThanOrEqual(FSContrast.ratio(palette.onDone, palette.done), 4.5, skin.rawValue)
         }
     }
 
@@ -85,16 +85,19 @@ final class DesignSystemTests: XCTestCase {
 
     func testAppearanceResolvesToSkin() {
         XCTAssertEqual(FSAppearance.defaultAppearance, .auto)
-        XCTAssertEqual(FSAppearance.auto.skin(systemIsDark: true), .mihrab)
-        XCTAssertEqual(FSAppearance.auto.skin(systemIsDark: false), .iznik)
-        XCTAssertEqual(FSAppearance.light.skin(systemIsDark: true), .iznik)
-        XCTAssertEqual(FSAppearance.dark.skin(systemIsDark: false), .mihrab)
+        XCTAssertEqual(FSAppearance.auto.skin(phase: .isha), .mihrab)
+        XCTAssertEqual(FSAppearance.auto.skin(phase: .dhuhr), .iznik)
+        XCTAssertEqual(FSAppearance.auto.skin(phase: .asr), .iznik)
+        XCTAssertEqual(FSAppearance.auto.skin(phase: .maghrib), .mihrab)
+        XCTAssertEqual(FSAppearance.auto.skin(phase: .fajr), .mihrab)
+        XCTAssertEqual(FSAppearance.light.skin(phase: .isha), .iznik)
+        XCTAssertEqual(FSAppearance.dark.skin(phase: .dhuhr), .mihrab)
     }
 
     func testAppearanceLabels() {
-        XCTAssertEqual(FSAppearance.auto.label, "Auto: follows your iPhone")
-        XCTAssertEqual(FSAppearance.light.label, "Light: Iznik")
-        XCTAssertEqual(FSAppearance.dark.label, "Dark: Mihrab")
+        XCTAssertEqual(FSAppearance.auto.label, "Auto: follows the sky outside")
+        XCTAssertEqual(FSAppearance.light.label, "Light: always day")
+        XCTAssertEqual(FSAppearance.dark.label, "Dark: always night")
         XCTAssertEqual(FSAppearance.allCases.map { $0.rawValue }, ["auto", "light", "dark"])
     }
 
@@ -104,16 +107,16 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertNil(FSSkin.launchSkin(in: ["app", "-FSSkin"]))
         XCTAssertNil(FSSkin.launchSkin(in: ["app", "-FSSkin", "other"]))
         XCTAssertNil(FSSkin.launchSkin(in: ["app"]))
-        // The argument wins over the stored choice and the iPhone setting.
+        // The argument wins over the stored choice and the time of day.
         XCTAssertEqual(
-            FSSkin.effective(appearance: .dark, systemIsDark: true, arguments: ["-FSSkin", "iznik"]),
+            FSSkin.effective(appearance: .dark, phase: .isha, arguments: ["-FSSkin", "iznik"]),
             .iznik
         )
-        XCTAssertEqual(FSSkin.effective(appearance: .auto, systemIsDark: true, arguments: []), .mihrab)
-        XCTAssertEqual(FSSkin.effective(appearance: .light, systemIsDark: true, arguments: []), .iznik)
+        XCTAssertEqual(FSSkin.effective(appearance: .auto, phase: .isha, arguments: []), .mihrab)
+        XCTAssertEqual(FSSkin.effective(appearance: .light, phase: .isha, arguments: []), .iznik)
     }
 
-    // MARK: - Scales and ornament layout
+    // MARK: - Scales
 
     func testRadiusAndPaddingScalesHaveThreeRisingSteps() {
         XCTAssertLessThan(FSRadius.small, FSRadius.medium)
@@ -122,17 +125,8 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertLessThan(FSCardPadding.regular, FSCardPadding.roomy)
     }
 
-    func testTileLayoutFillsTheWidthWithWholeTiles() {
-        XCTAssertEqual(FSTileLayout.count(width: 390, target: 26), 15)
-        XCTAssertEqual(FSTileLayout.tileWidth(width: 390, target: 26), 26, accuracy: 0.001)
-        XCTAssertEqual(FSTileLayout.count(width: 10, target: 26), 1)
-        XCTAssertEqual(FSTileLayout.count(width: 0, target: 26), 0)
-        XCTAssertEqual(FSTileLayout.tileWidth(width: 0, target: 26), 0)
-        XCTAssertEqual(FSTileLayout.count(width: 100, target: 0), 0)
-    }
-
     func testDisplayFontNamesPerSkin() {
-        XCTAssertEqual(FSFont.candidateNames(for: .mihrab).first, "CormorantGaramond-SemiBold")
+        XCTAssertEqual(FSFont.candidateNames(for: .mihrab).first, "ElMessiri-Bold")
         XCTAssertEqual(FSFont.candidateNames(for: .iznik).first, "ElMessiri-Bold")
     }
 }

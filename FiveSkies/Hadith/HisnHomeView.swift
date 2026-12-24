@@ -140,7 +140,7 @@ struct HisnHomeView: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 44)
-        .moreGlass(.light, cornerRadius: 14)
+        .moreGlass(.light, cornerRadius: FSRadius.small)
         .padding(.top, 4)
     }
 
@@ -294,7 +294,7 @@ struct HisnIntroductionView: View {
                     .foregroundStyle(FSColor.text)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     .accessibilityIdentifier("hisnIntroductionEnglish")
             }
             if let arabic {
@@ -302,7 +302,7 @@ struct HisnIntroductionView: View {
                     .foregroundStyle(FSColor.arabic)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .moreGlass(.dark, cornerRadius: 20)
+                    .moreGlass(.dark, cornerRadius: FSRadius.medium)
                     .accessibilityIdentifier("hisnIntroductionArabic")
             }
         }
@@ -324,35 +324,6 @@ struct HisnIntroductionView: View {
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             state = .failed(HadithError.message(for: error))
-        }
-    }
-}
-
-/// The Learn card's subtitle: the collection's English title exactly as the API gives it, or
-/// "From sunnah.com" until it loads (or when there is no connection).
-struct HisnCardSubtitle: View {
-    let provider: (any HadithProviding)?
-
-    @State private var title: String?
-
-    init(provider: (any HadithProviding)?) {
-        self.provider = provider
-    }
-
-    var body: some View {
-        Text(verbatim: title ?? HisnCopy.cardFallback)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
-            .task {
-                await load()
-            }
-    }
-
-    @MainActor
-    private func load() async {
-        guard title == nil else { return }
-        if let loaded = await HisnTitle.load(provider: provider) {
-            title = loaded
         }
     }
 }

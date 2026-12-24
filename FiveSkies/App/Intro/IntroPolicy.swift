@@ -64,8 +64,8 @@ enum IntroPolicy {
     static let minimumGap: TimeInterval = 4 * 60 * 60
     /// The whole moving version, from the first frame to Today.
     static let animatedDuration: TimeInterval = 1.6
-    /// The part of `animatedDuration` spent opening into Today.
-    static let handoverDuration: TimeInterval = 0.38
+    /// The part of `animatedDuration` in which the lantern screen opens onto the sky.
+    static let handoverDuration: TimeInterval = 0.6
     /// How long the still frame is held.
     static let stillDuration: TimeInterval = 0.6
     /// The quick fade when the person taps to skip.
@@ -249,22 +249,20 @@ enum IntroTimeline {
         let end: Double
     }
 
-    /// The launch screen colour giving way to the skin's ground.
-    static let ground = Span(start: 0, end: 0.14)
-    /// The arch line tracing itself (Mihrab) and the tile frieze assembling (Iznik).
-    static let line = Span(start: 0.04, end: 0.56)
-    /// The rosette opening from the centre.
-    static let rosette = Span(start: 0.2, end: 0.68)
-    /// The crescent rising (Mihrab), the sun on its arc and the arch row rising (Iznik).
-    static let celestial = Span(start: 0.3, end: 0.84)
-    /// The stars fading in, one after another inside this span.
-    static let stars = Span(start: 0.4, end: 0.9)
-    static let name = Span(start: 0.5, end: 0.82)
-    static let greeting = Span(start: 0.62, end: 0.94)
-    /// The five sky bands sweeping once.
-    static let bands = Span(start: 0.56, end: 1)
+    /// The launch screen colour giving way to the closed lantern screen.
+    static let ground = Span(start: 0, end: 0.2)
+    /// The small opening growing and its light coming up.
+    static let opening = Span(start: 0.04, end: 0.8)
+    static let name = Span(start: 0.34, end: 0.8)
+    static let greeting = Span(start: 0.52, end: 1)
 
-    static let all: [Span] = [ground, line, rosette, celestial, stars, name, greeting, bands]
+    static let all: [Span] = [ground, opening, name, greeting]
+
+    // The second part, as shares of the handover (0 to 1): the words go, the screen draws back to
+    // its opening, and last the whole picture gives way to the app, which has the same sky.
+    static let wordsLeave = Span(start: 0, end: 0.35)
+    static let screenOpens = Span(start: 0, end: 0.85)
+    static let coverLeaves = Span(start: 0.6, end: 1)
 
     /// 0 before the span, 1 after it, straight in between.
     static func share(_ progress: Double, in span: Span) -> Double {
@@ -288,15 +286,5 @@ enum IntroTimeline {
     /// The eased share of a span.
     static func eased(_ progress: Double, in span: Span) -> Double {
         easeOut(share(progress, in: span))
-    }
-
-    /// The share for item `index` of `count` that appear one after another inside `span`,
-    /// each taking `overlap` of the span (1 means all together).
-    static func staggered(_ progress: Double, in span: Span, index: Int, count: Int, overlap: Double = 0.5) -> Double {
-        guard count > 1 else { return eased(progress, in: span) }
-        let length = (span.end - span.start) * min(1, max(0.05, overlap))
-        let room = (span.end - span.start) - length
-        let start = span.start + room * Double(index) / Double(count - 1)
-        return eased(progress, in: Span(start: start, end: start + length))
     }
 }

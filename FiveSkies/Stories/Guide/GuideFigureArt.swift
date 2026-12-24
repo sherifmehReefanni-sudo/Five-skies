@@ -172,8 +172,7 @@ enum GuideFigureArt {
             addDrop(&path, 76, 42)
         case .intention:
             // An eight point star with a ring at its heart: a plain mark, not a picture.
-            FSRosette.addSquare(to: &path, center: point(50, 50), radius: 32, turn: 0)
-            FSRosette.addSquare(to: &path, center: point(50, 50), radius: 32, turn: CGFloat.pi / 4)
+            path.addPath(WorldStar().path(in: CGRect(origin: point(18, 18), size: CGSize(width: 64, height: 64))))
             addRing(&path, 50, 50, 9)
         }
         return path

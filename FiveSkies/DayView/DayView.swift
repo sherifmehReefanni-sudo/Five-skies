@@ -197,7 +197,7 @@ struct DayView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 14)
-            .moreGlass(.dark, cornerRadius: 26)
+            .moreGlass(.dark, cornerRadius: FSRadius.large)
         }
         .sensoryFeedback(.selection, trigger: dayOffset)
     }
@@ -252,7 +252,7 @@ struct DayView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 26)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
     }
 
     private func extrasCard(_ schedule: DaySchedule, format: Date.FormatStyle) -> some View {
@@ -282,7 +282,7 @@ struct DayView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 26)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
     }
 
     @ViewBuilder
@@ -315,7 +315,7 @@ struct DayView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 26)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("daySubstituteNote")
     }
@@ -328,7 +328,7 @@ struct DayView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(20)
             .frame(maxWidth: .infinity)
-            .moreGlass(.dark, cornerRadius: 26)
+            .moreGlass(.dark, cornerRadius: FSRadius.large)
             .accessibilityIdentifier("dayUnavailable")
     }
 
@@ -382,7 +382,7 @@ struct DayView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: 26)
+        .moreGlass(.dark, cornerRadius: FSRadius.large)
     }
 
     private static let titleStyle: Date.FormatStyle = {

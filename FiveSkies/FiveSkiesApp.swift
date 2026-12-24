@@ -15,8 +15,6 @@ struct FiveSkiesApp: App {
     @StateObject private var quran = QuranStore()
     /// Quran Foundation translations, kept offline only through Content Sync.
     @StateObject private var translations: TranslationStore
-    /// Decides when the signature shooting star plays on Today.
-    @StateObject private var signatureStar = SignatureStarController()
     /// The one recitation player, shared by the Quran tab and the lock screen controls. Kept, not
     /// observed: its position changes several times a second, and only the views that show it
     /// should be worked out again.
@@ -25,6 +23,10 @@ struct FiveSkiesApp: App {
     @State private var firstRunPending = OnboardingGate.live().shouldShow
     /// Lets any screen open the reader at an ayah and bring the Quran tab forward.
     @StateObject private var navigator = QuranNavigator(route: AppRoute.launchRoute(in: ProcessInfo.processInfo.arguments))
+
+    /// The living background every tab stands on, and the sparks over it.
+    @State private var camera: WorldCamera
+    @State private var sparks = WorldSparks()
 
     private let launch: LaunchOptions
     private let service: PrayerTimesService
@@ -92,6 +94,9 @@ struct FiveSkiesApp: App {
         }
         // Locals only: the autoclosure below must not capture self.
         let monitorClock = clock
+        let firstMoment = monitorClock.now()
+        let firstDay = WorldClock.day(settings: settings, location: location, service: service, now: firstMoment)
+        _camera = State(initialValue: WorldCamera(phase: firstDay?.skyPhase(at: firstMoment) ?? .maghrib))
         let monitor = PrayerArrivalMonitor(
             service: service,
             settings: settings,
@@ -163,7 +168,6 @@ struct FiveSkiesApp: App {
                 location: location,
                 service: service
             ))
-            .modifier(SignatureStarLifecycle(controller: signatureStar))
             .modifier(ContinueListeningNote(player: listenPlayer))
             .modifier(NewToIslamDefaults(settings: settings, translations: translations))
             .modifier(ReadingAidsFirstRun(translations: translations, isWaitingForWelcome: firstRunPending, isTestLaunch: !launch.requestsLocation))
@@ -171,19 +175,22 @@ struct FiveSkiesApp: App {
             // Shows the adhan player over the app after a tap on an adhan alert or alarm.
             // Inside the motion and skin values below, so the player gets them too.
             .modifier(AdhanPlaybackHost())
+            .overlay { WorldSparksLayer() }
             .modifier(MotionEnvironment(
                 isFixedPhase: launch.fixedPhase != nil,
                 forcesAnimation: MotionPolicy.forcesAnimation()
             ))
             .tint(FSColor.accent)
-            // Works out the skin (Mihrab or Iznik) and holds the window's colour scheme.
+            // The day or the night page, and the window's colour scheme to match.
             .modifier(FSSkinEnvironment())
+            .modifier(WorldClock(settings: settings, location: location, service: service))
+            .environment(camera)
+            .environment(sparks)
             .environment(\.appClock, clock)
             .environmentObject(settings)
             .environmentObject(scheduler)
             .environmentObject(quran)
             .environmentObject(translations)
-            .environmentObject(signatureStar)
             .environmentObject(listenPlayer)
             .environmentObject(navigator)
         }
@@ -321,8 +328,9 @@ private struct PrayerPauseWiring: ViewModifier {
 }
 
 extension View {
-    /// The tab bar in the current skin, always visible: night ink in Mihrab, white in Iznik.
-    /// Applied to the content inside each tab, where these modifiers take effect.
+    /// The tab bar of the system. From iOS 26 on that is its own glass, left alone, with the content
+    /// softened where it runs under a bar. Before, a bar in the skin: night ink in Mihrab, white in
+    /// Iznik. Applied to the content inside each tab, where these modifiers take effect.
     func skinTabBar() -> some View {
         modifier(SkinTabBar())
     }
@@ -330,24 +338,36 @@ extension View {
 
 private struct SkinTabBar: ViewModifier {
     @Environment(\.fsSkin) private var skin
+    @Environment(WorldCamera.self) private var camera
 
     func body(content: Content) -> some View {
-        content
-            .toolbarBackground(.visible, for: .tabBar)
-            .toolbarBackground(
-                skin.isDark ? Color(hex: skin.palette.ground, opacity: 0.94) : skin.panel,
-                for: .tabBar
-            )
-            .toolbarColorScheme(skin.isDark ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
+        if #available(iOS 26.0, *) {
+            // No background and no colour scheme of ours here: they would stand in for the glass.
+            content.scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+        } else {
+            // Learn and You are night at every hour.
+            let isNight = skin.isDark || camera.isNightBehindBar
+            content
+                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarBackground(
+                    isNight ? Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.94) : skin.panel,
+                    for: .tabBar
+                )
+                .toolbarColorScheme(isNight ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
+        }
     }
 }
 
-/// The selected tab bar item takes the skin's accent: gold in Mihrab, cobalt in Iznik.
+/// The selected tab bar item takes the skin's accent: gold in Mihrab, cobalt in Iznik. Over
+/// the night of Learn and You by day it is white: the glass there can be dark or still light, and white is
+/// read on both. The colour
+/// scheme of the window, which follows the skin too, does the rest of the bar.
 private struct SkinTabSelectionTint: ViewModifier {
     @Environment(\.fsSkin) private var skin
+    @Environment(WorldCamera.self) private var camera
 
     func body(content: Content) -> some View {
-        content.tint(skin.accent)
+        content.tint(!skin.isDark && camera.isNightBehindBar ? Color.white : skin.accent)
     }
 }
 
