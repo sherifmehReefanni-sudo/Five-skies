@@ -90,7 +90,8 @@ final class MoreUITests: XCTestCase {
         attachScreenshot(named: "you-lower")
         place.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["readerTitle"].waitForExistence(timeout: 20),
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "ayah-")).firstMatch
+                .waitForExistence(timeout: 20),
             "The place did not open the reader"
         )
     }

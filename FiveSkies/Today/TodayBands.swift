@@ -144,7 +144,10 @@ private struct TodayBandView: View {
             closedArea
             name
             closedTime
-            openPart
+            // Not there at all while closed: its words would lie unseen over the horizons below.
+            if isOpen || amount > 0.01 {
+                openPart
+            }
             star
         }
         .foregroundStyle(ink)
@@ -192,7 +195,7 @@ private struct TodayBandView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityValue(Text(verbatim: band.spokenState))
             .accessibilityAction(named: markActionName) { actions.toggle(band.prayer) }
-            .accessibilityIdentifier("nextPrayerName")
+            .accessibilityIdentifier(isOpen ? "nextPrayerName" : "closedPrayerName")
             .accessibilityFocused(focus, equals: band.prayer)
             .accessibilityHidden(!isOpen)
             .scaleEffect(scale, anchor: .topLeading)

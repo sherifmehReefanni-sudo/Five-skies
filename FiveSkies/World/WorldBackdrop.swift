@@ -8,12 +8,13 @@ struct WorldBackdrop: View {
 
     var body: some View {
         let isMoving = camera.isMoving
-        // Read here so a change made without a move is drawn too.
-        let _ = camera.stillness
+        let rest = camera.rest
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: isMoving ? nil : AmbientPace.drift, paused: !isMoving && !ambient)) { context in
                 WorldPicture(
-                    numbers: camera.numbers(at: max(context.date, Date.now)),
+                    // At rest the numbers are handed in: a paused timeline draws again only when what it
+                    // was given has changed.
+                    numbers: isMoving ? camera.numbers(at: max(context.date, Date.now)) : rest,
                     time: camera.skyTime(at: context.date, drifts: ambient),
                     size: proxy.size
                 )
@@ -54,9 +55,9 @@ struct WorldTimeline<Content: View>: View {
 
     var body: some View {
         let isMoving = camera.isMoving
-        let _ = camera.stillness
+        let rest = camera.rest
         TimelineView(.animation(minimumInterval: nil, paused: !isMoving)) { context in
-            content(camera.numbers(at: max(context.date, Date.now)))
+            content(isMoving ? camera.numbers(at: max(context.date, Date.now)) : rest)
         }
     }
 }
@@ -107,6 +108,8 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
     @Environment(\.motionEnabled) private var motion
     @Environment(\.fsSkin) private var skin
     @State private var isInFront = false
+    /// The page has framed the picture since it came to the front.
+    @State private var hasShown = false
 
     func body(content: Content) -> some View {
         content
@@ -124,9 +127,10 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
                     Color.clear
                         .onAppear {
                             isInFront = true
+                            hasShown = false
                             // A star in flight never crosses Quran text.
                             if page == .quran || page == .reader || page == .lesson { sparks?.clear() }
-                            camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
+                            come(on: stage)
                         }
                         .onDisappear {
                             isInFront = false
@@ -136,18 +140,30 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
                         // is let go half way: this one never left, so it takes the picture back.
                         .onChange(of: camera.vacancies) { _, _ in
                             guard isInFront, camera.page != page else { return }
-                            camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
+                            come(on: stage)
                         }
                         .onChange(of: stage) { _, now in
                             guard isInFront else { return }
-                            camera.update(page, shot: shot(now), animated: motion)
+                            if hasShown {
+                                camera.update(page, shot: shot(now), animated: motion)
+                            } else {
+                                come(on: now)
+                            }
                         }
                         .onChange(of: value) { _, _ in
-                            guard isInFront else { return }
+                            guard isInFront, hasShown else { return }
                             camera.update(page, shot: shot(stage), animated: motion)
                         }
                 }
             }
+    }
+
+    /// A page can appear before it has a size. It frames the picture as soon as it has one, so nothing
+    /// ever moves in from a corner.
+    private func come(on stage: WorldStage) {
+        guard stage.width > 1, stage.height > 1 else { return }
+        hasShown = true
+        camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
     }
 }
 

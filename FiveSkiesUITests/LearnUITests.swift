@@ -99,8 +99,13 @@ final class LearnUITests: XCTestCase {
             pane.swipeUp(velocity: .slow)
             swipes += 1
         }
-        firstLine.tap()
-        XCTAssertEqual(firstLine.value as? String, "Said")
+        // Let the page come to rest, then take a line that is wholly in view.
+        Thread.sleep(forTimeInterval: 1)
+        let lines = (0...2).map { app.buttons["lessonLine-\($0)"] }
+        let line = lines.first { $0.isHittable && pane.frame.contains($0.frame) } ?? firstLine
+        line.tap()
+        let said = expectation(for: NSPredicate(format: "value == %@", "Said"), evaluatedWith: line)
+        wait(for: [said], timeout: 5)
         attachScreenshot(named: "lesson-what-to-say")
         app.buttons["lessonClose"].tap()
         XCTAssertTrue(app.buttons["lesson-prayer"].waitForExistence(timeout: 10))

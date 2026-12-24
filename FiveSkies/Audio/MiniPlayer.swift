@@ -205,6 +205,8 @@ private struct MiniPlayerHost: ViewModifier {
     /// Here and not in the bar: iOS 26 forgets the state of views inside an accessory when the tab
     /// changes.
     @State private var showsNarration = false
+    @Environment(WorldCamera.self) private var camera
+    @Environment(\.colorScheme) private var scheme
 
     init(recitation: ListenPlayer, navigator: QuranNavigator) {
         self.recitation = recitation
@@ -235,6 +237,8 @@ private struct MiniPlayerHost: ViewModifier {
                 MiniPlayerBar(shown: model.shown, style: .accessory)
                     .environmentObject(recitation)
                     .environmentObject(navigator)
+                    // Light words while a night sky is behind the glass, also by day.
+                    .environment(\.colorScheme, camera.isNightBehindBar ? .dark : scheme)
             }
         } else {
             content

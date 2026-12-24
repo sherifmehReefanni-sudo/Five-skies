@@ -19,11 +19,15 @@ final class WorldCamera {
     /// How far the page in front has scrolled, in points.
     private(set) var scroll: Double = 0
     private(set) var page: WorldPage = .today
+    /// The page in front, or nil while a plain page without a sky of its own covers it.
+    private(set) var front: WorldPage?
+    /// Learn and You are night at every hour, also behind the tab bar.
+    var isNightBehindBar: Bool { front == .learn || front == .you || front == .lesson }
     /// The lamp a lesson grew out of, so closing it goes back there.
     var lampOrigin: CGPoint = .zero
 
     @ObservationIgnored private var move = WorldMove(resting: WorldNumbers())
-    @ObservationIgnored private(set) var shot = WorldShot()
+    private(set) var shot = WorldShot()
     @ObservationIgnored private var hasShot = false
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private let born = Date.now
@@ -53,9 +57,13 @@ final class WorldCamera {
         shot.applyingScroll(scroll, to: move.numbers(at: clock(at: date)))
     }
 
+    /// The picture once nothing moves any more.
+    var rest: WorldNumbers { shot.applyingScroll(scroll, to: shot.numbers) }
+
     /// A page comes to the front and frames the background. `scroll` is where that page stands.
     func show(_ page: WorldPage, shot: WorldShot, scroll: Double = 0, animated: Bool) {
         self.page = page
+        front = page
         frame(shot, scroll: scroll, animated: animated)
     }
 
@@ -63,7 +71,9 @@ final class WorldCamera {
     private(set) var vacancies = 0
 
     func leave(_ page: WorldPage) {
-        if page == self.page { vacancies += 1 }
+        guard page == self.page else { return }
+        front = nil
+        vacancies += 1
     }
 
     /// The page in front changes its framing (another prayer opened, a new size). Ignored for any other page.
@@ -111,9 +121,8 @@ final class WorldCamera {
         shot = next
         scroll = newScroll
         guard animated, !isFirst else {
-            // Redraw once at rest.
+            settle?.cancel()
             isMoving = false
-            stillness += 1
             return
         }
         isMoving = true
@@ -124,7 +133,4 @@ final class WorldCamera {
             self?.isMoving = false
         }
     }
-
-    /// Changes when the picture changed without a move, so a resting backdrop draws again.
-    private(set) var stillness = 0
 }

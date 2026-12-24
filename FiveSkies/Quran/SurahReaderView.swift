@@ -373,7 +373,7 @@ struct SurahReaderView: View {
 
     private func header(_ sura: Sura) -> some View {
         VStack(spacing: 12) {
-            ReaderSunHeader(sura: sura, isPlain: isPlain)
+            ReaderSunHeader(sura: sura, isPlain: isPlain, isWaiting: waitsForGround)
             if listen?.offersPlayback == true {
                 Button {
                     playFromRequest = 1

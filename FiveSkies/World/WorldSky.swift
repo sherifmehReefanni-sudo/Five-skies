@@ -32,12 +32,12 @@ struct WorldSky: Equatable {
             return WorldSky(
                 gradient: WorldGradient(top: 0x0A4E9E, middle: 0x1668BE, bottom: 0x5AA6E6), ink: 0xFFFFFF, onInk: 0x0A4E9E,
                 button: 0xFFFFFF, onButton: 0x0A3B7A, sun: 0xFFFBE6, tile: 0x3D95E6,
-                sunX: 0.72, sunY: 0.70, sunSize: 0.13, clouds: 1, stars: 0, isMoon: false)
+                sunX: 0.82, sunY: 0.80, sunSize: 0.13, clouds: 1, stars: 0, isMoon: false)
         case .asr:
             return WorldSky(
                 gradient: WorldGradient(top: 0xF8CB6C, middle: 0xF0AA47, bottom: 0xE07F2E), ink: 0x2C1503, onInk: 0xFFE9BE,
                 button: 0x2C1503, onButton: 0xFFF3D9, sun: 0xFFF6D2, tile: 0xF6C04F,
-                sunX: 0.72, sunY: 0.78, sunSize: 0.15, clouds: 0.8, stars: 0, isMoon: false)
+                sunX: 0.82, sunY: 0.82, sunSize: 0.15, clouds: 0.8, stars: 0, isMoon: false)
         case .maghrib:
             return WorldSky(
                 gradient: WorldGradient(top: 0x6E1A4A, middle: 0xC23446, bottom: 0xF0852F), ink: 0xFFFFFF, onInk: 0x7A1D4C,
@@ -47,7 +47,7 @@ struct WorldSky: Equatable {
             return WorldSky(
                 gradient: WorldGradient(top: 0x1A2158, middle: 0x121845, bottom: 0x0B1030), ink: 0xFFFFFF, onInk: 0x141A4A,
                 button: 0xFFFFFF, onButton: 0x141A4A, sun: 0xE9ECFF, tile: 0x7C89EC,
-                sunX: 0.72, sunY: 0.70, sunSize: 0.13, clouds: 0.25, stars: 1, isMoon: true)
+                sunX: 0.82, sunY: 0.80, sunSize: 0.13, clouds: 0.25, stars: 1, isMoon: true)
         }
     }
 

@@ -355,13 +355,14 @@ private struct SkinTabBar: ViewModifier {
     }
 }
 
-/// The selected tab bar item takes the skin's accent: gold in Mihrab, cobalt in Iznik. The colour
+/// The selected tab bar item takes the skin's accent: gold in Mihrab and over a night sky, cobalt in Iznik. The colour
 /// scheme of the window, which follows the skin too, does the rest of the bar.
 private struct SkinTabSelectionTint: ViewModifier {
     @Environment(\.fsSkin) private var skin
+    @Environment(WorldCamera.self) private var camera
 
     func body(content: Content) -> some View {
-        content.tint(skin.accent)
+        content.tint(camera.isNightBehindBar ? FSSkin.mihrab.accent : skin.accent)
     }
 }
 

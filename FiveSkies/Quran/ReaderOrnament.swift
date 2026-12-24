@@ -24,9 +24,13 @@ struct ReaderMarkerOrnament: View {
 struct ReaderSunHeader: View {
     let sura: Sura
     let isPlain: Bool
+    /// The sun is still on its way up; its words come when it is there.
+    let isWaiting: Bool
 
     @Environment(WorldCamera.self) private var camera
     @Environment(SurahNameFlights.self) private var flights
+    /// The name flies here, so it is shown the moment it lands.
+    @State private var nameFlies = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -37,9 +41,10 @@ struct ReaderSunHeader: View {
                 SurahNameInSun(arabicName: sura.arabicName) { place in
                     flights.arrives(sura.number, at: place)
                 }
-                .modifier(HiddenDuringNameFlight(sura: sura.number, fades: false))
+                .modifier(HiddenDuringNameFlight(sura: sura.number, fades: false, isWaiting: isWaiting && !nameFlies))
                 if !wordsLeaveTheSun {
                     lines
+                        .modifier(HiddenDuringNameFlight(sura: sura.number, fades: true, isWaiting: isWaiting))
                 }
             }
             .foregroundStyle(isPlain ? FSColor.text : Color(hex: QuranSkyInk.onSun(camera.sky)))
@@ -55,6 +60,9 @@ struct ReaderSunHeader: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .onAppear {
+            if flights.isFlying(to: sura.number) { nameFlies = true }
+        }
     }
 
     private var lines: some View {
