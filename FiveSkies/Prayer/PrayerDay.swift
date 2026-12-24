@@ -102,16 +102,12 @@ struct PrayerDay: Equatable {
         [fajr, sunrise, asr, sunsetStart, isha].first(where: { $0 > date }) ?? tomorrowFajr
     }
 
-    /// The day the tile is about at `date`. After midnight that is still the evening before: until Fajr,
-    /// and also while Maghrib runs on past midnight to a late Isha.
+    /// The day the tile is about at `date`. An evening that has run past the phone's midnight is still
+    /// the day before: until Fajr, and also while Maghrib waits for a late Isha. Where the times are
+    /// those of a place far away, only the phone's own midnight counts.
     func trackedDate(at date: Date, calendar: Calendar = .current) -> Date {
-        if date < fajr {
-            return calendar.date(byAdding: .day, value: -1, to: date) ?? date
-        }
-        if date > maghrib, date < tomorrowFajr, !calendar.isDate(date, inSameDayAs: maghrib) {
-            return maghrib
-        }
-        return date
+        let evening = date < fajr ? maghrib.addingTimeInterval(-86_400) : maghrib
+        return date > evening && !calendar.isDate(date, inSameDayAs: evening) ? evening : date
     }
 
     /// The day a mark on `prayer` belongs to. Between midnight and Fajr only Isha is last evening's; the

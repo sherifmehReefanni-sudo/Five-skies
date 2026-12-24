@@ -175,7 +175,7 @@ private struct TodayScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: unmarkCount)
         // Also when coming back from You, where the tracker can change today.
         .onAppear { reload(outcome.day) }
-        .task(id: [store.dayKey(for: marked), store.dayKey(for: now)]) {
+        .task(id: [marked, outcome.day?.markDate(for: .fajr, at: now) ?? now].map(store.dayKey)) {
             reload(outcome.day)
         }
         .onBackupRestored { reload(outcome.day) }

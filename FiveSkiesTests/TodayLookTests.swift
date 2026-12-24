@@ -226,6 +226,20 @@ final class TodayLookTests: XCTestCase {
         }
     }
 
+    /// Makkah's times on a phone in New York: Makkah's evening is over by the afternoon, the phone's day is not.
+    func testTimesFromFarAwayKeepThePhonesDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: -5 * 3600) ?? .current
+        let far = PrayerDay(
+            fajr: date(26, 49), sunrise: date(28), dhuhr: date(33), asr: date(36),
+            maghrib: date(38, 45), isha: date(40), tomorrowFajr: date(50, 49))
+        // 16:30 in New York, on the same date as the morning before it.
+        let afternoon = date(21, 30)
+        for prayer in Prayer.allCases {
+            XCTAssertTrue(calendar.isDate(far.markDate(for: prayer, at: afternoon, calendar: calendar), inSameDayAs: afternoon))
+        }
+    }
+
     /// At twenty past midnight Isha is last evening's, and Fajr belongs to the day that has begun.
     func testAfterMidnightOnlyIshaIsLastEvenings() {
         XCTAssertEqual(day.markDate(for: .fajr, at: date(0, 20)), date(0, 20))
