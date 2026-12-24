@@ -887,3 +887,28 @@ Open
 - Round 0 is merged to main (70876cc). Its full CI run 51426305917 has been cancelled five times because GitHub had no Mac machine free. Rerun it; when green, start TestFlight. The guides are deployed after that build is up.
 - Round 1, team A (design) is on branch `revamp-r1`: components, native bars, the new You tab, one done colour, a readable clock over night skies in the light skin. Checked twice by a separate verifier; the last colour fixes were made by the lead afterwards and not rechecked. NOT built yet: it has never been through CI. The clock uses a clear window above the app: `testGalleryIznik` decides whether it stays (see `r1-design.md`).
 - Next in round 1: teams B (Today, widgets, Live Activity), D (listening and voice) and G (App Intents, languages, iPad), using the components on `revamp-r1`.
+
+## Build 25 is up, and the look comes first now (Dec 23, 2026, 18:35 ET)
+- CI run 51426305917 on main is green: 1,654 unit tests, 51 UI tests, plus the Release build. TestFlight build 25 (d9a1089) is uploaded: round 0 only, fixes and no new look.
+- Guides deployed from Reef's PC at 18:24 ET, `reviewed` still false. The version before is kept there as `stories_2026-12-03_75items.json`.
+- Reef on build 25: he sees no visual change, and a complete change of look was meant to be a major part of the revamp. Round 1 as planned in `ROUND1.md` tidies the old look, so it is not enough.
+- New look drawn for him before more Swift: https://claude.ai/artifact/RTDXdbPqJY2YhHTkcjaVKi (private to him). A "Five skies" (recommended: Today, Quran, Reader, Learn, You), B "Tilework", C "Lantern". WAITING for his pick. Do not build teams B, D or G before it.
+- `revamp-r1`: Release build green on 925513a, its tests were still waiting for a Mac (run 51453438773). Its components can carry any of the three; its You tab would be replaced.
+- He asked about the cost of a private repo: about $0.062 a Mac minute; going private on the Free plan also takes the privacy page offline. Staying public for now.
+
+### The mix (Dec 23, 2026, 18:50 ET)
+- Reef asked for "an ultimate mix" of the three looks with the best graphics, animation and transitions, learning that is fun and hands on, attractive to everyone. Built as a playable web preview (private to him): https://claude.ai/artifact/6fR9HfaVW1m111Z44hmQRG. Source copy on his PC: `ClaudeWork\FiveSkies\revamp-2026-12-23\playable\`.
+- The rule that joins the looks: sky = where you are in the day, tile = what you have done, lantern = what you have learned.
+- One shader draws every screen; screens only move its numbers (six horizons, sun, lantern), so every change of screen is one camera move. In the app this is a Metal shader behind SwiftUI.
+- Four hands-on lessons: wudu, ba/ta/tha, the moves of prayer, finish the ayah. Wudu and prayer wording is shortened from the checked guides (still draft). The letter sound hints are new and unreviewed.
+- Rule found while building: never draw stars or sparks behind Quran text, they can be read as the dots of letters.
+- WAITING for his yes before building it in Swift. `revamp-r1` tests never got a Mac; do not rerun until the look is settled.
+
+### Prayer and wudu with filmed people (Dec 24, 2026)
+- Reef asked for much more detail in Learn: a man/woman choice, a lifelike person, what to say at each step, with translation AND transliteration. His answers: MakeHuman download approved, "Real, full faces".
+- Done in the playable preview (same link): 16 prayer steps, 11 wudu steps, each with a filmed movement, a sharp still, a close-up, instructions, words (Arabic, transliteration, translation, each switchable, tap to count), "scholars differ" notes and sources, then two short games.
+- The people are our own renders: MakeHuman CC0 body, clothes made and simulated in Blender (`bpy` 5.3.1). No person was photographed. Studio scripts and all finished media are on his PC in `ClaudeWork\FiveSkies\revamp-2026-12-23\` (`five-skies-studio-2026-12-24.zip`, `five-skies-playable-2026-12-24.zip`). Order: `film.py <male|female>`, `film_w.py <male|female> <rest|feet|start>`, `encode.py`. One film at a time: two at once ran out of memory.
+- Wording: a separate checker read it against the sources three times and rejected it twice; all fixes are in (`words.js` in the playable zip). It is still DRAFT: no scholar has read it.
+- Found on sunnah.com, for the scholar and for our Hisn text: hisn:52 has a missing alif and a missing space; hisn:13 a missing space; hisn:53 a wrong vowel; Bukhari 789 has a vowel slip in "liman". Abu Dawud 142's English says "beard" where the Arabic says "between the fingers". Clean pages used instead: Bukhari 831, 3370 and 735, Muslim 234a and 588a.
+- Quran text: ayah 1 of every surah after al-Fatihah is stored with the basmalah joined on. Any transliteration or translation shown beside it must cover the basmalah too, or the lines do not match.
+- For Swift: the clips are short H.264 files, bundle them; hold on the last frame, then swap to the still.
