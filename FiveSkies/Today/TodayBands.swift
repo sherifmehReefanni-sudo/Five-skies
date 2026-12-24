@@ -141,7 +141,9 @@ private struct TodayBandView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            closedArea
+            if !isOpen {
+                closedArea
+            }
             name
             closedTime
             // Not there at all while closed: its words would lie unseen over the horizons below.
@@ -171,8 +173,6 @@ private struct TodayBandView: View {
             .accessibilityAction { actions.openSpoken(band.prayer) }
             .accessibilityAction(named: markActionName) { actions.toggle(band.prayer) }
             .accessibilityIdentifier("tile-\(band.prayer.rawValue)")
-            .accessibilityHidden(isOpen)
-            .allowsHitTesting(!isOpen)
             .offset(y: band.prayer == .fajr ? -4 : -14)
     }
 

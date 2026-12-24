@@ -173,6 +173,8 @@ struct LearnTabView: View {
                 place.isSet = true
             }
             .onChange(of: climbs) { _, _ in
+                // After the last lamp the finished path stays in view.
+                guard state.next != nil else { return }
                 withAnimation(motion ? .easeInOut(duration: 0.9) : nil) { showNext(scroller, in: state) }
             }
         }
@@ -275,7 +277,7 @@ struct LearnTabView: View {
         case .path:
             row(destination, "Start here", symbol: "figure.walk", line: "Short surahs in a gentle order", identifier: "learnOpenPath")
         case .words:
-            row(destination, "Common words", symbol: "textformat.abc", line: "The words you will meet most often", identifier: "learnOpenWords")
+            row(destination, "Common words", symbol: "character.book.closed", line: "The words you will meet most often", identifier: "learnOpenWords")
         case .duas:
             row(destination, "Duas from the Quran", symbol: "hands.sparkles", line: LearnLayout.quranDuasCaption, identifier: "learnOpenDuas")
         case .prophets:

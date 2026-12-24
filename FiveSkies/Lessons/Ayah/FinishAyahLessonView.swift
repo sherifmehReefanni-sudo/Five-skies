@@ -279,6 +279,8 @@ struct FinishAyahLessonView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The niche is narrow.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     /// The ayah's number, on its own line under the text and apart from it.

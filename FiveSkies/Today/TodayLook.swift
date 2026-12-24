@@ -87,6 +87,12 @@ struct TodayLook: Equatable {
         shot.numbers[first] = max(shot.numbers[first], Float(lowestWords / 0.7))
         shot.numbers[WorldNumbers.bandHeight(4)] = Float(ground - layout.tops[4] + (index == 4 ? 50 : 60))
         shot.numbers.setBand(5, top: ground, height: 620, stars: 0, colors: stage.ground)
+        // The sun stays below the buttons. Where there is no room it stands partly behind the next horizon.
+        let radius = Double(shot.numbers[WorldNumbers.Slot.sunRadius])
+        let buttons = layout.contentTop(index) + openWords + Self.buttonGap + buttonsHeight
+        let end = layout.contentTop(index) + layout.openHeight
+        let lowest = min(buttons + radius + 8, end + 0.35 * radius)
+        shot.numbers[WorldNumbers.Slot.sunY] = max(shot.numbers[WorldNumbers.Slot.sunY], Float(lowest))
         return shot
     }
 

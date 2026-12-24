@@ -25,7 +25,7 @@ struct TodayGround: View {
                 TodayDayCards(now: now, timeZone: timeZone)
                 DailyPortionCard(now: now)
                 ContinueCard(now: now)
-                TodayTrackerRow(now: marked, markedToday: markedToday)
+                TodayTrackerRow(now: marked, isLastNight: !Calendar.current.isDate(marked, inSameDayAs: now), markedToday: markedToday)
                 if let place {
                     TodayRowLine()
                     Button(action: openPlace) {
@@ -94,13 +94,15 @@ struct TodayRowLine: View {
 /// Read again when a prayer is marked, when Today comes back and after a restored backup.
 private struct TodayTrackerRow: View {
     let now: Date
+    let isLastNight: Bool
     let markedToday: Int
 
     @EnvironmentObject private var navigator: QuranNavigator
     @State private var summary: TrackerChipsSummary
 
-    init(now: Date, markedToday: Int) {
+    init(now: Date, isLastNight: Bool, markedToday: Int) {
         self.now = now
+        self.isLastNight = isLastNight
         self.markedToday = markedToday
         _summary = State(initialValue: TrackerChipsSummary(markedToday: 0, streak: 0, isPausedToday: false))
     }
@@ -111,7 +113,7 @@ private struct TodayTrackerRow: View {
             navigator.show(AppRoute(tab: .you))
         } label: {
             FSRow(
-                "\(summary.markedToday) of \(Prayer.allCases.count) today",
+                "\(summary.markedToday) of \(Prayer.allCases.count) \(isLastNight ? "last night" : "today")",
                 symbol: isFull ? "checkmark.circle.fill" : "circle.dashed",
                 value: value
             )

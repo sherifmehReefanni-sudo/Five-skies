@@ -15,6 +15,8 @@ final class CommonWordsUITests: XCTestCase {
         let learnTab = app.tabBars.buttons["Learn"]
         XCTAssertTrue(learnTab.waitForExistence(timeout: 20), "Learn tab button did not appear")
         learnTab.tap()
+        // The first tap after a cold start can come before the app listens.
+        if !learnTab.isSelected { learnTab.tap() }
 
         let openWords = app.descendants(matching: .any).matching(identifier: "learnOpenWords").firstMatch
         XCTAssertTrue(openWords.waitForExistence(timeout: 20), "The Learn tab has no common words link")

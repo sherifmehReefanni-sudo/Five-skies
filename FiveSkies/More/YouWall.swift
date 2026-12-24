@@ -154,6 +154,8 @@ struct YouWall: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: history.formatter(template: "MMMMy").string(from: month.start))
                     .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(FSColor.onSky)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("youMonthTitle")

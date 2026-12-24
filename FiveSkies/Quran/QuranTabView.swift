@@ -72,7 +72,8 @@ struct QuranTabView: View {
     }
 
     var body: some View {
-        WorldTab {
+        // The reader's own ground covers the sky once the sun has scrolled away.
+        WorldTab(skyRests: !path.isEmpty && !readerBarIsOverSky) {
             NavigationStack(path: $path) {
                 root
                     .navigationDestination(for: QuranReaderTarget.self) { target in
@@ -82,8 +83,6 @@ struct QuranTabView: View {
             // The back button takes its colour from here.
             .tint(QuranSkyInk.bar(isOverSky: path.isEmpty ? listBarIsOverSky : readerBarIsOverSky, sky: camera.sky))
         }
-        // The reader's own ground covers the sky once the sun has scrolled away.
-        .ambientMotionPaused(!path.isEmpty && !readerBarIsOverSky)
         .overlay { SurahNameFlightLayer() }
         .environment(flights)
         .environmentObject(bookmarks)

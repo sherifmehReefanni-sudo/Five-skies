@@ -64,11 +64,14 @@ struct WorldTimeline<Content: View>: View {
 
 /// A tab standing on the living background. Put the tab's `NavigationStack` inside.
 struct WorldTab<Content: View>: View {
+    /// The page in front covers the sky, so it need not drift.
+    var skyRests = false
     @ViewBuilder let content: Content
 
     var body: some View {
         ZStack {
             WorldBackdrop()
+                .ambientMotionPaused(skyRests)
             content.arrivalRise()
         }
     }
@@ -143,7 +146,7 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
                             come(on: stage)
                         }
                         .onChange(of: stage) { _, now in
-                            guard isInFront else { return }
+                            guard isInFront, now.width > 1, now.height > 1 else { return }
                             if hasShown {
                                 camera.update(page, shot: shot(now), animated: motion)
                             } else {

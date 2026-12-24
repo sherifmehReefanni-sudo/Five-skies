@@ -99,7 +99,10 @@ private struct TodayScreen: View {
     let requestLocation: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
+    /// The marks beside the names.
     @State private var prayed: Set<Prayer> = []
+    /// The marks of the day the tile is about. The same, except between midnight and Fajr.
+    @State private var tileMarks: Set<Prayer> = []
     /// What the tile shows: a marked prayer joins once its stars have arrived.
     @State private var tile: Set<Prayer> = []
     @State private var arrivals = 0
@@ -171,11 +174,11 @@ private struct TodayScreen: View {
         .sensoryFeedback(.success, trigger: markCount)
         .sensoryFeedback(.impact(weight: .light), trigger: unmarkCount)
         // Also when coming back from You, where the tracker can change today.
-        .onAppear { reload(marked) }
-        .task(id: store.dayKey(for: marked)) {
-            reload(marked)
+        .onAppear { reload(outcome.day) }
+        .task(id: [store.dayKey(for: marked), store.dayKey(for: now)]) {
+            reload(outcome.day)
         }
-        .onBackupRestored { reload(marked) }
+        .onBackupRestored { reload(outcome.day) }
         // Coming back later, the page opens at the present prayer again.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { chosen = nil }
@@ -210,14 +213,15 @@ private struct TodayScreen: View {
         )
     }
 
-    private func look(on stage: WorldStage) -> TodayLook {
+    private func look(on stage: WorldStage, open: Prayer) -> TodayLook {
         TodayLook(
             isStacked: typeSize.isAccessibilitySize,
             nameSize: TodayLook.nameSize(factor: Double(namePercent) / 100, width: stage.width, height: stage.height),
             textLine: Double(textLine),
             headerHeight: headerHeight,
-            detailHeight: detailHeights.values.max() ?? 58,
-            buttonsHeight: buttonHeights.values.max() ?? 52
+            // Its own measure; one that was never open yet starts from the tallest known.
+            detailHeight: detailHeights[open] ?? detailHeights.values.max() ?? 58,
+            buttonsHeight: buttonHeights[open] ?? buttonHeights.values.max() ?? 52
         )
     }
 
@@ -250,7 +254,7 @@ private struct TodayScreen: View {
         // Not the period of the sky, which turns to Maghrib a while before the prayer begins.
         let phase = day.currentPrayer(at: now) ?? .dhuhr
         let open = chosen ?? phase
-        let look = look(on: stage)
+        let look = look(on: stage, open: open)
         let layout = look.layout(on: stage, open: open)
         let isDayGround = stage.isDayGround
         return ScrollViewReader { reader in
@@ -265,10 +269,10 @@ private struct TodayScreen: View {
                             layout: layout,
                             spots: spots,
                             focus: $focus,
-                            actions: actions(phase: phase, marked: marked),
+                            actions: actions(phase: phase, day: day),
                             measured: note
                         )
-                        header(timeZone: timeZone, notices: notices, ink: Color(hex: WorldSky.of(.fajr).ink))
+                        header(timeZone: timeZone, marked: marked, notices: notices, ink: Color(hex: WorldSky.of(.fajr).ink))
                     }
                     .frame(height: TodayLook.groundTop(layout) - stage.topInset, alignment: .topLeading)
                     .contentShape(Rectangle())
@@ -318,7 +322,7 @@ private struct TodayScreen: View {
         }
     }
 
-    private func actions(phase: Prayer, marked: Date) -> TodayBandActions {
+    private func actions(phase: Prayer, day: PrayerDay) -> TodayBandActions {
         TodayBandActions(
             open: { show($0, phase: phase) },
             openSpoken: { prayer in
@@ -329,7 +333,7 @@ private struct TodayScreen: View {
                     focus = prayer
                 }
             },
-            toggle: { toggle($0, on: marked) },
+            toggle: { toggle($0, in: day) },
             qibla: { navigator.openQibla() }
         )
     }
@@ -362,33 +366,45 @@ private struct TodayScreen: View {
 
     // MARK: - Marking
 
-    /// `day` is the day the marks belong to, see `PrayerDay.trackedDate`.
-    private func reload(_ day: Date) {
-        prayed = store.prayers(on: day)
-        tile = prayed
+    private func reload(_ day: PrayerDay?) {
+        readMarks(day)
+        tile = tileMarks
     }
 
-    private func toggle(_ prayer: Prayer, on day: Date) {
+    private func readMarks(_ day: PrayerDay?) {
+        tileMarks = store.prayers(on: day?.trackedDate(at: now) ?? now)
+        prayed = Set(Prayer.allCases.filter { prayer in
+            store.prayers(on: day?.markDate(for: prayer, at: now) ?? now).contains(prayer)
+        })
+    }
+
+    private func toggle(_ prayer: Prayer, in day: PrayerDay) {
         let marking = !prayed.contains(prayer)
-        store.setPrayed(marking, prayer, on: day)
-        prayed = store.prayers(on: day)
+        let date = day.markDate(for: prayer, at: now)
+        store.setPrayed(marking, prayer, on: date)
+        readMarks(day)
+        let isOnTile = store.dayKey(for: date) == store.dayKey(for: day.trackedDate(at: now))
         let spoken = prayer.displayName + (marking ? " marked as prayed" : " not marked")
         UIAccessibility.post(notification: .announcement, argument: spoken)
         guard marking else {
             unmarkCount += 1
             withAnimation(motionEnabled ? .easeOut(duration: 0.25) : nil) {
-                tile = prayed
+                tile = tileMarks
             }
             return
         }
         markCount += 1
-        let isLast = prayed.count == Prayer.allCases.count
+        let isLast = tileMarks.count == Prayer.allCases.count
         let color = Color(hex: WorldSky.of(prayer).tile)
         var wait: Double = 0
-        if let star = spots.stars[prayer], let goal = spots.tile {
+        if let star = spots.stars[prayer] {
             sparks.burst(at: star, colors: [color, .white], count: 16)
-            wait = sparks.fly(from: star, to: goal, color: color)
+            if isOnTile, let goal = spots.tile {
+                wait = sparks.fly(from: star, to: goal, color: color)
+            }
         }
+        // Marked for the day that has begun, while the tile still shows last evening's.
+        guard isOnTile else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(wait))
             await arrive(prayer, color: color, isLast: isLast)
@@ -398,7 +414,7 @@ private struct TodayScreen: View {
     /// The stars have reached the tile: its fifth fills, and after the fifth prayer the tile is shown.
     private func arrive(_ prayer: Prayer, color: Color, isLast: Bool) async {
         // Taken back, or the day changed, while they flew.
-        guard prayed.contains(prayer) else { return }
+        guard tileMarks.contains(prayer) else { return }
         withAnimation(motionEnabled ? .spring(response: 0.45, dampingFraction: 0.7) : nil) {
             _ = tile.insert(prayer)
         }
@@ -412,7 +428,7 @@ private struct TodayScreen: View {
         }
         guard isLast else { return }
         try? await Task.sleep(for: .seconds(motionEnabled ? 0.5 : 0))
-        guard prayed.count == Prayer.allCases.count, camera.page == .today else { return }
+        guard tileMarks.count == Prayer.allCases.count, camera.page == .today else { return }
         withAnimation(motionEnabled ? .easeOut(duration: 0.35) : nil) {
             celebrates = true
         }
@@ -420,7 +436,7 @@ private struct TodayScreen: View {
 
     // MARK: - Header and ground
 
-    private func header(timeZone: TimeZone, notices: [String], ink: Color) -> some View {
+    private func header(timeZone: TimeZone, marked: Date? = nil, notices: [String], ink: Color) -> some View {
         let date = TodayWords.date(now, adjustment: settings.hijriAdjustment, timeZone: timeZone)
         var plainStyle = Date.FormatStyle.dateTime.month(.wide).day()
         plainStyle.calendar = Calendar(identifier: .gregorian)
@@ -434,6 +450,7 @@ private struct TodayScreen: View {
             notices: notices,
             ink: ink,
             tile: tile,
+            tileIsLastNight: marked.map { store.dayKey(for: $0) != store.dayKey(for: now) } ?? false,
             arrivals: arrivals,
             spots: spots,
             openDay: { showsDay = true },
@@ -475,7 +492,7 @@ private struct TodayScreen: View {
             marked: marked,
             timeZone: timeZone,
             peek: peek,
-            markedToday: prayed.count,
+            markedToday: tileMarks.count,
             place: needsPlace ? nil : placeText,
             placeHint: placeHint,
             reveal: reveal,

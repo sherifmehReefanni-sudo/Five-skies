@@ -16,6 +16,8 @@ struct TodayHeader: View {
     let ink: Color
     /// The prayers whose fifth of the tile is filled. Follows the marks once the stars have arrived.
     let tile: Set<Prayer>
+    /// Between midnight and Fajr the tile is still about the evening before.
+    let tileIsLastNight: Bool
     /// Goes up each time a star arrives, so the tile gives a little jump.
     let arrivals: Int
     let spots: TodaySpots
@@ -24,6 +26,7 @@ struct TodayHeader: View {
     let openPlace: () -> Void
     let openYou: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.motionEnabled) private var motionEnabled
 
     var body: some View {
@@ -37,7 +40,7 @@ struct TodayHeader: View {
             if let place {
                 placeButton(place)
                     // Closer to the date than two full rows of buttons would stand.
-                    .padding(.top, -10)
+                    .padding(.top, typeSize.isAccessibilitySize ? 0 : -10)
             }
             if !notices.isEmpty {
                 notice
@@ -102,7 +105,7 @@ struct TodayHeader: View {
         } action: { place in
             spots.tile = place
         }
-        .accessibilityLabel(Text("Today's tile"))
+        .accessibilityLabel(Text(tileIsLastNight ? "Last night's tile" : "Today's tile"))
         .accessibilityValue(Text(verbatim: TodayWords.marked(tile.count)))
         .accessibilityHint(Text("Opens You"))
         .accessibilityIdentifier("todayTile")

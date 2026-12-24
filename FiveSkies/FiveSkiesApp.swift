@@ -338,19 +338,22 @@ extension View {
 
 private struct SkinTabBar: ViewModifier {
     @Environment(\.fsSkin) private var skin
+    @Environment(WorldCamera.self) private var camera
 
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             // No background and no colour scheme of ours here: they would stand in for the glass.
             content.scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
         } else {
+            // Learn and You are night at every hour.
+            let isNight = skin.isDark || camera.isNightBehindBar
             content
                 .toolbarBackground(.visible, for: .tabBar)
                 .toolbarBackground(
-                    skin.isDark ? Color(hex: skin.palette.ground, opacity: 0.94) : skin.panel,
+                    isNight ? Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.94) : skin.panel,
                     for: .tabBar
                 )
-                .toolbarColorScheme(skin.isDark ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
+                .toolbarColorScheme(isNight ? ColorScheme.dark : ColorScheme.light, for: .tabBar)
         }
     }
 }

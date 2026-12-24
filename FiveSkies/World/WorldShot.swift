@@ -120,7 +120,8 @@ struct WorldShot: Equatable {
         shot.numbers.setBand(1, top: -300, height: 900, stars: 0, colors: night)
         shot.numbers.setBand(2, top: -200, height: 900, stars: 0.62, colors: isha)
         shot.numbers.setBand(3, top: shelves.first, height: 240, stars: 0, colors: WorldGradient(top: maghrib.top, middle: maghrib.middle, bottom: 0xD9482F))
-        shot.numbers.setBand(4, top: shelves.second, height: 420, stars: 0, colors: WorldGradient(top: 0x0A4E9E, middle: 0x0F5CAD, bottom: 0x1668BE))
+        // Deep enough that the glass of the tab bar over it stays dark, with light symbols.
+        shot.numbers.setBand(4, top: shelves.second, height: 420, stars: 0, colors: WorldGradient(top: 0x0A3F86, middle: 0x0B4590, bottom: 0x0A3A7C))
         shot.numbers.setBand(5, top: stage.height * 6, height: 300, stars: 0, colors: night)
         shot.numbers[WorldNumbers.Slot.sunX] = Float(stage.width * 0.8)
         shot.numbers[WorldNumbers.Slot.sunY] = -260

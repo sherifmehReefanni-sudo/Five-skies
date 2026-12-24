@@ -912,3 +912,27 @@ Open
 - Found on sunnah.com, for the scholar and for our Hisn text: hisn:52 has a missing alif and a missing space; hisn:13 a missing space; hisn:53 a wrong vowel; Bukhari 789 has a vowel slip in "liman". Abu Dawud 142's English says "beard" where the Arabic says "between the fingers". Clean pages used instead: Bukhari 831, 3370 and 735, Muslim 234a and 588a.
 - Quran text: ayah 1 of every surah after al-Fatihah is stored with the basmalah joined on. Any transliteration or translation shown beside it must cover the basmalah too, or the lines do not match.
 - For Swift: the clips are short H.264 files, bundle them; hold on the last frame, then swap to the still.
+
+## The new look is in the app (Dec 24, 2026, Opus with five builders and two separate checkers)
+Reef said yes to building the preview into the app. Branch `revamp-look`.
+
+How it works (`FiveSkies/World/`)
+- `SkyWorld.metal` draws every background from the 92 numbers in `WorldNumbers`. `WorldCamera` is shared by all tabs and moves the numbers on springs that are worked out from the time, so a change of tab or page is one camera move. A page frames the picture with `.worldPage(...)` and lets it scroll with `.worldScroll(...)`. Pages are clear.
+- The rule that joins the three looks: sky = where you are in the day, tile = what you have done, lantern = what you have learned.
+- Day page (Iznik) from Dhuhr to Maghrib, night page (Mihrab) for the rest; Light and Dark in Themes hold one of them. Auto no longer follows the iPhone's own light or dark setting.
+- A paused `TimelineView` only draws again when what its closure holds has changed. That left old pictures on the screen in the first cloud run, so the resting numbers are handed in (`camera.rest`).
+
+What is where
+- Today: five horizons, the present prayer open (the prayer whose time it is, not the sky's period, which turns 45 minutes before Maghrib). Between midnight and Fajr marks go to the day before (`PrayerDay.trackedDate`); You's wall keeps calendar days.
+- Quran: the sun holds the reading place, 30 marks for the juz. The surah name flies into the reader's sun. The ayahs stand on a still ground and wait until it covers the sky.
+- Learn: a path of lanterns: wudu, ba/ta/tha, prayer, finish the ayah (Al-Faatiha). The old Learn screens are the round buttons and rows below it.
+- Filmed lessons: pictures and clips in `Resources/Lessons` (7.8 MB, made in Blender, no real people). The words come from the relay with the stories, key `lessons`, never from the repo. Source and script: `ClaudeWork\FiveSkies\revamp-2026-12-23\`. DRAFT, no scholar has read them; with drafts off the two filmed lamps are hidden.
+- You: the month as a wall of tiles, then shelves of tools. Removed: Cormorant Garamond, the old ornament files, the shooting star.
+
+Needs Fable review before release (checkpoint 1). A separate checker ran all 6,236 ayahs: no character changed, every slice joins back byte for byte, a hidden word is always a whole word. Files: `Quran/SurahReaderView.swift`, `Quran/ReaderOrnament.swift`, `Quran/SurahNameFlight.swift`, `Lessons/Ayah/*`, `Lessons/Filmed/LessonStepPane.swift`, `Translations/AyahAidsView.swift`, `Learn/Pronounce/PronouncePracticeView.swift`.
+
+Open
+- sunnah.com's own typing mistakes in three dua pages (hisn 13, 52, 53) are copied as printed; decide on a source before release.
+- Battery: while a surah plays with the sun in view the background draws every frame. Measure on a phone.
+- The sky themes only change Qibla, the day page, the welcome and the adhan screen.
+

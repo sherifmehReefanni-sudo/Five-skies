@@ -213,6 +213,41 @@ final class TodayLookTests: XCTestCase {
         XCTAssertEqual(day.trackedDate(at: date(23, 50)), date(23, 50))
     }
 
+    /// In a northern summer Isha can begin after midnight. The evening is one day all the same.
+    func testMaghribAfterMidnightIsStillThatEvening() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let late = PrayerDay(
+            fajr: day.fajr, sunrise: day.sunrise, dhuhr: day.dhuhr, asr: day.asr,
+            maghrib: date(22), isha: date(24, 20), tomorrowFajr: date(27))
+        for minute in [5, 15, 25] {
+            let marked = late.markDate(for: .maghrib, at: date(24, minute), calendar: calendar)
+            XCTAssertTrue(calendar.isDate(marked, inSameDayAs: date(22)))
+        }
+    }
+
+    /// At twenty past midnight Isha is last evening's, and Fajr belongs to the day that has begun.
+    func testAfterMidnightOnlyIshaIsLastEvenings() {
+        XCTAssertEqual(day.markDate(for: .fajr, at: date(0, 20)), date(0, 20))
+        XCTAssertEqual(day.markDate(for: .isha, at: date(0, 20)), day.trackedDate(at: date(0, 20)))
+    }
+
+    func testTheSunStaysOffTheButtons() {
+        for phone in phones {
+            for look in [look(phone), largeLook(phone)] {
+                for open in Prayer.allCases {
+                    let layout = look.layout(on: stage(phone), open: open)
+                    let shot = look.shot(on: stage(phone), open: open)
+                    let radius = Double(shot.numbers[WorldNumbers.Slot.sunRadius])
+                    let top = Double(shot.numbers[WorldNumbers.Slot.sunY]) - radius
+                    let buttons = layout.contentTop(TodayLook.index(of: open)) + look.openWords + TodayLook.buttonGap + look.buttonsHeight
+                    let end = layout.contentTop(TodayLook.index(of: open)) + layout.openHeight
+                    XCTAssertTrue(top >= buttons - 0.5 || top >= end - 0.66 * radius, "\(open) on \(phone.height)")
+                }
+            }
+        }
+    }
+
     func testTheSkyKnowsWhenItChangesNext() {
         for hour in 0..<24 {
             let now = date(hour, 7), next = day.skyChange(after: now)
