@@ -23,7 +23,7 @@ struct PrayerTimelineProvider: TimelineProvider {
         let config = SharedPrayerConfigStore.shared.loadOrFallback()
         let entries = PrayerWidgetTimeline.entries(config: config, now: now, progressStep: progressStep)
         if entries.isEmpty {
-            // No prayer times could be computed here: show placeholder times and try again in an hour.
+            // No prayer times could be computed here: the widgets say so. Try again in an hour.
             let fallback = PrayerWidgetEntry.placeholder(at: now, timeZone: config.place.timeZone)
             completion(Timeline(entries: [fallback], policy: .after(now.addingTimeInterval(3600))))
             return

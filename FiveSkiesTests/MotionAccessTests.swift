@@ -56,69 +56,6 @@ final class MotionAccessTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(AmbientPace.streak, 1.0 / 30.0)
     }
 
-    func testTheNightSkyIsOnlyRedrawnForAShootingStarWhileOneCrosses() {
-        for index in [0, 1, 7, 33_000_000] {
-            let start = ShootingStarTiming.start(ofWindow: index)
-            let end = start + ShootingStarTiming.duration
-            let nextStart = ShootingStarTiming.start(ofWindow: index + 1)
-            XCTAssertEqual(ShootingStarTiming.nextDraw(after: end + 0.01), nextStart, "sleeps until the next one")
-            XCTAssertEqual(ShootingStarTiming.nextDraw(after: end - 0.001), end, accuracy: 0.000_01, "one last draw clears it")
-            XCTAssertEqual(
-                ShootingStarTiming.nextDraw(after: start + 0.1),
-                start + 0.1 + AmbientPace.streak,
-                accuracy: 0.000_01
-            )
-            XCTAssertGreaterThanOrEqual(nextStart - start, 20)
-            XCTAssertLessThanOrEqual(nextStart - start, 30)
-        }
-    }
-
-    func testTheShootingStarScheduleAlwaysMovesOn() {
-        let begin = Date(timeIntervalSinceReferenceDate: 820_000_000)
-        var previous: Date?
-        var count = 0
-        for date in ShootingStarSchedule().entries(from: begin, mode: .normal).prefix(200) {
-            if let previous {
-                XCTAssertGreaterThan(date, previous)
-            } else {
-                XCTAssertEqual(date, begin)
-            }
-            previous = date
-            count += 1
-        }
-        XCTAssertEqual(count, 200)
-        // About 25 draws for each streak, one streak in 25 seconds: 200 draws last minutes, not seconds.
-        XCTAssertGreaterThan(previous?.timeIntervalSince(begin) ?? 0, 120)
-    }
-
-    // MARK: - The skyline of the older sky (wallpapers, share images)
-
-    func testTheSkylineStaysInItsStripUnderTheWords() {
-        for foot in [CGFloat(66), 114] {
-            for width in [CGFloat(305), 332, 370, 375, 390, 402, 440] {
-                for height in [CGFloat(420), 610, 900, 1500] {
-                    let top = SkylineLayout.top(in: CGSize(width: width, height: height), fraction: 0.52, foot: foot)
-                    let tip = top + SkylineLayout.tip * width / SkylineLayout.designSize.width
-                    XCTAssertGreaterThanOrEqual(tip, height - foot, "\(foot), \(width) x \(height)")
-                    XCTAssertLessThan(tip, height, "the skyline is still in sight")
-                }
-            }
-        }
-    }
-
-    func testTheSkylineTipIsTheHighestPointOfTheDrawing() {
-        let rect = CGRect(origin: .zero, size: SkylineLayout.designSize)
-        for path in [HillShape().path(in: rect), MosqueSkylineShape().path(in: rect)] {
-            // The curve itself, not its control points.
-            XCTAssertGreaterThanOrEqual(path.cgPath.boundingBoxOfPath.minY, SkylineLayout.tip)
-        }
-    }
-
-    func testWithoutAStripTheSkylineKeepsItsShareOfTheHeight() {
-        let size = CGSize(width: 390, height: 844)
-        XCTAssertEqual(SkylineLayout.top(in: size, fraction: 0.52, foot: nil), 844 * 0.52, accuracy: 0.001)
-    }
-
     // MARK: - Contrast of mixed colours
 
     func testBlendEnds() {

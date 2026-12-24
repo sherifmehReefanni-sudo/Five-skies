@@ -87,17 +87,21 @@ targets:
       - path: FiveSkiesWidgets
       - path: FiveSkies/WidgetSupport/SharedPrayerConfig.swift
       - path: FiveSkies/WidgetSupport/PrayerWidgetTimeline.swift
+      - path: FiveSkies/WidgetSupport/WidgetLook.swift
+      - path: FiveSkies/WidgetSupport/WidgetSky.swift
       - path: FiveSkies/WidgetSupport/WidgetViews.swift
+      - path: FiveSkies/World/WorldSky.swift
+      - path: FiveSkies/World/WorldNumbers.swift
       - path: FiveSkies/Prayer/PrayerDay.swift
       - path: FiveSkies/Prayer/PrayerTimesService.swift
       - path: FiveSkies/Location/Coordinate.swift
       - path: FiveSkies/Location/Place.swift
       - path: FiveSkies/Settings/AppSettings.swift
       - path: FiveSkies/Settings/SettingsAdhanMapping.swift
-      - path: FiveSkies/Today/SkyStyle.swift
-      - path: FiveSkies/Today/SkylineShapes.swift
       - path: FiveSkies/Today/TileTimeFormat.swift
       - path: FiveSkies/Today/Color+Hex.swift
+      - path: FiveSkies/Resources/Fonts/ElMessiri-Variable.ttf
+        buildPhase: resources
     dependencies:
       - package: Adhan
         product: Adhan
@@ -107,6 +111,8 @@ targets:
         CFBundleDisplayName: Five Skies
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - ElMessiri-Variable.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

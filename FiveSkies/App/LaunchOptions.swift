@@ -4,6 +4,8 @@ import Foundation
 /// `-FSFixedPhase <fajr|dhuhr|asr|maghrib|isha>` freezes time inside that sky and skips location.
 struct LaunchOptions {
     static let fixedPhaseArgument = "-FSFixedPhase"
+    /// Read once: the launch arguments never change while the app runs.
+    static let processArguments = ProcessInfo.processInfo.arguments
 
     let fixedPhase: Prayer?
     let isUnitTestHost: Bool

@@ -25,7 +25,7 @@ final class FeaturesUITests: XCTestCase {
         goBack(app)
 
         openTool(app, tile: "moreTile-themes", title: "themesTitle")
-        XCTAssertTrue(app.buttons["themeCard-living"].waitForExistence(timeout: 10), "Theme cards did not appear")
+        XCTAssertTrue(app.buttons["appearance-auto"].waitForExistence(timeout: 10), "The choices did not appear")
         attachScreenshot(named: "themes")
         goBack(app)
 

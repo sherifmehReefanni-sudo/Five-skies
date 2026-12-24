@@ -120,6 +120,24 @@ final class ListenUITests: XCTestCase {
         app.terminate()
     }
 
+    /// By day the bars come from a white page onto the night of You. The picture shows whether the words
+    /// on their glass can still be read.
+    @MainActor
+    func testTheMiniPlayerOnYouByDay() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "dhuhr", "-FSFakeListen"]
+        app.launch()
+        playFirstSurah(app)
+        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(app.buttons["nowPlayingClose"].waitForExistence(timeout: 20), "The mini player is missing on Today")
+        attachScreenshot(named: "mini-player-today-day")
+        app.tabBars.buttons["You"].tap()
+        XCTAssertTrue(app.buttons["nowPlayingClose"].waitForExistence(timeout: 20), "The mini player is missing on You")
+        Thread.sleep(forTimeInterval: 2)
+        attachScreenshot(named: "mini-player-you-day")
+        app.terminate()
+    }
+
     /// While a surah is loaded the lists make room for the mini player: the last row of Learn and of
     /// a pushed screen can be scrolled clear of it and tapped.
     @MainActor

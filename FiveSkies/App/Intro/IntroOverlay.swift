@@ -146,7 +146,7 @@ struct IntroOverlay: ViewModifier {
                     }
                     // Both send what they hold now as well as what comes later.
                     .onReceive(IntroLaunchRecorder.shared.$source) { source in
-                        if IntroPolicy.givesWay(to: source, arguments: SkyTheme.processArguments) {
+                        if IntroPolicy.givesWay(to: source, arguments: LaunchOptions.processArguments) {
                             giveWay()
                         }
                     }
@@ -175,7 +175,7 @@ struct IntroOverlay: ViewModifier {
             lastShown: store.lastShown,
             now: Date(),
             source: source,
-            arguments: SkyTheme.processArguments,
+            arguments: LaunchOptions.processArguments,
             isUnitTestHost: LaunchOptions().isUnitTestHost,
             isFirstRunPending: isFirstRunPending,
             reduceMotion: reduceMotion
@@ -188,7 +188,7 @@ struct IntroOverlay: ViewModifier {
         // One turn of the run loop, so the scene has told us what it was opened with.
         await Task.yield()
         guard stage == .waiting else { return }
-        let arguments = SkyTheme.processArguments
+        let arguments = LaunchOptions.processArguments
         let decision = IntroPolicy.decide(Self.inputs(
             isFirstRunPending: isFirstRunPending,
             source: IntroLaunchRecorder.shared.source,

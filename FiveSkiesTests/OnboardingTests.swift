@@ -105,6 +105,8 @@ final class OnboardingTests: XCTestCase {
         let skies = OnboardingPage.allCases.map(\.sky)
         XCTAssertEqual(skies, [.fajr, .dhuhr, .maghrib, .isha])
         XCTAssertEqual(Set(skies).count, skies.count)
+        let order = skies.compactMap(Prayer.allCases.firstIndex(of:))
+        XCTAssertEqual(order, order.sorted(), "Going on goes forward through a day")
     }
 
     func testButtonIdentifiers() {

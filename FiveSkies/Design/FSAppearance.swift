@@ -65,7 +65,7 @@ struct FSSkinEnvironment: ViewModifier {
         let skin = FSSkin.effective(
             appearance: appearance,
             phase: camera.phase,
-            arguments: SkyTheme.processArguments
+            arguments: LaunchOptions.processArguments
         )
         return content
             .environment(\.fsSkin, skin)

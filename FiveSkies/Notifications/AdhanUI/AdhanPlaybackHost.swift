@@ -18,6 +18,14 @@ struct AdhanPlaybackHost: ViewModifier {
         content
             // The app's sky rests under the player.
             .ambientMotionPaused(router.request != nil)
+            // For pictures: `-FSAdhanPlayer <prayer>` opens the player beside a fixed phase.
+            .onAppear {
+                let given = LaunchOptions.processArguments
+                guard LaunchOptions().fixedPhase != nil,
+                      let at = given.firstIndex(of: "-FSAdhanPlayer"), given.indices.contains(at + 1),
+                      let prayer = Prayer(rawValue: given[at + 1]) else { return }
+                router.open(prayer: prayer, time: Date())
+            }
             // `initial`: on a cold launch the tap can arrive before this view exists.
             .onChange(of: router.tab, initial: true) { _, tab in
                 guard let tab else { return }

@@ -1,15 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// The Qibla screen: living sky, a compass whose needle points toward the Kaaba, and turn guidance.
+/// The Qibla screen: the sky of the hour with a compass on it. Turning the iPhone turns the sky, and
+/// when it faces the Qibla the light comes to the middle and the horizon settles. What to do is said
+/// on the ground below.
 /// It opens over Today from the Qibla button there, with a Done button when `onDone` is given.
-/// It stays on a sky, so its text and icons stay light in both skins.
 struct QiblaTabView: View {
     // TodayView receives its LocationProvider from FiveSkiesApp rather than the environment,
     // so this screen owns its own instance, started the same way.
     @StateObject private var location: LocationProvider
     @StateObject private var headingProvider: HeadingProvider
     @State private var locatingTimedOut = false
+    /// The app's own background, behind the tab underneath. Read for the hour only, never moved from here.
+    @Environment(WorldCamera.self) private var world
 
     /// How long to wait for the first fix before showing the Makkah fallback, as on Today.
     private static let locatingTimeout: UInt64 = 4_000_000_000
@@ -31,35 +34,34 @@ struct QiblaTabView: View {
 
     var body: some View {
         QiblaScreen(
+            phase: world.phase,
             place: place,
             isLocating: isLocating,
-            fixedPhase: launch.fixedPhase,
             heading: headingProvider.heading,
             headingAccuracy: headingProvider.accuracy,
             compassAvailable: headingProvider.isAvailable,
-            pillOpensSettings: requestsLocation && location.isDenied,
+            isLocationDenied: requestsLocation && location.isDenied,
             requestLocation: requestLocation,
             onDone: onDone
         )
-            .fsLightStatusBar()
-            .onAppear {
-                if requestsLocation {
-                    location.start()
-                }
-                headingProvider.start()
+        .onAppear {
+            if requestsLocation {
+                location.start()
             }
-            .onDisappear {
-                headingProvider.stop()
+            headingProvider.start()
+        }
+        .onDisappear {
+            headingProvider.stop()
+        }
+        .task {
+            guard requestsLocation, !locatingTimedOut else { return }
+            do {
+                try await Task.sleep(nanoseconds: Self.locatingTimeout)
+            } catch {
+                return
             }
-            .task {
-                guard requestsLocation, !locatingTimedOut else { return }
-                do {
-                    try await Task.sleep(nanoseconds: Self.locatingTimeout)
-                } catch {
-                    return
-                }
-                locatingTimedOut = true
-            }
+            locatingTimedOut = true
+        }
     }
 
     /// True while the first device fix is still expected, so no fallback direction is shown yet.
@@ -96,21 +98,57 @@ struct QiblaTabView: View {
 }
 
 private struct QiblaScreen: View {
+    /// The hour of the sky.
+    let phase: Prayer
     let place: Place
     let isLocating: Bool
-    let fixedPhase: Prayer?
     let heading: Double?
     /// Reported compass accuracy in degrees; negative when the compass needs calibrating.
     let headingAccuracy: Double?
     /// False on a device with no compass.
     let compassAvailable: Bool
-    let pillOpensSettings: Bool
+    let isLocationDenied: Bool
     let requestLocation: () -> Void
     let onDone: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .largeTitle) private var bearingSize: CGFloat = 60
+    /// This screen covers a tab that still owns the shared background, so it has one of its own.
+    @State private var camera: WorldCamera
+    @State private var turn: QiblaTurn
+    @State private var headerHeight: Double = 100
+    @State private var showsPicker = false
+
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.fsSkin) private var skin
+
+    private static let page = WorldPage.other("qibla")
+    /// The same side margin as Today.
+    private static let margin = CGFloat(TodayLook.margin)
+
+    init(
+        phase: Prayer,
+        place: Place,
+        isLocating: Bool,
+        heading: Double?,
+        headingAccuracy: Double?,
+        compassAvailable: Bool,
+        isLocationDenied: Bool,
+        requestLocation: @escaping () -> Void,
+        onDone: (() -> Void)?
+    ) {
+        self.phase = phase
+        self.place = place
+        self.isLocating = isLocating
+        self.heading = heading
+        self.headingAccuracy = headingAccuracy
+        self.compassAvailable = compassAvailable
+        self.isLocationDenied = isLocationDenied
+        self.requestLocation = requestLocation
+        self.onDone = onDone
+        _camera = State(initialValue: WorldCamera(phase: phase))
+        var turn = QiblaTurn()
+        turn.follow(heading)
+        _turn = State(initialValue: turn)
+    }
 
     private var resolved: Coordinate {
         place.coordinate
@@ -124,11 +162,6 @@ private struct QiblaScreen: View {
 
     private var guidance: QiblaGuidance.State {
         QiblaGuidance.state(bearing: bearing, heading: heading)
-    }
-
-    /// The compass exists but has not given its first reading yet.
-    private var isStartingCompass: Bool {
-        bearing != nil && heading == nil && compassAvailable
     }
 
     /// The compass is reading, but not well enough to trust.
@@ -149,49 +182,70 @@ private struct QiblaScreen: View {
 
     var body: some View {
         ZStack {
-            QiblaSky(place: place, fixedPhase: fixedPhase)
-            ScrollView {
-                VStack(spacing: 0) {
-                    header
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                    QiblaCompass(bearing: bearing, heading: heading, guidance: guidance)
-                        .padding(.top, 24)
-                    bearingLabel
-                        .padding(.top, 20)
-                        .padding(.horizontal, 20)
-                    guidancePill
-                        .padding(.top, 16)
-                        .padding(.horizontal, 20)
-                    if needsCalibration {
-                        calibrationHint
-                            .padding(.top, 10)
-                            .padding(.horizontal, 20)
-                    }
-                    if !isLocating && bearing == nil {
-                        locationHelp
-                            .padding(.top, 16)
-                            .padding(.horizontal, 20)
-                    }
-                    if let bearing = bearing {
-                        detailsCard(bearing: bearing)
-                            .padding(.top, 16)
-                            .padding(.horizontal, 20)
-                    }
-                    Color.clear
-                        .frame(height: 24)
-                        .accessibilityHidden(true)
+            WorldBackdrop()
+                .ambientMotionPaused(showsPicker)
+            GeometryReader { proxy in
+                // It can report no size first.
+                if proxy.size.width > 1, proxy.size.height > 1 {
+                    page(QiblaLayout(stage: stage(proxy), headerHeight: headerHeight))
                 }
-                .frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .foregroundStyle(FSColor.onSky)
+        }
+        .onChange(of: heading) { _, now in
+            turn.follow(now)
+        }
+        .onChange(of: phase) { _, now in
+            camera.phase = now
+        }
+        .environment(camera)
+        .sheet(isPresented: $showsPicker) {
+            CityPickerSheet()
         }
     }
 
+    /// The same stage `worldPage` works out, for the words.
+    private func stage(_ proxy: GeometryProxy) -> WorldStage {
+        let insets = proxy.safeAreaInsets
+        return WorldStage(
+            width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.top + insets.bottom,
+            topInset: insets.top,
+            bottomInset: insets.bottom,
+            phase: camera.phase,
+            isDayGround: !skin.isDark
+        )
+    }
+
+    private func page(_ layout: QiblaLayout) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                    .onGeometryChange(for: Double.self) { proxy in
+                        Double(proxy.size.height)
+                    } action: { height in
+                        headerHeight = height
+                    }
+                QiblaCompass(bearing: bearing, heading: heading, guidance: guidance, layout: layout, sky: camera.sky)
+                    .padding(.top, CGFloat(QiblaLayout.markRoom))
+                    .padding(.bottom, CGFloat(QiblaLayout.foot + QiblaLayout.wordsRoom))
+                ground
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .worldScroll(Self.page)
+        .worldPage(Self.page, value: QiblaPose(headerHeight: headerHeight, bearing: bearing, turn: turn)) { stage in
+            QiblaLayout.shot(stage, pose: QiblaPose(headerHeight: headerHeight, bearing: bearing, turn: turn))
+        }
+        .modifier(QiblaStatusBar(groundTop: layout.groundTop))
+    }
+
+    // MARK: On the sky
+
     private var header: some View {
-        // At the accessibility sizes the title and Done share the first row and the pill gets its own.
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 8) {
                 Text("Qibla")
                     .fsDisplayFont(size: 38, relativeTo: .largeTitle)
@@ -200,166 +254,207 @@ private struct QiblaScreen: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("qiblaTitle")
                 Spacer(minLength: 8)
-                if !typeSize.isAccessibilitySize {
-                    locationPill
-                }
                 if let onDone {
                     doneButton(onDone)
                 }
             }
-            if typeSize.isAccessibilitySize {
-                locationPill
-            }
+            placeButton
         }
-    }
-
-    /// The pill never wraps, so it stops growing where its longest text still fits the screen.
-    private var locationPill: some View {
-        LocationPill(
-            text: locationText,
-            opensSettings: pillOpensSettings,
-            identifier: "qiblaLocationPill",
-            request: requestLocation
-        )
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .foregroundStyle(Color(hex: camera.sky.ink))
+        .padding(.horizontal, Self.margin)
+        .padding(.top, 8)
     }
 
     private func doneButton(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let quiet = TodayLook.quietButton(on: camera.sky)
+        return Button(action: action) {
             Text("Done")
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(FSColor.onSky)
+                .font(.body.weight(.semibold))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 18)
                 .frame(minHeight: 44)
-                .background(Capsule().fill(FSColor.onSky.opacity(0.16)))
-                .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
+                .background(Color(hex: quiet.color, opacity: quiet.opacity), in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.95))
         .accessibilityHint(Text("Goes back to Today"))
         .accessibilityIdentifier("qiblaDone")
     }
 
-    /// Same rules as the Today pill.
-    private var locationText: String {
+    /// Where the direction is for. With a chosen city, or with location refused, it opens the city
+    /// picker, which can change either. Otherwise it asks for the location again.
+    private var placeButton: some View {
+        let opensPicker = isLocationDenied || LocationPillText.hasChosenCity
+        return Button {
+            if opensPicker {
+                showsPicker = true
+            } else {
+                requestLocation()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "location")
+                    .accessibilityHidden(true)
+                Text(verbatim: placeText)
+            }
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
+        .accessibilityHint(Text(opensPicker ? LocationPillText.changePlaceHint : LocationPillText.useLocationHint))
+        .accessibilityIdentifier("qiblaLocationPill")
+    }
+
+    /// Same rules as on Today.
+    private var placeText: String {
         if isLocating {
             return LocationPillText.locating
         }
         return place.isFallback ? LocationPillText.fallback : LocationPillText.current
     }
 
-    @ViewBuilder
-    private var bearingLabel: some View {
-        if isLocating {
-            HStack(spacing: 12) {
+    // MARK: On the ground
+
+    private var ground: some View {
+        VStack(spacing: 0) {
+            Group {
+                if isLocating {
+                    locatingWords
+                } else if let bearing {
+                    guidanceWords(bearing: bearing)
+                } else {
+                    locationHelp
+                }
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Self.margin)
+            if needsCalibration {
+                calibrationHint
+                    .padding(.top, 14)
+                    .padding(.horizontal, Self.margin)
+            }
+            if let bearing {
+                details(bearing: bearing)
+                    .padding(.top, 14)
+            }
+        }
+        .foregroundStyle(FSColor.text)
+    }
+
+    private func headline(_ text: String) -> some View {
+        Text(verbatim: text)
+            .fsDisplayFont(size: 34, relativeTo: .largeTitle)
+            .fsOneLine(minimumScale: 0.6)
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.body)
+            .foregroundStyle(FSColor.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var locatingWords: some View {
+        VStack(spacing: 8) {
+            FSAdaptiveStack(spacing: 12, stackedAlignment: .center) {
                 ProgressView()
-                    .tint(FSColor.onSky)
-                    .controlSize(.regular)
-                Text("Finding your location")
-                    .font(.title2.weight(.heavy))
-                    .fsSkyText(shadow: 0.5, radius: 17, y: 10)
-                    .fsOneLine(minimumScale: 0.6)
+                    .tint(FSColor.accent)
+                headline("Finding your location")
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("qiblaLocating")
-        } else if let bearing = bearing {
-            Text(QiblaGuidance.bearingText(bearing))
-                .font(.system(size: bearingSize, weight: .black))
-                .kerning(-2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .fsSkyText(shadow: 0.5, radius: 17, y: 10)
-                .accessibilityIdentifier("qiblaBearing")
-        } else {
-            Text("Set your location")
-                .font(.largeTitle.weight(.black))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .fsSkyText(shadow: 0.5, radius: 17, y: 10)
-                .accessibilityIdentifier("qiblaBearing")
+            line("The direction appears as soon as your location is found")
         }
     }
 
-    private var guidancePill: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: isLocating ? "location.circle" : iconName)
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(guidance == .aligned ? QiblaPalette.mint : QiblaPalette.gold)
-                    .accessibilityHidden(true)
-                Text(pillText)
-                    .font(.subheadline.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder
+    private func guidanceWords(bearing: Double) -> some View {
+        VStack(spacing: 4) {
+            switch guidance {
+            case .aligned:
+                HStack(spacing: 10) {
+                    mark("checkmark")
+                    headline(guidance.text)
+                }
+                .foregroundStyle(FSColor.done)
+            case .turnRight:
+                HStack(spacing: 12) {
+                    headline(guidance.text)
+                    mark("arrow.right")
+                }
+            case .turnLeft:
+                HStack(spacing: 12) {
+                    mark("arrow.left")
+                    headline(guidance.text)
+                }
+            case .noCompass, .needsLocation:
+                // Without a reading the direction itself is what one needs.
+                headline(QiblaGuidance.bearingText(bearing))
+                    .accessibilityLabel(Text(verbatim: QiblaGuidance.spokenBearing(bearing)))
+                    .accessibilityIdentifier("qiblaBearing")
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .frame(minHeight: 44)
-            .background(Capsule().fill(QiblaPalette.ink.opacity(0.55)))
-            .overlay(
-                Capsule().strokeBorder(
-                    guidance == .aligned ? QiblaPalette.mint.opacity(0.8) : FSColor.onSky.opacity(0.3),
-                    lineWidth: 1
-                )
-            )
-            if !isLocating, let detail = QiblaGuidance.turnDetail(heading: heading, bearing: bearing) {
-                // On its own dark capsule: small text straight on a day sky is too faint to read.
+            if heading == nil {
+                // The compass exists but has not given its first reading yet, or there is none.
+                line(compassAvailable ? "Starting the compass" : guidance.text)
+            } else {
+                turnDetail
+            }
+        }
+    }
+
+    /// Always as high as its text, so the rows below stay where they are when it goes away.
+    private var turnDetail: some View {
+        ZStack {
+            Text(verbatim: " ")
+                .accessibilityHidden(true)
+            if let detail = QiblaGuidance.turnDetail(heading: heading, bearing: bearing) {
                 Text(verbatim: detail)
-                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(FSColor.secondary)
                     .monospacedDigit()
-                    .foregroundStyle(FSColor.onSky)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(QiblaPalette.ink.opacity(0.55)))
                     .accessibilityLabel(Text(QiblaGuidance.spokenTurnDetail(heading: heading, bearing: bearing) ?? detail))
                     .accessibilityIdentifier("qiblaTurnDetail")
             }
         }
+        .font(.title3.weight(.medium))
     }
 
-    private var pillText: String {
-        if isLocating {
-            return "The direction appears as soon as your location is found"
-        }
-        if isStartingCompass {
-            return "Starting the compass"
-        }
-        return guidance.text
+    private func mark(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.title2.weight(.semibold))
+            .accessibilityHidden(true)
     }
 
     /// Shown when the compass reports poor accuracy.
     private var calibrationHint: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(QiblaPalette.gold)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(FSColor.error)
                 .accessibilityHidden(true)
             Text("Compass accuracy is low. Move your iPhone in a figure of eight, away from metal and magnets.")
-                .font(.footnote.weight(.semibold))
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(skyPanel(MoreMetrics.controlRadius))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("qiblaCalibration")
     }
 
     /// Shown when there is no location to work the direction out from.
     private var locationHelp: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(pillOpensSettings ? "Location is off" : "No location yet")
-                .font(.headline.weight(.heavy))
+        VStack(spacing: 10) {
+            headline("Set your location")
+                .accessibilityIdentifier("qiblaBearing")
+            Text(isLocationDenied ? "Location is off" : "No location yet")
+                .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text("The Qibla direction is worked out from where you are. Your location stays on this iPhone.")
-                .font(.subheadline)
-                .foregroundStyle(FSColor.onSkySecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            line("The Qibla direction is worked out from where you are. Your location stays on this iPhone.")
             Button {
-                if pillOpensSettings {
+                if isLocationDenied {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         openURL(url)
                     }
@@ -367,148 +462,75 @@ private struct QiblaScreen: View {
                     requestLocation()
                 }
             } label: {
-                Text(pillOpensSettings ? "Open Settings" : "Use my location")
-                    .font(.subheadline.weight(.heavy))
-                    .foregroundStyle(QiblaPalette.ink)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(QiblaPalette.gold))
-                    .contentShape(Capsule())
+                Text(isLocationDenied ? "Open Settings" : "Use my location")
             }
-            .buttonStyle(PressScaleButtonStyle())
+            .buttonStyle(WorldButtonStyle(fill: FSColor.accent, ink: FSColor.onAccent))
+            .padding(.top, 6)
             .accessibilityIdentifier("qiblaLocationHelpButton")
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(skyPanel(MoreMetrics.cardRadius))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("qiblaLocationHelp")
     }
 
     /// The direction in plain numbers, for use with or without the compass.
-    private func detailsCard(bearing: Double) -> some View {
-        VStack(spacing: 0) {
-            detailRow(
-                title: "Direction",
-                value: "\(QiblaGuidance.wholeDegrees(bearing))° from north",
-                spoken: QiblaGuidance.spokenBearing(bearing),
-                identifier: "qiblaDetailDirection"
-            )
-            if let metres = distanceToMakkah {
-                let rounded = Double(QiblaGuidance.roundedKilometres(metres)) * 1000
-                Rectangle()
-                    .fill(FSColor.onSky.opacity(0.16))
-                    .frame(height: 1)
-                    .accessibilityHidden(true)
-                detailRow(
-                    title: "Distance to Makkah",
-                    value: "About \(PlaceFormatting.distanceText(rounded))",
-                    spoken: nil,
-                    identifier: "qiblaDistance"
-                )
-            }
-            if let heading = heading {
-                Rectangle()
-                    .fill(FSColor.onSky.opacity(0.16))
-                    .frame(height: 1)
-                    .accessibilityHidden(true)
-                detailRow(
-                    title: "You are facing",
-                    value: QiblaGuidance.bearingText(heading),
-                    spoken: QiblaGuidance.spokenBearing(heading),
-                    identifier: "qiblaDetailHeading"
-                )
+    private func details(bearing: Double) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FSRowGroup(dividerInset: FSRow.sideInset) {
+                if let heading {
+                    detailRow(
+                        title: "Direction",
+                        value: QiblaGuidance.bearingText(bearing),
+                        spoken: QiblaGuidance.spokenBearing(bearing),
+                        identifier: "qiblaBearing"
+                    )
+                    detailRow(
+                        title: "You are facing",
+                        value: QiblaGuidance.bearingText(heading),
+                        spoken: QiblaGuidance.spokenBearing(heading),
+                        identifier: "qiblaDetailHeading"
+                    )
+                }
+                if let metres = distanceToMakkah {
+                    let rounded = Double(QiblaGuidance.roundedKilometres(metres)) * 1000
+                    detailRow(
+                        title: "Distance to Makkah",
+                        value: "About \(PlaceFormatting.distanceText(rounded))",
+                        spoken: nil,
+                        identifier: "qiblaDistance"
+                    )
+                }
             }
             if !compassAvailable && heading == nil {
-                Rectangle()
-                    .fill(FSColor.onSky.opacity(0.16))
-                    .frame(height: 1)
-                    .accessibilityHidden(true)
-                Text("No compass here. Find north another way, then turn clockwise to the direction above.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(FSColor.onSkySecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 12)
+                line("No compass here. Find north another way, then turn clockwise to the direction above.")
+                    .padding(.horizontal, FSRow.sideInset)
                     .accessibilityIdentifier("qiblaNoCompassNote")
             }
         }
-        .padding(.horizontal, 16)
-        .background(skyPanel(MoreMetrics.cardRadius))
+        // The rows bring their own room at the sides; their words start under the title.
+        .padding(.horizontal, Self.margin - FSRow.sideInset)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("qiblaDetails")
     }
 
     private func detailRow(title: String, value: String, spoken: String?, identifier: String) -> some View {
-        FSAdaptiveStack(alignment: .firstTextBaseline, spacing: 12, stackedSpacing: 2) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(FSColor.onSkySecondary)
-            Spacer(minLength: 0)
-            Text(verbatim: value)
-                .font(.subheadline.weight(.heavy))
-                .monospacedDigit()
-                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 0)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(verbatim: spoken ?? value))
-        .accessibilityIdentifier(identifier)
-    }
-
-    /// A dark see-through panel that keeps light text readable on any sky.
-    private func skyPanel(_ radius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return shape
-            .fill(QiblaPalette.ink.opacity(0.55))
-            .overlay(shape.strokeBorder(FSColor.onSky.opacity(0.22), lineWidth: 1))
-    }
-
-    private var iconName: String {
-        switch guidance {
-        case .needsLocation: return "location.slash"
-        case .noCompass: return "safari"
-        case .aligned: return "checkmark.circle.fill"
-        case .turnRight: return "arrow.right"
-        case .turnLeft: return "arrow.left"
-        }
+        FSRow(title, value: value, trailing: .none)
+            .monospacedDigit()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityValue(Text(verbatim: spoken ?? value))
+            .accessibilityIdentifier(identifier)
     }
 }
 
-enum QiblaPalette {
-    static let gold = Color(hex: 0xFBC56A)
-    static let goldLight = Color(hex: 0xFFF1C9)
-    static let mint = FSColor.onSkyDone
-    static let ink = Color(hex: 0x120B1F)
-}
+/// The clock over the sky, until the ground has scrolled up to it. A modifier of its own: only this
+/// follows the scrolling.
+private struct QiblaStatusBar: ViewModifier {
+    let groundTop: Double
 
-/// The app sky for the current prayer period at the place, or the forced phase.
-/// The sun and moon are hidden so nothing bright sits behind the compass and bearing.
-private struct QiblaSky: View {
-    let place: Place
-    let fixedPhase: Prayer?
+    @Environment(WorldCamera.self) private var camera
 
-    @Environment(\.appClock) private var clock
-    private let service = PrayerTimesService()
-
-    var body: some View {
-        TimelineView(.periodic(from: clock.now(), by: 60)) { _ in
-            let current = phase(at: clock.now())
-            ZStack {
-                SkyView(phase: current, showsCelestial: false)
-                SkyLegibilityScrim(phase: current)
-                // The compass, direction and cards sit below where the scrim has faded out.
-                SkyReadingTint(phase: current)
-            }
-        }
-    }
-
-    private func phase(at now: Date) -> Prayer {
-        if let fixed = fixedPhase {
-            return fixed
-        }
-        return service.prayerDay(for: place, on: now)?.skyPhase(at: now) ?? .isha
+    func body(content: Content) -> some View {
+        let isOverSky = camera.scroll < groundTop - Double(FSStatusBarRule.clockLine)
+        content.fsLightStatusBar(isOverSky && QuranSkyInk.isLight(camera.sky))
     }
 }

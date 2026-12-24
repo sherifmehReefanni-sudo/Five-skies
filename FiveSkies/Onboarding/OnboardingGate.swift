@@ -87,7 +87,8 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
 
     var isLast: Bool { next == nil }
 
-    /// Each page has its own sky.
+    /// Each page stands on its own sky, in the order of a day. After the last one the welcome goes on to
+    /// the sky Today has at this hour.
     var sky: Prayer {
         switch self {
         case .welcome: return .fajr
@@ -97,20 +98,12 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .welcome: return "sparkles"
-        case .location: return "location.fill"
-        case .alerts: return "bell.fill"
-        case .done: return "checkmark.circle.fill"
-        }
-    }
-
+    /// The last two words stay together where a big title breaks.
     var title: String {
         switch self {
-        case .welcome: return "Welcome to Five Skies"
+        case .welcome: return "Welcome to Five\u{00A0}Skies"
         case .location: return "Times for where you are"
-        case .alerts: return "A gentle call to prayer"
+        case .alerts: return "A gentle call to\u{00A0}prayer"
         case .done: return "You are set"
         }
     }
@@ -140,7 +133,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
         }
     }
 
-    /// The quiet second choice under the gold button, on the pages that ask for something.
+    /// The quiet second choice beside the main button, on the pages that ask for something.
     var secondaryTitle: String? {
         switch self {
         case .location, .alerts: return "Not now"
@@ -151,4 +144,12 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var titleIdentifier: String { "onboardingTitle-\(number)" }
 
     var primaryIdentifier: String { isLast ? "onboardingDone" : "onboardingNext" }
+}
+
+/// The words around the practice star on the last page.
+enum OnboardingPractice {
+    static let before = "Try it here. This one is only practice and is not saved."
+    static let after = "One piece of the day's tile is lit. Five prayers fill it."
+    static let markLabel = "Mark the practice prayer"
+    static let unmarkLabel = "Unmark the practice prayer"
 }

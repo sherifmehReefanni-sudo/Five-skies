@@ -1,20 +1,13 @@
 import SwiftUI
 
-/// Themes: light, dark or following the sky outside, the drawn sky of the few screens that still have
-/// one, and sky wallpapers to save.
+/// Themes: light, dark or following the sky outside, and sky wallpapers to save.
 struct ThemesView: View {
-    @AppStorage(SkyTheme.storageKey) private var storedTheme: SkyTheme = SkyTheme.defaultTheme
     @AppStorage(FSAppearance.storageKey) private var appearance: FSAppearance = FSAppearance.defaultAppearance
     @State private var shareImage: SkySharedImage?
     @State private var renderingWallpaper: ThemeWallpaper?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init() {}
-
-    /// The card shown as chosen: the `-FSTheme` screenshot choice when present, else the stored one.
-    private var selectedTheme: SkyTheme {
-        SkyTheme.launchTheme(in: SkyTheme.processArguments) ?? storedTheme
-    }
 
     var body: some View {
         ScrollView {
@@ -23,7 +16,6 @@ struct ThemesView: View {
                     FSScreenTitle("Themes", identifier: "themesTitle")
                     appearanceChoice
                 }
-                skyChoice
                 wallpapers
             }
             .foregroundStyle(FSColor.text)
@@ -86,56 +78,6 @@ struct ThemesView: View {
             .strokeBorder(isChosen ? FSColor.accent : FSColor.hairline, lineWidth: isChosen ? 3 : 1)
     }
 
-    // MARK: - The drawn sky
-
-    private var skyChoice: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            FSGroupTitle("Drawn sky")
-            Text(verbatim: ThemeText.skyNote)
-                .font(.subheadline)
-                .foregroundStyle(FSColor.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
-                spacing: 18
-            ) {
-                ForEach(SkyTheme.allCases) { theme in
-                    themeCard(theme)
-                }
-            }
-        }
-    }
-
-    private func themeCard(_ theme: SkyTheme) -> some View {
-        let isChosen = selectedTheme == theme
-        return Button {
-            storedTheme = theme
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                SkyView(phase: .maghrib, showsCelestial: true, themeOverride: theme, fillsScreen: false)
-                    .environment(\.ambientMotionEnabled, false)
-                    .frame(height: 104)
-                    .clipShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
-                    .overlay(chosenEdge(isChosen))
-                Text(verbatim: theme.title)
-                    .font(.body.weight(isChosen ? .semibold : .regular))
-                Text(verbatim: theme.caption)
-                    .font(.footnote)
-                    .foregroundStyle(FSColor.secondary)
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .sensoryFeedback(.selection, trigger: isChosen)
-        .accessibilityLabel(Text(verbatim: "\(theme.title) sky"))
-        .accessibilityHint(Text(verbatim: theme.caption))
-        .accessibilityAddTraits(isChosen ? AccessibilityTraits.isSelected : AccessibilityTraits())
-        .accessibilityIdentifier("themeCard-\(theme.rawValue)")
-    }
-
     // MARK: - Wallpapers
 
     private var wallpapers: some View {
@@ -156,7 +98,6 @@ struct ThemesView: View {
     private func wallpaperCard(_ wallpaper: ThemeWallpaper) -> some View {
         VStack(spacing: 8) {
             wallpaper.sky
-                .environment(\.ambientMotionEnabled, false)
                 .aspectRatio(ThemeWallpaper.pixelSize.width / ThemeWallpaper.pixelSize.height, contentMode: .fit)
                 .frame(maxWidth: typeSize.isAccessibilitySize ? CGFloat(200) : CGFloat.infinity)
                 .clipShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
@@ -201,7 +142,7 @@ struct ThemesView: View {
     }
 }
 
-/// The three wallpaper skies, always drawn as living skies whatever the app theme.
+/// The three wallpaper skies.
 enum ThemeWallpaper: String, CaseIterable, Identifiable {
     case night
     case sunset
@@ -228,15 +169,13 @@ enum ThemeWallpaper: String, CaseIterable, Identifiable {
         }
     }
 
-    var sky: SkyView {
-        SkyView(phase: phase, showsCelestial: true, themeOverride: .living, fillsScreen: false)
+    var sky: WorldStill {
+        WorldStill(prayer: phase, showsLights: true)
     }
 }
 
 /// The words on the Themes screen that say what each choice changes.
 enum ThemeText {
     static let appearanceNote = "On Auto the page is light from Dhuhr until Maghrib and dark for the rest of the day."
-    /// Keep this in step with the screens that draw `SkyView` without a theme of their own.
-    static let skyNote = "Today, Quran, Learn and You always follow the time of day. This sky is for Qibla, the day page, the welcome and the adhan screen."
     static let wallpaperNote = "Save opens the share sheet. Choose Save Image to keep it in Photos."
 }

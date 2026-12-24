@@ -106,6 +106,7 @@ final class WelcomeTests: XCTestCase {
         for page in OnboardingPage.allCases {
             texts += [page.title, page.message, page.primaryTitle, page.secondaryTitle ?? ""]
         }
+        texts += [OnboardingPractice.before, OnboardingPractice.after, OnboardingPractice.markLabel, OnboardingPractice.unmarkLabel]
         for text in texts {
             XCTAssertFalse(text.contains("\u{2014}"), "No em dashes: \(text)")
             let words = text.lowercased().split { !$0.isLetter }.map(String.init)
@@ -116,6 +117,7 @@ final class WelcomeTests: XCTestCase {
         for intent in WelcomeIntent.allCases {
             XCTAssertLessThanOrEqual(intent.title.count, 40, "Keep the choice short: \(intent.title)")
         }
+        XCTAssertTrue(OnboardingPractice.before.contains("not saved"), "The practice star says that it stores nothing")
         XCTAssertEqual(OnboardingPage.done.title, "You are set")
         XCTAssertEqual(OnboardingPage.location.secondaryTitle, "Not now")
         XCTAssertEqual(OnboardingPage.alerts.secondaryTitle, "Not now")

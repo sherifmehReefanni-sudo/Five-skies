@@ -943,5 +943,13 @@ Open
 - One UI test lost its first tap on Learn right after a cold start; not explained.
 - sunnah.com's own typing mistakes in three dua pages (hisn 13, 52, 53) are copied as printed; decide on a source before release.
 - Battery: while a surah plays with the sun in view the background draws every frame. Measure on a phone.
-- The sky themes only change Qibla, the day page, the welcome and the adhan screen.
+
+## Second round of the look (Dec 24, 2026, evening): the last old screens
+Branch `revamp-look-2`. The welcome, the adhan player, Qibla, the day page, the widgets, the wallpapers and the share cards moved to the living sky.
+- A cover or sheet over a tab has a camera of its own; the tab behind keeps the picture.
+- Widgets cannot run the shader: `WidgetSupport/WidgetLook.swift` (numbers) and `WidgetSky.swift` (shapes) draw the same skies. `WorldSky.swift` and `WorldNumbers.swift` are compiled into the widget too, so no UIKit or app-only types in them. The font El Messiri is bundled with the widget as well.
+- Saved images use `World/WorldStill.swift`. Share cards never have a sun or stars behind the ayah.
+- Deleted: `SkyView`, `SkyStyle`, `SkylineShapes`, `SkyTheme` and the choice of a drawn sky (Midnight, Emerald, Desert), because no screen draws that sky any more. The old key `appearance.skyTheme` is simply ignored.
+- Widgets: with no times (polar, no fallback chosen) they say so instead of showing made-up times, and Makkah's times are labelled when no place is set.
+- Next step for marking a prayer from a widget is in the report of builder G: the marks must move to the App Group first.
 
