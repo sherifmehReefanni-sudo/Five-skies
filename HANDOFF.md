@@ -934,7 +934,7 @@ Needs Fable review before release (checkpoint 1). A separate checker ran all 6,2
 Status (Dec 24, 16:30 ET)
 - Cloud run 51651594097 on 61bb066 is green: 1,728 unit tests, all UI tests, the Release build. Both checkers passed after several rejections (five rounds on the screens, two on Quran text).
 - The words of the filmed lessons are on the relay (deployed 13:13 ET, `reviewed` false). The version before is `stories_2026-12-23b.json`.
-- Merged to main and sent to TestFlight for Reef.
+- Merged to main; TestFlight build 26 uploaded from main.
 
 Open
 - Mini player on You by day: its glass can stay light after coming from Today, and its words are light. Not seen in a picture yet.
