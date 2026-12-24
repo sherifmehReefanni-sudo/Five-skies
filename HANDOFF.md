@@ -903,3 +903,12 @@ Open
 - Four hands-on lessons: wudu, ba/ta/tha, the moves of prayer, finish the ayah. Wudu and prayer wording is shortened from the checked guides (still draft). The letter sound hints are new and unreviewed.
 - Rule found while building: never draw stars or sparks behind Quran text, they can be read as the dots of letters.
 - WAITING for his yes before building it in Swift. `revamp-r1` tests never got a Mac; do not rerun until the look is settled.
+
+### Prayer and wudu with filmed people (Dec 24, 2026)
+- Reef asked for much more detail in Learn: a man/woman choice, a lifelike person, what to say at each step, with translation AND transliteration. His answers: MakeHuman download approved, "Real, full faces".
+- Done in the playable preview (same link): 16 prayer steps, 11 wudu steps, each with a filmed movement, a sharp still, a close-up, instructions, words (Arabic, transliteration, translation, each switchable, tap to count), "scholars differ" notes and sources, then two short games.
+- The people are our own renders: MakeHuman CC0 body, clothes made and simulated in Blender (`bpy` 5.3.1). No person was photographed. Studio scripts and all finished media are on his PC in `ClaudeWork\FiveSkies\revamp-2026-12-23\` (`five-skies-studio-2026-12-24.zip`, `five-skies-playable-2026-12-24.zip`). Order: `film.py <male|female>`, `film_w.py <male|female> <rest|feet|start>`, `encode.py`. One film at a time: two at once ran out of memory.
+- Wording: a separate checker read it against the sources three times and rejected it twice; all fixes are in (`words.js` in the playable zip). It is still DRAFT: no scholar has read it.
+- Found on sunnah.com, for the scholar and for our Hisn text: hisn:52 has a missing alif and a missing space; hisn:13 a missing space; hisn:53 a wrong vowel; Bukhari 789 has a vowel slip in "liman". Abu Dawud 142's English says "beard" where the Arabic says "between the fingers". Clean pages used instead: Bukhari 831, 3370 and 735, Muslim 234a and 588a.
+- Quran text: ayah 1 of every surah after al-Fatihah is stored with the basmalah joined on. Any transliteration or translation shown beside it must cover the basmalah too, or the lines do not match.
+- For Swift: the clips are short H.264 files, bundle them; hold on the last frame, then swap to the still.
