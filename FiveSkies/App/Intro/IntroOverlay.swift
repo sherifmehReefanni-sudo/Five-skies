@@ -112,7 +112,7 @@ struct IntroOverlay: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The sky behind rests, and its first shooting star waits, until the moment is over.
+            // The sky behind rests until the moment is over.
             .ambientMotionPaused(stage != .gone)
             .overlay {
                 if stage != .gone {

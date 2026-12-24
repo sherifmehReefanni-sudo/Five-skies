@@ -100,13 +100,6 @@ final class DesignSystemComponentsTests: XCTestCase {
         XCTAssertFalse(FSStatusBarRule.asksForLight(skin: .mihrab, isOverSky: true))
     }
 
-    func testTheSkyCountsUntilItsFootPassesTheClock() {
-        XCTAssertTrue(FSStatusBarRule.skyIsBehindClock(bottom: 560, foot: 60))
-        XCTAssertTrue(FSStatusBarRule.skyIsBehindClock(bottom: 105, foot: 60))
-        XCTAssertFalse(FSStatusBarRule.skyIsBehindClock(bottom: 100, foot: 60))
-        XCTAssertFalse(FSStatusBarRule.skyIsBehindClock(bottom: -20, foot: 0))
-    }
-
     func testEachRequestIsKeptApart() {
         var requests = FSStatusBarRequests()
         let first = UUID()

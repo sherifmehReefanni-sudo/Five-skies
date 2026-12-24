@@ -176,7 +176,9 @@ private struct FilmedLessonDoor: View {
                         .foregroundStyle(LessonInk.body)
                         .accessibilityIdentifier("lessonMissing")
                     if hasChecked, !isChecking {
-                        Text("It is not here yet. Check your connection, or try again later.")
+                        Text(stories.relayReviewed == false && !stories.showDrafts
+                            ? "This lesson is still being checked. Please come back later."
+                            : "It is not here yet. Check your connection, or try again later.")
                             .foregroundStyle(LessonInk.quiet)
                     }
                     Button {

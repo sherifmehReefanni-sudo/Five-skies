@@ -151,6 +151,7 @@ struct LearnTabView: View {
                         open(lesson, among: state.lessons, layout: layout)
                     }
                     ground
+                        .id(Self.groundID)
                 }
             }
             .scrollIndicators(.hidden)
@@ -179,10 +180,16 @@ struct LearnTabView: View {
         .environment(\.colorScheme, .dark)
     }
 
+    private static let groundID = "learnGround"
+
     /// Brings the next lamp a little below the middle, with what comes after it in sight above.
     private func showNext(_ scroller: ScrollViewProxy, in state: LessonPathState) {
-        guard let lesson = state.next ?? state.lessons.last else { return }
-        scroller.scrollTo(lesson, anchor: UnitPoint(x: 0.5, y: 0.6))
+        if let lesson = state.next {
+            scroller.scrollTo(lesson, anchor: UnitPoint(x: 0.5, y: 0.6))
+        } else {
+            // Every lamp is lit: what is left to do is on the ground.
+            scroller.scrollTo(Self.groundID, anchor: UnitPoint(x: 0.5, y: 0.45))
+        }
     }
 
     // MARK: - Opening and closing a lesson

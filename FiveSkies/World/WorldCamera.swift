@@ -13,7 +13,7 @@ enum WorldPage: Hashable {
 @Observable
 final class WorldCamera {
     /// The prayer period now. Set at the root of the window.
-    var phase: Prayer = .maghrib
+    var phase: Prayer
     /// True while springs are running: the backdrop then draws every frame.
     private(set) var isMoving = false
     /// How far the page in front has scrolled, in points.
@@ -27,11 +27,26 @@ final class WorldCamera {
     @ObservationIgnored private var hasShot = false
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private let born = Date.now
+    @ObservationIgnored private var drift: Double = 4
+    @ObservationIgnored private var lastDrift: Double = 0
+
+    init(phase: Prayer = .maghrib) {
+        self.phase = phase
+    }
 
     var sky: WorldSky { WorldSky.of(phase) }
 
     /// Seconds since launch for the slow movement in the sky. Small numbers, so the shader stays exact.
     func clock(at date: Date) -> Double { date.timeIntervalSince(born) }
+
+    /// The time of everything that drifts in the sky. It stands still while nothing may drift and goes on
+    /// from there, so clouds never jump. Every tab asks for the same frame; only the first moves it on.
+    func skyTime(at date: Date, drifts: Bool) -> Double {
+        let now = clock(at: date)
+        if drifts { drift += min(max(now - lastDrift, 0), 0.2) }
+        lastDrift = max(lastDrift, now)
+        return drift
+    }
 
     /// The picture at a moment, scroll included.
     func numbers(at date: Date = .now) -> WorldNumbers {
@@ -42,6 +57,13 @@ final class WorldCamera {
     func show(_ page: WorldPage, shot: WorldShot, scroll: Double = 0, animated: Bool) {
         self.page = page
         frame(shot, scroll: scroll, animated: animated)
+    }
+
+    /// Counts pages that went away while the picture was still theirs.
+    private(set) var vacancies = 0
+
+    func leave(_ page: WorldPage) {
+        if page == self.page { vacancies += 1 }
     }
 
     /// The page in front changes its framing (another prayer opened, a new size). Ignored for any other page.
@@ -56,12 +78,10 @@ final class WorldCamera {
         self.scroll = scroll
     }
 
-    /// Breathing of the sun with the reciter, 0 to 1, and the tilt of a drag. Small nudges on top of the shot.
-    func nudge(pulse: Double? = nil, parallaxY: Double? = nil, glow: Double? = nil, animated: Bool) {
+    /// Breathing of the sun with the reciter, 0 to 1. A small nudge on top of the shot.
+    func nudge(pulse: Double, animated: Bool) {
         var next = shot
-        if let pulse { next.numbers[WorldNumbers.Slot.pulse] = Float(pulse) }
-        if let parallaxY { next.numbers[WorldNumbers.Slot.parallaxY] = Float(parallaxY) }
-        if let glow { next.numbers[WorldNumbers.Slot.glow] = Float(glow) }
+        next.numbers[WorldNumbers.Slot.pulse] = Float(pulse)
         guard next != shot else { return }
         frame(next, scroll: scroll, animated: animated)
     }

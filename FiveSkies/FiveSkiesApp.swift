@@ -25,7 +25,7 @@ struct FiveSkiesApp: App {
     @StateObject private var navigator = QuranNavigator(route: AppRoute.launchRoute(in: ProcessInfo.processInfo.arguments))
 
     /// The living background every tab stands on, and the sparks over it.
-    @State private var camera = WorldCamera()
+    @State private var camera: WorldCamera
     @State private var sparks = WorldSparks()
 
     private let launch: LaunchOptions
@@ -94,6 +94,9 @@ struct FiveSkiesApp: App {
         }
         // Locals only: the autoclosure below must not capture self.
         let monitorClock = clock
+        let firstMoment = monitorClock.now()
+        let firstDay = WorldClock.day(settings: settings, location: location, service: service, now: firstMoment)
+        _camera = State(initialValue: WorldCamera(phase: firstDay?.skyPhase(at: firstMoment) ?? .maghrib))
         let monitor = PrayerArrivalMonitor(
             service: service,
             settings: settings,

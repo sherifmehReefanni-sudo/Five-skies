@@ -5,6 +5,8 @@ import SwiftUI
 /// times are for. Plain rows. Its title shows above the tab bar, so one can see that there is more.
 struct TodayGround: View {
     let now: Date
+    /// The day the marks belong to, see `PrayerDay.trackedDate`.
+    let marked: Date
     let timeZone: TimeZone
     /// The height of the title strip.
     let peek: Double
@@ -23,7 +25,7 @@ struct TodayGround: View {
                 TodayDayCards(now: now, timeZone: timeZone)
                 DailyPortionCard(now: now)
                 ContinueCard(now: now)
-                TodayTrackerRow(now: now, markedToday: markedToday)
+                TodayTrackerRow(now: marked, markedToday: markedToday)
                 if let place {
                     TodayRowLine()
                     Button(action: openPlace) {

@@ -15,12 +15,6 @@ enum FSStatusBarRule {
     /// The middle of the clock on every iPhone with this app sits above this line.
     static let clockLine: CGFloat = 44
 
-    /// True while the sky, which ends `foot` points above the bottom of its view, is still behind
-    /// the clock.
-    static func skyIsBehindClock(bottom: CGFloat, foot: CGFloat) -> Bool {
-        bottom - foot > clockLine
-    }
-
     /// The dark skin has a light status bar already.
     static func asksForLight(skin: FSSkin, isOverSky: Bool) -> Bool {
         !skin.isDark && isOverSky

@@ -195,8 +195,30 @@ final class TodayLookTests: XCTestCase {
         XCTAssertEqual(TodayWords.line(for: .fajr, day: day, now: date(8, 10)), "Began 3 hours 10 minutes ago.")
         // Late morning opens Dhuhr's sky before its time.
         XCTAssertEqual(TodayWords.line(for: .dhuhr, day: day, now: date(9)), "Comes in 3 hours.")
-        // The evening sky opens a little before sunset.
+        // Opened by hand before its time.
         XCTAssertEqual(TodayWords.line(for: .maghrib, day: day, now: date(16, 30)), "Comes in 30 minutes.")
+    }
+
+    /// The sky turns to evening 45 minutes early. The prayer that is open does not.
+    func testLateAsrIsStillAsr() {
+        XCTAssertEqual(day.skyPhase(at: date(16, 30)), .maghrib)
+        XCTAssertEqual(day.currentPrayer(at: date(16, 30)), .asr)
+    }
+
+    /// Isha marked at twenty past midnight belongs to the evening that has just passed.
+    func testAMarkAfterMidnightBelongsToTheEveningBefore() {
+        let store = PrayedStore()
+        XCTAssertEqual(store.dayKey(for: day.trackedDate(at: date(0, 20))), store.dayKey(for: date(0, 20).addingTimeInterval(-86_400)))
+        XCTAssertEqual(day.trackedDate(at: date(5)), date(5))
+        XCTAssertEqual(day.trackedDate(at: date(23, 50)), date(23, 50))
+    }
+
+    func testTheSkyKnowsWhenItChangesNext() {
+        for hour in 0..<24 {
+            let now = date(hour, 7), next = day.skyChange(after: now)
+            XCTAssertGreaterThan(next, now)
+            XCTAssertEqual(day.skyPhase(at: next.addingTimeInterval(-1)), day.skyPhase(at: now))
+        }
     }
 
     func testTheCountdownRoundsUpAndNeverSaysNothing() {

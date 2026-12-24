@@ -113,7 +113,7 @@ final class LessonFilmPlayer: ObservableObject {
                 .sink { [weak self] _ in
                     MainActor.assumeIsolated {
                         guard let self else { return }
-                        self.ended(item)
+                        self.ended(item, brokeOff: ended == AVPlayerItem.failedToPlayToEndTimeNotification)
                     }
                 }
                 .store(in: &watches)
@@ -124,16 +124,16 @@ final class LessonFilmPlayer: ObservableObject {
             .sink { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    self.ended(item)
+                    self.ended(item, brokeOff: true)
                 }
             }
             .store(in: &watches)
     }
 
     /// A late note about an older clip, or about one that was started again, changes nothing.
-    private func ended(_ item: AVPlayerItem) {
+    private func ended(_ item: AVPlayerItem, brokeOff: Bool) {
         guard item === player.currentItem else { return }
-        if item.status == .readyToPlay, item.duration.isNumeric, player.currentTime() < item.duration - CMTime(value: 1, timescale: 5) {
+        if !brokeOff, item.status == .readyToPlay, item.duration.isNumeric, player.currentTime() < item.duration - CMTime(value: 1, timescale: 5) {
             return
         }
         isMoving = false

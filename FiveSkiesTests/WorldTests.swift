@@ -76,4 +76,32 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(WorldNumbers().values.count, WorldNumbers.count)
         XCTAssertEqual(WorldNumbers.shaderCount, 92)
     }
+
+    // MARK: - Drifting and leaving
+
+    @MainActor
+    func testTheCloudsStandStillAndGoOnFromThere() {
+        let camera = WorldCamera()
+        let start = Date.now
+        var last = camera.skyTime(at: start, drifts: true)
+        for frame in 1...30 {
+            last = camera.skyTime(at: start.addingTimeInterval(Double(frame) / 15), drifts: true)
+        }
+        let held = camera.skyTime(at: start.addingTimeInterval(600), drifts: false)
+        XCTAssertEqual(held, last)
+        let after = camera.skyTime(at: start.addingTimeInterval(600.05), drifts: true)
+        XCTAssertEqual(after, held + 0.05, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testOnlyThePageInFrontLeavesAGap() {
+        let camera = WorldCamera()
+        camera.show(.reader, shot: WorldShot(), animated: false)
+        camera.leave(.quran)
+        XCTAssertEqual(camera.vacancies, 0)
+        // A swipe back that is let go: the list came and went.
+        camera.show(.quran, shot: WorldShot(), animated: false)
+        camera.leave(.quran)
+        XCTAssertEqual(camera.vacancies, 1)
+    }
 }

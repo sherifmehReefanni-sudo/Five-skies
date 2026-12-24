@@ -220,7 +220,7 @@ private struct TodayBandView: View {
 
     private var openPart: some View {
         VStack(alignment: .leading, spacing: TodayLook.buttonGap) {
-            TodayOpenDetail(band: band)
+            TodayOpenDetail(band: band, sky: sky)
                 .onGeometryChange(for: Double.self) { proxy in
                     Double(proxy.size.height)
                 } action: { value in
@@ -274,6 +274,7 @@ extension TodayBandView: Equatable {
 /// The time, the plain label and the line of the open horizon.
 private struct TodayOpenDetail: View {
     let band: TodayBand
+    let sky: WorldSky
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -293,9 +294,20 @@ private struct TodayOpenDetail: View {
                 .font(.body)
                 .accessibilityIdentifier("todayLine")
         }
+        // Clouds pass behind these words by day.
+        .modifier(TodaySkyWords(sky: sky))
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// White words get a soft dark edge, so they stay readable over a cloud. Dark words need none.
+private struct TodaySkyWords: ViewModifier {
+    let sky: WorldSky
+
+    func body(content: Content) -> some View {
+        content.fsSkyText(Color(hex: sky.ink), shadow: sky.ink == 0xFFFFFF ? 0.6 : 0, radius: 5, y: 1)
     }
 }
 

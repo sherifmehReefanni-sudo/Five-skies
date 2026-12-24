@@ -97,6 +97,18 @@ struct PrayerDay: Equatable {
         return .isha
     }
 
+    /// The next moment `skyPhase(at:)` changes, or can change.
+    func skyChange(after date: Date) -> Date {
+        [fajr, sunrise, asr, sunsetStart, isha].first(where: { $0 > date }) ?? tomorrowFajr
+    }
+
+    /// The day a prayer marked at `date` belongs to: after midnight and before Fajr that is still the
+    /// evening before, because Isha's time began then.
+    func trackedDate(at date: Date) -> Date {
+        guard date < fajr else { return date }
+        return Calendar.current.date(byAdding: .day, value: -1, to: date) ?? date
+    }
+
     /// The prayer whose time has begun at `date`, or nil between sunrise and Dhuhr when none has.
     /// Before Fajr this is the previous night's Isha.
     func currentPrayer(at date: Date) -> Prayer? {

@@ -14,7 +14,7 @@ struct WorldBackdrop: View {
             TimelineView(.animation(minimumInterval: isMoving ? nil : AmbientPace.drift, paused: !isMoving && !ambient)) { context in
                 WorldPicture(
                     numbers: camera.numbers(at: max(context.date, Date.now)),
-                    time: ambient || isMoving ? camera.clock(at: context.date) : 4,
+                    time: camera.skyTime(at: context.date, drifts: ambient),
                     size: proxy.size
                 )
             }
@@ -128,7 +128,16 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
                             if page == .quran || page == .reader || page == .lesson { sparks?.clear() }
                             camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
                         }
-                        .onDisappear { isInFront = false }
+                        .onDisappear {
+                            isInFront = false
+                            camera.leave(page)
+                        }
+                        // Another page framed the picture and went away again, as when a swipe back
+                        // is let go half way: this one never left, so it takes the picture back.
+                        .onChange(of: camera.vacancies) { _, _ in
+                            guard isInFront, camera.page != page else { return }
+                            camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
+                        }
                         .onChange(of: stage) { _, now in
                             guard isInFront else { return }
                             camera.update(page, shot: shot(now), animated: motion)

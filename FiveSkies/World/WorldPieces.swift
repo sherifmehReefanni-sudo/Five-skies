@@ -143,6 +143,16 @@ struct WorldLantern: View {
     }
 }
 
+/// Gives a little under the finger. Still with motion off.
+private struct WorldPressed: ViewModifier {
+    let isPressed: Bool
+    let scale: CGFloat
+
+    func body(content: Content) -> some View {
+        PressScaleLabel(label: content, isPressed: isPressed, pressedScale: scale)
+    }
+}
+
 /// Big soft buttons that stand on a sky or in a lantern.
 struct WorldButtonStyle: ButtonStyle {
     var fill: Color
@@ -156,9 +166,8 @@ struct WorldButtonStyle: ButtonStyle {
             .padding(.horizontal, 24)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: 52)
             .background(fill, in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
             .contentShape(Capsule())
+            .modifier(WorldPressed(isPressed: configuration.isPressed, scale: 0.95))
     }
 }
 
@@ -173,8 +182,7 @@ struct WorldRoundButtonStyle: ButtonStyle {
             .foregroundStyle(ink)
             .frame(minWidth: 48, minHeight: 48)
             .background(fill, in: Circle())
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
             .contentShape(Circle())
+            .modifier(WorldPressed(isPressed: configuration.isPressed, scale: 0.9))
     }
 }

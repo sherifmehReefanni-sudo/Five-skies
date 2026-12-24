@@ -98,6 +98,7 @@ private struct TodayScreen: View {
     let isDenied: Bool
     let requestLocation: () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var prayed: Set<Prayer> = []
     /// What the tile shows: a marked prayer joins once its stars have arrived.
     @State private var tile: Set<Prayer> = []
@@ -140,11 +141,13 @@ private struct TodayScreen: View {
     var body: some View {
         let shown = place ?? Place.makkahFallback
         let outcome = service.prayerDayOutcome(for: shown, on: now)
+        let marked = outcome.day?.trackedDate(at: now) ?? now
         WorldTab {
             GeometryReader { proxy in
                 if let day = outcome.day {
                     horizons(
                         day: day,
+                        marked: marked,
                         timeZone: shown.timeZone,
                         notices: isLocating ? [] : Self.notices(for: outcome, placeNote: placeNote),
                         stage: stage(proxy)
@@ -168,11 +171,15 @@ private struct TodayScreen: View {
         .sensoryFeedback(.success, trigger: markCount)
         .sensoryFeedback(.impact(weight: .light), trigger: unmarkCount)
         // Also when coming back from You, where the tracker can change today.
-        .onAppear(perform: reload)
-        .task(id: store.dayKey(for: now)) {
-            reload()
+        .onAppear { reload(marked) }
+        .task(id: store.dayKey(for: marked)) {
+            reload(marked)
         }
-        .onBackupRestored(reload)
+        .onBackupRestored { reload(marked) }
+        // Coming back later, the page opens at the present prayer again.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { chosen = nil }
+        }
         .sheet(isPresented: $showsSettings) {
             SettingsHomeView(place: place, isSheet: true)
                 .environmentObject(settings)
@@ -239,8 +246,9 @@ private struct TodayScreen: View {
         let open: Prayer
     }
 
-    private func horizons(day: PrayerDay, timeZone: TimeZone, notices: [String], stage: WorldStage) -> some View {
-        let phase = day.skyPhase(at: now)
+    private func horizons(day: PrayerDay, marked: Date, timeZone: TimeZone, notices: [String], stage: WorldStage) -> some View {
+        // Not the period of the sky, which turns to Maghrib a while before the prayer begins.
+        let phase = day.currentPrayer(at: now) ?? .dhuhr
         let open = chosen ?? phase
         let look = look(on: stage)
         let layout = look.layout(on: stage, open: open)
@@ -257,7 +265,7 @@ private struct TodayScreen: View {
                             layout: layout,
                             spots: spots,
                             focus: $focus,
-                            actions: actions(phase: phase),
+                            actions: actions(phase: phase, marked: marked),
                             measured: note
                         )
                         header(timeZone: timeZone, notices: notices, ink: Color(hex: WorldSky.of(.fajr).ink))
@@ -266,7 +274,7 @@ private struct TodayScreen: View {
                     .contentShape(Rectangle())
                     // Sideways, because up and down scrolls the page.
                     .simultaneousGesture(swipe(from: open, phase: phase))
-                    ground(timeZone: timeZone, peek: look.peek) {
+                    ground(timeZone: timeZone, marked: marked, peek: look.peek) {
                         withAnimation(motionEnabled ? .spring(response: 0.45, dampingFraction: 0.9) : nil) {
                             reader.scrollTo(Self.groundID, anchor: .top)
                         }
@@ -310,7 +318,7 @@ private struct TodayScreen: View {
         }
     }
 
-    private func actions(phase: Prayer) -> TodayBandActions {
+    private func actions(phase: Prayer, marked: Date) -> TodayBandActions {
         TodayBandActions(
             open: { show($0, phase: phase) },
             openSpoken: { prayer in
@@ -321,7 +329,7 @@ private struct TodayScreen: View {
                     focus = prayer
                 }
             },
-            toggle: toggle,
+            toggle: { toggle($0, on: marked) },
             qibla: { navigator.openQibla() }
         )
     }
@@ -354,15 +362,16 @@ private struct TodayScreen: View {
 
     // MARK: - Marking
 
-    private func reload() {
-        prayed = store.prayers(on: now)
+    /// `day` is the day the marks belong to, see `PrayerDay.trackedDate`.
+    private func reload(_ day: Date) {
+        prayed = store.prayers(on: day)
         tile = prayed
     }
 
-    private func toggle(_ prayer: Prayer) {
+    private func toggle(_ prayer: Prayer, on day: Date) {
         let marking = !prayed.contains(prayer)
-        store.setPrayed(marking, prayer, on: now)
-        prayed = store.prayers(on: now)
+        store.setPrayed(marking, prayer, on: day)
+        prayed = store.prayers(on: day)
         let spoken = prayer.displayName + (marking ? " marked as prayed" : " not marked")
         UIAccessibility.post(notification: .announcement, argument: spoken)
         guard marking else {
@@ -460,9 +469,10 @@ private struct TodayScreen: View {
         }
     }
 
-    private func ground(timeZone: TimeZone, peek: Double, reveal: (() -> Void)?) -> some View {
+    private func ground(timeZone: TimeZone, marked: Date, peek: Double, reveal: (() -> Void)?) -> some View {
         TodayGround(
             now: now,
+            marked: marked,
             timeZone: timeZone,
             peek: peek,
             markedToday: prayed.count,
@@ -498,7 +508,7 @@ private struct TodayScreen: View {
                 .padding(.horizontal, TodayLook.margin)
                 .padding(.top, 72)
                 .padding(.bottom, 20)
-                ground(timeZone: timeZone, peek: 0, reveal: nil)
+                ground(timeZone: timeZone, marked: now, peek: 0, reveal: nil)
             }
         }
         .modifier(TodayPage(spots: spots) { scroll in
