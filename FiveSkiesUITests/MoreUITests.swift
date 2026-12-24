@@ -17,8 +17,8 @@ final class MoreUITests: XCTestCase {
 
         let trackerTile = app.buttons["moreTile-tracker"]
         XCTAssertTrue(trackerTile.waitForExistence(timeout: 10), "More grid did not appear")
-        XCTAssertTrue(app.buttons["youHeroPrayers"].exists, "The hero does not show today's prayers")
-        XCTAssertTrue(app.buttons["youHeroPlace"].exists, "The hero has no way to the Quran")
+        XCTAssertTrue(todayTile(app).exists, "The wall has no tile for today")
+        XCTAssertTrue(app.buttons["youMonthPrevious"].exists, "There is no way to earlier months")
         attachScreenshot(named: "more")
         for tool in ["preferences", "glossary", "sources", "give", "mosques", "halal", "themes", "ramadan"] {
             XCTAssertTrue(app.buttons["moreTile-\(tool)"].exists, "\(tool) is not on You any more")
@@ -57,27 +57,50 @@ final class MoreUITests: XCTestCase {
         attachScreenshot(named: "more-lower")
     }
 
+    /// A tile opens its day, a prayer marked there is a change on the wall, and the reading place under
+    /// the shelves opens the reader.
     @MainActor
-    func testTheHeroOpensTheTrackerAndTheQuran() throws {
+    func testATileOpensItsDayAndThePlaceOpensTheQuran() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-FSSkin", "iznik", "-FSFixedPhase", "isha", "-FSContinueSample", "-FSOpenTab", "you"]
         app.launch()
 
-        let prayers = app.buttons["youHeroPrayers"]
-        XCTAssertTrue(prayers.waitForExistence(timeout: 20), "The hero did not appear")
-        attachScreenshot(named: "you-hero-place")
-        prayers.tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["trackerTitle"].waitForExistence(timeout: 10),
-            "The arches did not open the tracker"
-        )
-        goBack(app)
+        let tile = todayTile(app)
+        XCTAssertTrue(tile.waitForExistence(timeout: 20), "Today's tile did not appear")
+        let before = tile.label
+        tile.tap()
+        let fajr = app.buttons["dayEditor-fajr"]
+        XCTAssertTrue(fajr.waitForExistence(timeout: 10), "The day did not open")
+        attachScreenshot(named: "you-day")
+        fajr.tap()
+        app.buttons["dayEditorDone"].tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "The wall did not come back")
+        let changed = expectation(for: NSPredicate(format: "label != %@", before), evaluatedWith: tile)
+        wait(for: [changed], timeout: 10)
 
-        app.buttons["youHeroPlace"].tap()
+        // Leave the day as it was found.
+        tile.tap()
+        XCTAssertTrue(fajr.waitForExistence(timeout: 10), "The day did not open again")
+        fajr.tap()
+        app.buttons["dayEditorDone"].tap()
+
+        let place = app.buttons["youPlace"]
+        XCTAssertTrue(place.waitForExistence(timeout: 10), "The reading place is missing")
+        app.scrollUntilHittable(place)
+        attachScreenshot(named: "you-lower")
+        place.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["readerTitle"].waitForExistence(timeout: 20),
             "The place did not open the reader"
         )
+    }
+
+    /// Days that can be marked are buttons, and only one of them is today.
+    @MainActor
+    private func todayTile(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'youDay-' AND label CONTAINS ', today,'")
+        ).firstMatch
     }
 
     @MainActor

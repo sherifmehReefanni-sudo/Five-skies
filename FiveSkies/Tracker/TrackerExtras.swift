@@ -102,7 +102,7 @@ enum TrackerExport {
     }
 }
 
-/// The day being edited from the month grid.
+/// The day being edited, from the wall of tiles or the tracker's month.
 struct TrackerEditDay: Identifiable, Equatable {
     let date: Date
     let key: String
@@ -110,7 +110,7 @@ struct TrackerEditDay: Identifiable, Equatable {
     var id: String { key }
 }
 
-/// A small sheet to mark or clear the five prayers of one past day.
+/// One day in full: its tile, large, and the five prayers to mark or clear.
 struct TrackerDayEditor: View {
     let day: TrackerEditDay
     let title: String
@@ -118,7 +118,11 @@ struct TrackerDayEditor: View {
     let onChange: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.motionEnabled) private var motionEnabled
     @State private var prayed: Set<Prayer> = []
+    @State private var isOpen = false
+    /// Goes up with every mark made here, for the haptic. Opening a day is not one.
+    @State private var changes = 0
 
     // Written out so the private state above cannot make the memberwise init private.
     init(day: TrackerEditDay, title: String, store: PrayedStore, onChange: @escaping () -> Void) {
@@ -131,21 +135,19 @@ struct TrackerDayEditor: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(spacing: 18) {
+                    tile
                     Text(verbatim: "\(prayed.count) of \(Prayer.allCases.count) marked")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(MorePalette.secondaryText)
+                        .font(.body)
+                        .foregroundStyle(FSColor.secondary)
                         .accessibilityIdentifier("dayEditorCount")
-                    VStack(spacing: 0) {
+                    FSRowGroup(dividerInset: Self.dotSize + 12 + FSRow.sideInset) {
                         ForEach(Prayer.allCases) { prayer in
-                            if prayer != Prayer.allCases.first {
-                                Divider().overlay(FSColor.hairline)
-                            }
                             row(prayer)
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
+                    .buttonStyle(FSRowButtonStyle())
+                    .padding(.horizontal, -FSRow.sideInset)
                     FSAdaptiveStack(spacing: 10) {
                         bulkButton(title: "Mark all five", identifier: "dayEditorAll") {
                             setAll(true)
@@ -155,10 +157,11 @@ struct TrackerDayEditor: View {
                         }
                     }
                 }
-                .foregroundStyle(MorePalette.primaryText)
-                .padding(16)
+                .foregroundStyle(FSColor.text)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
             }
-            .background(FSColor.ground.ignoresSafeArea())
+            .fsGround()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -170,34 +173,51 @@ struct TrackerDayEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .sensoryFeedback(trigger: changes) { _, _ in
+            prayed.count == Prayer.allCases.count ? SensoryFeedback.success : SensoryFeedback.selection
+        }
         .onAppear {
             prayed = store.prayers(on: day.date)
+            withAnimation(motionEnabled ? .spring(response: 0.6, dampingFraction: 0.72) : nil) {
+                isOpen = true
+            }
         }
     }
+
+    private var tile: some View {
+        let shown = isOpen || !motionEnabled
+        return WorldTile(done: prayed, field: FSColor.emphasisFill, line: FSColor.secondary, lineWidth: 2)
+            .frame(width: 190, height: 190)
+            .scaleEffect(shown ? 1 : 0.2)
+            .rotationEffect(.degrees(shown ? 0 : -135))
+            .opacity(shown ? 1 : 0)
+            .padding(.top, 12)
+    }
+
+    private static let dotSize: CGFloat = 16
 
     private func row(_ prayer: Prayer) -> some View {
         let isOn = prayed.contains(prayer)
         return Button {
-            store.setPrayed(!isOn, prayer, on: day.date)
-            prayed = store.prayers(on: day.date)
-            onChange()
+            change { store.setPrayed(!isOn, prayer, on: day.date) }
         } label: {
             HStack(spacing: 12) {
-                Text(prayer.displayName)
-                    .font(.headline.weight(.bold))
-                Spacer(minLength: 8)
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(isOn ? MorePalette.mint : FSColor.secondary)
+                // The colour this prayer adds to the tile.
+                WorldStar()
+                    .fill(Color(hex: WorldSky.of(prayer).tile))
+                    .frame(width: Self.dotSize, height: Self.dotSize)
                     .accessibilityHidden(true)
+                Text(verbatim: prayer.displayName)
+                    .font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                FSCheck(isOn: isOn)
             }
-            .frame(minHeight: 52)
+            .padding(.horizontal, FSRow.sideInset)
+            .frame(minHeight: FSRow.minHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isOn)
-        .accessibilityLabel(Text(prayer.displayName))
+        .accessibilityLabel(Text(verbatim: prayer.displayName))
         .accessibilityValue(Text(isOn ? "Prayed" : "Not marked"))
         .accessibilityAddTraits(isOn ? AccessibilityTraits.isSelected : AccessibilityTraits())
         .accessibilityIdentifier("dayEditor-\(prayer.rawValue)")
@@ -205,23 +225,34 @@ struct TrackerDayEditor: View {
 
     private func bulkButton(title: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            Text(verbatim: title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(FSColor.text)
+                .fsOneLine()
+                .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .moreGlass(.light, cornerRadius: MoreMetrics.cardRadius)
-                .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.cardRadius, style: .continuous))
+                .background(FSColor.emphasisFill, in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier(identifier)
     }
 
     private func setAll(_ value: Bool) {
-        for prayer in Prayer.allCases {
-            store.setPrayed(value, prayer, on: day.date)
+        change {
+            for prayer in Prayer.allCases {
+                store.setPrayed(value, prayer, on: day.date)
+            }
         }
-        prayed = store.prayers(on: day.date)
+    }
+
+    /// Writes to the store, then shows what is stored.
+    private func change(_ write: () -> Void) {
+        write()
+        withAnimation(motionEnabled ? .spring(response: 0.45, dampingFraction: 0.7) : nil) {
+            prayed = store.prayers(on: day.date)
+        }
+        changes += 1
         onChange()
     }
 }

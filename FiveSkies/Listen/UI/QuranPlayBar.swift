@@ -68,35 +68,28 @@ struct QuranPlayBar: View {
             model.play(chapter: chapter, name: name, on: player)
         } label: {
             HStack(spacing: 12) {
+                PlayerDisc(
+                    symbol: "play.fill",
+                    isLoading: isFetching,
+                    size: 44,
+                    fill: MiniPlayerStyle.floating.disc,
+                    ink: MiniPlayerStyle.floating.onDisc
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Play this surah")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FSColor.text)
+                        .foregroundStyle(MiniPlayerStyle.floating.text)
                     Text(verbatim: credit)
                         .font(.caption)
-                        .foregroundStyle(FSColor.secondary)
+                        .foregroundStyle(MiniPlayerStyle.floating.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                ZStack {
-                    Circle()
-                        .fill(FSColor.accent)
-                    if isFetching {
-                        ProgressView()
-                            .tint(FSColor.onAccent)
-                    } else {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 17, weight: .heavy))
-                            .foregroundStyle(FSColor.onAccent)
-                            .offset(x: 1.5)
-                    }
-                }
-                .frame(width: 48, height: 48)
             }
             .quranFloatingBar()
-            .contentShape(RoundedRectangle(cornerRadius: MoreMetrics.panelRadius, style: .continuous))
+            .contentShape(PlayingBarShape.shape)
         }
         .buttonStyle(PressScaleButtonStyle())
         .disabled(isFetching)
@@ -191,14 +184,10 @@ struct QuranReciterRow: View {
                     .foregroundStyle(FSColor.accentSmallText)
                     .frame(width: ReaderOrnament.markerSize)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    MoreCaption(text: "Reciter")
-                    Text(verbatim: reciter.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FSColor.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
+                Text(verbatim: reciter.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FSColor.text)
+                    .fsOneLine(minimumScale: 0.8)
                 Spacer(minLength: 8)
                 Text("Change")
                     .font(.subheadline.weight(.semibold))
@@ -269,9 +258,7 @@ struct QuranSurahPlayButton: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(isCurrent ? FSColor.accent : Color.clear)
-                Circle()
-                    .strokeBorder(isCurrent ? Color.clear : FSColor.hairline, lineWidth: 1)
+                    .fill(isCurrent ? FSColor.accent : FSColor.emphasisFill)
                 if isFetching {
                     ProgressView()
                         .tint(isCurrent ? FSColor.onAccent : FSColor.accent)
@@ -294,12 +281,17 @@ struct QuranSurahPlayButton: View {
     }
 }
 
-/// Five small bars that rise and fall while a surah plays, as in the reader mockups.
-/// Shown only while audio is playing and ambient motion is on (`NowPlayingMark`), so with Reduce
-/// Motion, in Low Power Mode or in the still screenshot mode a plain headphones glyph shows instead.
+/// The wave of the playing bar. The bright bars show how far into the surah playback is; that part is
+/// real. The rise and fall is a picture of playing, not a measurement: the app never sees the sound
+/// itself. It moves only while audio plays and ambient motion is on, and rests otherwise.
 struct QuranLevelMeter: View {
-    static let barCount = 5
-    static let height: CGFloat = 16
+    static let barCount = 22
+    static let height: CGFloat = 14
+
+    var bars = QuranLevelMeter.barCount
+    /// How far into the surah, 0 to 1.
+    var fraction: Double = 1
+    var ink: Color = FSColor.accent
 
     /// The height of one bar as a share of the full height, from 0.35 to 1.
     /// Each bar runs the same one second wave, a little later than the bar before it.
@@ -307,32 +299,54 @@ struct QuranLevelMeter: View {
         0.35 + 0.65 * MotionWave.breath(time, period: 1, offset: -0.15 * Double(bar))
     }
 
+    /// The first bars that are bright. Never none, so the wave does not look switched off.
+    static func litBars(of bars: Int, fraction: Double) -> Int {
+        min(bars, max(1, Int((fraction * Double(bars)).rounded(.up))))
+    }
+
     var body: some View {
+        let lit = Self.litBars(of: bars, fraction: fraction)
         AmbientTimeline(every: AmbientPace.drift) { moment in
             let time = moment ?? 0
-            HStack(alignment: .bottom, spacing: 3) {
-                ForEach(0..<Self.barCount, id: \.self) { bar in
+            HStack(spacing: 0) {
+                ForEach(0..<bars, id: \.self) { bar in
                     Capsule()
-                        .fill(FSColor.accent)
+                        .fill(ink.opacity(bar < lit ? 1 : 0.42))
                         .frame(width: 3, height: Self.height * CGFloat(Self.level(bar: bar, time: time)))
+                        .frame(maxWidth: .infinity)
                 }
             }
-            .frame(height: Self.height, alignment: .bottom)
+            .frame(height: Self.height)
         }
         .accessibilityHidden(true)
     }
 }
 
+enum PlayingBarShape {
+    /// A capsule at the usual height, and still a calm shape when large text makes the bar taller.
+    static let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
+}
+
 extension View {
-    /// The floating bar of the Quran tab and the reader: the skin's panel colour, a hairline
-    /// edge, a soft shadow and the largest of the three radii.
+    /// The floating bar of the Quran tab, the reader and the mini player: the colours of sunset with
+    /// a soft shadow. What stands on it uses `MiniPlayerStyle.floating`.
     func quranFloatingBar() -> some View {
         self
-            .padding(.leading, 18)
-            .padding(.trailing, 10)
+            .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(minHeight: 64)
-            .fsFloatingPanel()
+            .background {
+                PlayingBarShape.shape.fsFill(
+                    LinearGradient(
+                        colors: [Color(hex: PlayingBarColors.start), Color(hex: PlayingBarColors.end)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    shadow: FSColor.floatingShadow,
+                    radius: 12,
+                    y: 4
+                )
+            }
     }
 }
 

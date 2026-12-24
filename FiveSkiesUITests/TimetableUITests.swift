@@ -17,11 +17,7 @@ final class TimetableUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["moreTile-tracker"].waitForExistence(timeout: 10), "More grid did not appear")
         let tile = app.buttons["moreTile-timetable"]
-        var swipes = 0
-        while !(tile.exists && tile.isHittable) && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilHittable(tile)
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "Timetable tile did not appear")
         tile.tap()
 

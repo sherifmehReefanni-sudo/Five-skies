@@ -27,33 +27,11 @@ private struct FSFloatingPanelModifier<S: Shape>: ViewModifier {
     }
 }
 
-/// The page behind a screen: the ground colour. In Mihrab it starts a little lighter at the top; in
-/// Iznik it stays flat, because the lighter colour is the white of the cards.
-/// No pattern: ornament belongs on heroes and at edges, not behind reading text.
-private struct FSGroundModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content.background {
-            LinearGradient(
-                stops: [
-                    Gradient.Stop(color: FSColor.groundTop, location: 0),
-                    Gradient.Stop(color: FSColor.ground, location: 0.35)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 private struct FSEyebrowModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.caption.weight(.semibold))
-            .tracking(1.6)
-            .textCase(.uppercase)
-            .foregroundStyle(FSColor.accentSmallText)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(FSColor.secondary)
     }
 }
 
@@ -103,10 +81,10 @@ private struct FSAccentButtonLabel<Label: View>: View {
 
     var body: some View {
         label
-            .font(.subheadline.weight(.bold))
+            .font(.body.weight(.semibold))
             .foregroundStyle(FSColor.onAccent)
-            .padding(.horizontal, FSCardPadding.roomy)
-            .frame(minHeight: 44)
+            .padding(.horizontal, 22)
+            .frame(minHeight: 48)
             .background(Capsule().fill(FSColor.accent))
             .opacity(isEnabled ? 1 : 0.5)
             .scaleEffect(motionEnabled && isPressed ? 0.96 : 1)
@@ -136,13 +114,8 @@ extension View {
             .fsPanel(cornerRadius: cornerRadius)
     }
 
-    /// The page behind a screen, edge to edge. Put it on the ScrollView or List of the screen.
-    func fsGround() -> some View {
-        modifier(FSGroundModifier())
-    }
-
-    /// Small spaced capitals for the line above a title inside a card. For the title of a section use
-    /// `FSGroupTitle` or `FSRowGroup(title:)`.
+    /// The quiet line above a title inside a card. For the title of a section use `FSGroupTitle` or
+    /// `FSRowGroup(title:)`.
     func fsEyebrow() -> some View {
         modifier(FSEyebrowModifier())
     }

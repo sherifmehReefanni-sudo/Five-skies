@@ -18,7 +18,8 @@ final class LearnReviewUITests: XCTestCase {
         learnTab.tap()
 
         let openReview = app.buttons["learnOpenReview"]
-        XCTAssertTrue(openReview.waitForExistence(timeout: 20), "The Review card is missing on Learn")
+        XCTAssertTrue(openReview.waitForExistence(timeout: 20), "The Review row is missing on Learn")
+        app.scrollUntilHittable(openReview)
         openReview.tap()
 
         let title = app.descendants(matching: .any)["learnReview"]

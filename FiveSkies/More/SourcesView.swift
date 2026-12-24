@@ -105,7 +105,7 @@ struct SourcesView: View {
                 }
 
                 card {
-                    Text("Title typefaces: Cormorant Garamond by the Cormorant Project Authors and El Messiri by the El Messiri Project Authors, SIL Open Font License 1.1.")
+                    Text("Title typeface: El Messiri by the El Messiri Project Authors, SIL Open Font License 1.1.")
                 }
 
                 }

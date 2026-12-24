@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The owner's switch for unreviewed stories, with a few facts about the copy on this phone.
-/// Shown as a sheet from Learn (long press on the line under the title) and from the Stories screen.
+/// Pushed from Learn, Settings and the Stories screen.
 /// A Settings row can push it too: `StoriesDraftSettingsView(showsDone: false)`.
 struct StoriesDraftSettingsView: View {
     let showsDone: Bool

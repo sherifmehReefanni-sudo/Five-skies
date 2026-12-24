@@ -250,19 +250,16 @@ final class IntroTests: XCTestCase {
             XCTAssertLessThanOrEqual(span.end, 1)
             XCTAssertLessThan(span.start, span.end)
         }
-        // The picture is drawn before the words arrive, and the greeting follows the name.
-        XCTAssertLessThan(IntroTimeline.line.start, IntroTimeline.name.start)
-        XCTAssertLessThan(IntroTimeline.rosette.start, IntroTimeline.celestial.start)
+        // The light comes up before the words arrive, and the greeting follows the name.
+        XCTAssertLessThan(IntroTimeline.opening.start, IntroTimeline.name.start)
         XCTAssertLessThan(IntroTimeline.name.start, IntroTimeline.greeting.start)
+        // The words are gone before the cover starts to leave.
+        XCTAssertLessThan(IntroTimeline.wordsLeave.end, IntroTimeline.coverLeaves.start)
     }
 
     func testEverythingIsFinishedAtTheStillFrame() {
         for span in IntroTimeline.all {
             XCTAssertEqual(IntroTimeline.eased(1, in: span), 1, accuracy: 0.0001)
-        }
-        for index in 0..<IntroLayout.starCount {
-            let shown = IntroTimeline.staggered(1, in: IntroTimeline.stars, index: index, count: IntroLayout.starCount)
-            XCTAssertEqual(shown, 1, accuracy: 0.0001)
         }
         XCTAssertEqual(IntroTimeline.eased(0, in: IntroTimeline.name), 0, accuracy: 0.0001)
     }
@@ -280,85 +277,61 @@ final class IntroTests: XCTestCase {
         XCTAssertEqual(IntroTimeline.easeInOut(2), 1, accuracy: 0.0001)
     }
 
-    func testStaggeredItemsAppearInOrder() {
-        let span = IntroTimeline.bands
-        let middle = (span.start + span.end) / 2
-        var previous = 2.0
-        for index in 0..<5 {
-            let shown = IntroTimeline.staggered(middle, in: span, index: index, count: 5)
-            XCTAssertLessThanOrEqual(shown, previous)
-            previous = shown
-        }
-        XCTAssertGreaterThan(IntroTimeline.staggered(middle, in: span, index: 0, count: 5), 0.9)
-        XCTAssertEqual(IntroTimeline.staggered(middle, in: span, index: 4, count: 5), 0, accuracy: 0.0001)
-        XCTAssertEqual(
-            IntroTimeline.staggered(0.5, in: span, index: 0, count: 1),
-            IntroTimeline.eased(0.5, in: span),
-            accuracy: 0.0001
-        )
+    // MARK: - The lantern screen
+
+    private let phone = CGSize(width: 393, height: 852)
+
+    /// The sky of the hour, as the app shows it behind the cover.
+    private var sky: WorldNumbers {
+        IntroSky(numbers: nil, phase: .maghrib, isDayGround: false).numbers(in: phone)
     }
 
-    // MARK: - Layout
-
-    func testArchIsCentredAndCapped() {
-        let phone = CGSize(width: 393, height: 852)
-        let arch = IntroLayout.archRect(in: phone)
-        XCTAssertEqual(arch.midX, phone.width / 2, accuracy: 0.001)
-        XCTAssertEqual(arch.midY, phone.height * 0.4, accuracy: 0.001)
-        XCTAssertEqual(arch.width, 393 * 0.6, accuracy: 0.001)
-        XCTAssertGreaterThan(arch.minY, 0)
-
-        let wide = IntroLayout.archRect(in: CGSize(width: 1_000, height: 1_400))
-        XCTAssertEqual(wide.width, 280, accuracy: 0.001)
-
-        let empty = IntroLayout.archRect(in: .zero)
-        XCTAssertGreaterThan(empty.width, 0)
+    /// The shader covers a pixel fully while this is 1 or more (see `lampMask` in SkyWorld.metal).
+    private func cover(_ numbers: WorldNumbers, in size: CGSize, x: Double, y: Double) -> Double {
+        let away = hypot(
+            x - Double(numbers[WorldNumbers.Slot.irisX]), y - Double(numbers[WorldNumbers.Slot.irisY])
+        ) / Double(size.height)
+        return (Double(numbers[WorldNumbers.Slot.lantern]) * 1.7 - away) * 7
     }
 
-    func testDoorStartsAtTheArchAndOutgrowsTheScreen() {
-        let phone = CGSize(width: 393, height: 852)
-        let arch = IntroLayout.archRect(in: phone)
-        let closed = IntroLayout.doorRect(arch: arch, exit: 0)
-        XCTAssertEqual(closed.width, arch.width, accuracy: 0.001)
-        XCTAssertEqual(closed.midY, arch.midY, accuracy: 0.001)
-
-        let open = IntroLayout.doorRect(arch: arch, exit: 1)
-        XCTAssertEqual(open.midX, arch.midX, accuracy: 0.001)
-        XCTAssertGreaterThan(open.width, phone.width * 3)
-        XCTAssertGreaterThan(open.height, phone.height * 2)
-    }
-
-    func testStarsSitInsideTheArch() {
-        let arch = IntroLayout.archRect(in: CGSize(width: 393, height: 852))
-        for index in 0..<IntroLayout.starCount {
-            let point = IntroLayout.starPoint(index, in: arch)
-            XCTAssertTrue(arch.insetBy(dx: arch.width * 0.15, dy: 0).contains(point), "star \(index)")
-            XCTAssertGreaterThan(IntroLayout.starSize(index), 1)
+    func testTheScreenIsClosedUntilItOpensAndLeavesOnlyTheSky() {
+        let sky = self.sky
+        for size in [phone, CGSize(width: 375, height: 667), CGSize(width: 440, height: 956)] {
+            for (progress, exit) in [(0.0, 0.0), (1, 0), (1, 0.0001)] {
+                let numbers = IntroLayout.numbers(over: sky, size: size, progress: progress, exit: exit)
+                for corner in [(0.0, 0.0), (0, Double(size.height)), (Double(size.width), Double(size.height))] {
+                    XCTAssertGreaterThanOrEqual(cover(numbers, in: size, x: corner.0, y: corner.1), 1, "\(size) \(exit)")
+                }
+            }
+            let open = IntroLayout.numbers(over: sky, size: size, progress: 1, exit: 1)
+            XCTAssertEqual(open[WorldNumbers.Slot.lantern], 0, accuracy: 0.0001)
         }
     }
 
-    func testSunClimbsToTheTopOfItsArc() {
-        let arch = IntroLayout.archRect(in: CGSize(width: 393, height: 852))
-        let center = IntroLayout.sunArcCenter(in: arch)
-        let radius = IntroLayout.sunArcRadius(in: arch)
-        let start = IntroLayout.sunPoint(in: arch, share: 0)
-        let end = IntroLayout.sunPoint(in: arch, share: 1)
-        XCTAssertLessThan(start.x, center.x)
-        XCTAssertLessThan(start.y, center.y)
-        XCTAssertLessThan(end.y, start.y)
-        XCTAssertEqual(end.x, center.x, accuracy: 0.01)
-        XCTAssertEqual(end.y, center.y - radius, accuracy: 0.01)
-        XCTAssertEqual(IntroLayout.sunAngle(share: 5), 270, accuracy: 0.0001)
+    func testOpeningNeverTouchesTheSkyItself() {
+        let sky = self.sky
+        let numbers = IntroLayout.numbers(over: sky, size: phone, progress: 0.6, exit: 0.4)
+        let lamp = WorldNumbers.Slot.lantern..<(WorldNumbers.Slot.hole + 4)
+        for slot in 0..<WorldNumbers.count where !lamp.contains(slot) {
+            XCTAssertEqual(numbers[slot], sky[slot], "slot \(slot)")
+        }
     }
 
-    func testArchDoorCoversTheScreenAndHoldsTheArch() {
-        let screen = CGRect(x: 0, y: 0, width: 393, height: 852)
-        let arch = IntroLayout.archRect(in: screen.size)
-        let path = IntroArchDoor(arch: arch).path(in: screen)
-        XCTAssertEqual(path.boundingRect.width, screen.width, accuracy: 0.5)
-        XCTAssertEqual(path.boundingRect.height, screen.height, accuracy: 0.5)
-        // Even-odd: a corner of the screen is filled, the middle of the arch is the opening.
-        XCTAssertTrue(path.contains(CGPoint(x: 4, y: 4), eoFill: true))
-        XCTAssertFalse(path.contains(CGPoint(x: arch.midX, y: arch.midY), eoFill: true))
+    func testTheOpeningGrowsFromAPointToRoomForTheWords() {
+        let small = IntroLayout.hole(in: phone, share: 0)
+        let full = IntroLayout.hole(in: phone, share: 1)
+        XCTAssertEqual(small.halfWidth, 10, accuracy: 0.001)
+        XCTAssertEqual(full.midX, 393.0 / 2, accuracy: 0.001)
+        XCTAssertGreaterThan(full.halfWidth * 2 - 44, 220)
+        XCTAssertLessThan(full.halfWidth * 2, 393 - 40)
+        XCTAssertGreaterThan(full.halfHeight, 80)
+        XCTAssertEqual(IntroLayout.hole(in: phone, share: 9), full)
+    }
+
+    func testTheSkyOfTheAppIsUsedWhenAPageHasFramedIt() {
+        var framed = WorldNumbers()
+        framed[WorldNumbers.Slot.sunX] = 77
+        XCTAssertEqual(IntroSky(numbers: framed, phase: .isha, isDayGround: false).numbers(in: phone), framed)
+        XCTAssertNotEqual(sky, WorldNumbers(), "Before any page: the sky of the hour, never black")
     }
 }

@@ -22,9 +22,9 @@ final class DeclutterTests: XCTestCase {
 
     func testGroupOrderAndContents() {
         XCTAssertEqual(MoreGroup.allCases, [.prayer, .tools, .app])
-        XCTAssertEqual(MoreGroup.prayer.tiles, [.tracker, .goals, .timetable, .hijriCalendar, .ramadan, .tasbih])
-        XCTAssertEqual(MoreGroup.tools.tiles, [.zakat, .mosques, .halal, .themes, .give])
-        XCTAssertEqual(MoreGroup.app.tiles, [.preferences, .glossary, .sources])
+        XCTAssertEqual(MoreGroup.prayer.tiles, [.tracker, .goals, .timetable, .tasbih, .ramadan, .hijriCalendar])
+        XCTAssertEqual(MoreGroup.tools.tiles, [.mosques, .halal, .zakat, .give, .glossary])
+        XCTAssertEqual(MoreGroup.app.tiles, [.preferences, .themes, .sources])
     }
 
     func testGroupOfMatchesTheLists() {
@@ -33,12 +33,6 @@ final class DeclutterTests: XCTestCase {
                 XCTAssertEqual(MoreGroup.group(of: tool), group, tool.rawValue)
             }
         }
-    }
-
-    func testOnlyTheAppGroupShowsTheTipRow() {
-        XCTAssertFalse(MoreGroup.prayer.showsSupportRow)
-        XCTAssertFalse(MoreGroup.tools.showsSupportRow)
-        XCTAssertTrue(MoreGroup.app.showsSupportRow)
     }
 
     func testDeadTilesAreGone() {

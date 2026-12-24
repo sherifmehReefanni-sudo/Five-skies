@@ -31,11 +31,6 @@ enum FSColor {
     static let onDone = dynamic { $0.onDone }
     /// Done, drawn on a sky. A sky is dark in both skins, so this is always the light one.
     static let onSkyDone = Color(hex: FSSkin.mihrab.palette.done)
-    /// The top of the page (`fsGround`): a little lighter than the ground in Mihrab, flat in Iznik.
-    static let groundTop = Color(UIColor { traits in
-        let palette = FSColor.palette(for: traits)
-        return UIColor(Color(hex: traits.userInterfaceStyle == .light ? palette.ground : palette.panel))
-    })
     /// Under a bar that floats: ink on the light page, black on the night one.
     static let floatingShadow = Color(UIColor { traits in
         traits.userInterfaceStyle == .light
@@ -49,8 +44,12 @@ enum FSColor {
     })
     /// Text and icons drawn on a sky. Light in both skins.
     static let onSky = Color.white
-    /// Supporting text drawn on a sky.
-    static let onSkySecondary = Color.white.opacity(0.84)
+    /// Supporting text drawn on a sky. Strong enough for small words on the lightest blue of You.
+    static let onSkySecondary = Color.white.opacity(0.9)
+    /// Behind the words of a button that stands on a sky.
+    static let onSkyFill = Color(hex: 0x140A28, opacity: 0.36)
+    /// Lines between rows on a sky.
+    static let onSkyHairline = Color.white.opacity(0.26)
 
     // On an `FSHeroCard`.
     /// The hero's own ground, top and bottom.
@@ -61,7 +60,7 @@ enum FSColor {
     /// Filled marks and the button on a hero, and what is drawn on them.
     static let heroMark = dynamic { $0.hero.mark }
     static let onHeroMark = dynamic { $0.hero.onMark }
-    /// The line work of the art, already faint enough for text to cross it.
+    /// The far horizon of the hero, already faint enough for text to cross it.
     static let heroLine = Color(UIColor { traits in
         let hero = FSColor.palette(for: traits).hero
         return UIColor(Color(hex: hero.line, opacity: hero.lineOpacity))

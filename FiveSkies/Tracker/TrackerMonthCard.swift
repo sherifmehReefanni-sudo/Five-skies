@@ -46,19 +46,19 @@ struct TrackerMonthCard: View {
             }
             Text(summaryText(statuses))
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(MorePalette.secondaryText)
+                .foregroundStyle(FSColor.secondary)
                 .accessibilityIdentifier("historySummary")
             legend
             if onSelect != nil {
                 Text("Tap a day to change what is marked.")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     // MARK: - Header
@@ -68,9 +68,9 @@ struct TrackerMonthCard: View {
             monthButton(symbol: "chevron.left", label: "Previous month", identifier: "historyPrevious", enabled: canGoBack, action: goBack)
             Spacer(minLength: 0)
             VStack(spacing: 2) {
-                MoreCaption(text: "History")
+                Text("History").fsEyebrow()
                 Text(history.formatter(template: "MMMMy").string(from: month.start))
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .fsOneLine()
                     .accessibilityAddTraits(.isHeader)
@@ -84,8 +84,8 @@ struct TrackerMonthCard: View {
     private func monthButton(symbol: String, label: String, identifier: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.headline.weight(.heavy))
-                .foregroundStyle(MorePalette.primaryText)
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(FSColor.text)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(FSColor.emphasisFill.opacity(enabled ? 1 : 0.4)))
                 .contentShape(Circle())
@@ -102,10 +102,10 @@ struct TrackerMonthCard: View {
         return HStack(spacing: 0) {
             ForEach(Array(symbols.enumerated()), id: \.offset) { item in
                 Text(item.element)
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -117,7 +117,7 @@ struct TrackerMonthCard: View {
     @ViewBuilder
     private func cell(date: Date, status: TrackerDayStatus, isToday: Bool, formatter: DateFormatter) -> some View {
         let fasted = fastedKeys.contains(status.key)
-        let label = accessibilityText(name: formatter.string(from: date), status: status, fasted: fasted)
+        let label = TrackerDayText.spoken(name: formatter.string(from: date), status: status, hasFast: fasted)
         if let onSelect, status.phase == .active {
             Button {
                 onSelect(date)
@@ -153,7 +153,7 @@ struct TrackerMonthCard: View {
         .frame(maxWidth: .infinity)
         .overlay {
             if isToday {
-                RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
                     .strokeBorder(markColor(status), lineWidth: 2)
             }
         }
@@ -171,7 +171,7 @@ struct TrackerMonthCard: View {
 
     @ViewBuilder
     private func cellBackground(_ status: TrackerDayStatus) -> some View {
-        let shape = RoundedRectangle(cornerRadius: MoreMetrics.controlRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
         switch status.phase {
         case .notStarted:
             Color.clear
@@ -183,11 +183,11 @@ struct TrackerMonthCard: View {
             }
         case .active:
             if status.isComplete {
-                shape.fill(MorePalette.mint)
+                shape.fill(FSColor.done)
             } else if status.isPaused {
                 shape.fill(TrackerPalette.pause.opacity(0.26))
             } else if status.count > 0 {
-                shape.fill(MorePalette.mint.opacity(TrackerPalette.partFillOpacity(count: status.count)))
+                shape.fill(FSColor.done.opacity(TrackerPalette.partFillOpacity(count: status.count)))
             } else {
                 shape.strokeBorder(FSColor.secondary.opacity(0.45), lineWidth: 1)
             }
@@ -206,32 +206,8 @@ struct TrackerMonthCard: View {
             // Full strength: any fainter and the light skin falls under 4.5 to 1.
             return FSColor.secondary
         case .active:
-            return status.isComplete ? MorePalette.ink : MorePalette.primaryText
+            return status.isComplete ? FSColor.onDone : FSColor.text
         }
-    }
-
-    private func accessibilityText(name: String, status: TrackerDayStatus, fasted: Bool) -> String {
-        var state: String
-        switch status.phase {
-        case .notStarted:
-            state = "not started"
-        case .future:
-            state = status.isPaused ? "pause planned" : "upcoming"
-        case .active:
-            if status.isComplete {
-                state = "all five marked"
-            } else if status.isPaused {
-                state = status.count > 0 ? "paused, \(status.count) of 5 marked" : "paused"
-            } else if status.count > 0 {
-                state = "\(status.count) of 5 marked"
-            } else {
-                state = "not marked"
-            }
-        }
-        if fasted {
-            state += ", fast logged"
-        }
-        return "\(name), \(state)"
     }
 
     // MARK: - Summary and legend
@@ -248,24 +224,24 @@ struct TrackerMonthCard: View {
     private var legend: some View {
         FSAdaptiveStack(spacing: 8, stackedSpacing: 4) {
             legendItem("All five") {
-                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint)
+                RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous).fill(FSColor.done)
             }
             legendItem("Some") {
-                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(MorePalette.mint.opacity(0.45))
+                RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous).fill(FSColor.done.opacity(0.45))
             }
             legendItem("None") {
-                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous)
                     .strokeBorder(FSColor.secondary.opacity(0.6), lineWidth: 1)
             }
             legendItem("Paused") {
-                RoundedRectangle(cornerRadius: MoreMetrics.markRadius, style: .continuous).fill(TrackerPalette.pause.opacity(0.5))
+                RoundedRectangle(cornerRadius: FSRadius.mark, style: .continuous).fill(TrackerPalette.pause.opacity(0.5))
             }
             legendItem("Fast") {
-                Circle().fill(MorePalette.gold).padding(2)
+                Circle().fill(FSColor.accent).padding(2)
             }
         }
         .font(.caption2.weight(.semibold))
-        .foregroundStyle(MorePalette.secondaryText)
+        .foregroundStyle(FSColor.secondary)
         .fsOneLine()
         .accessibilityHidden(true)
     }

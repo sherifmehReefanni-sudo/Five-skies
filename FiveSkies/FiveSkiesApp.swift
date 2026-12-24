@@ -15,8 +15,6 @@ struct FiveSkiesApp: App {
     @StateObject private var quran = QuranStore()
     /// Quran Foundation translations, kept offline only through Content Sync.
     @StateObject private var translations: TranslationStore
-    /// Decides when the signature shooting star plays on Today.
-    @StateObject private var signatureStar = SignatureStarController()
     /// The one recitation player, shared by the Quran tab and the lock screen controls. Kept, not
     /// observed: its position changes several times a second, and only the views that show it
     /// should be worked out again.
@@ -167,7 +165,6 @@ struct FiveSkiesApp: App {
                 location: location,
                 service: service
             ))
-            .modifier(SignatureStarLifecycle(controller: signatureStar))
             .modifier(ContinueListeningNote(player: listenPlayer))
             .modifier(NewToIslamDefaults(settings: settings, translations: translations))
             .modifier(ReadingAidsFirstRun(translations: translations, isWaitingForWelcome: firstRunPending, isTestLaunch: !launch.requestsLocation))
@@ -191,7 +188,6 @@ struct FiveSkiesApp: App {
             .environmentObject(scheduler)
             .environmentObject(quran)
             .environmentObject(translations)
-            .environmentObject(signatureStar)
             .environmentObject(listenPlayer)
             .environmentObject(navigator)
         }

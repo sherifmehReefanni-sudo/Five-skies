@@ -139,7 +139,8 @@ struct FSHeroPalette: Equatable {
 }
 
 extension FSPalette {
-    /// Iznik: a cobalt field with white line work. Mihrab: night ink warmed by the gold, gold line work.
+    /// Day: a deep blue field. Night: the panel's ink, a little lighter at the top. The line is the
+    /// far horizon at the foot.
     var hero: FSHeroPalette {
         let isLight = FSContrast.luminance(ground) > 0.5
         if isLight {
@@ -147,22 +148,22 @@ extension FSPalette {
                 top: accent,
                 bottom: FSContrast.blend(text, over: accent, opacity: 0.45),
                 text: onAccent,
-                secondary: FSContrast.blend(onAccent, over: accent, opacity: 0.88),
+                secondary: FSContrast.blend(onAccent, over: accent, opacity: 0.92),
                 mark: onAccent,
                 onMark: accent,
                 line: onAccent,
-                lineOpacity: 0.19
+                lineOpacity: 0.1
             )
         }
         return FSHeroPalette(
-            top: FSContrast.blend(accent, over: panel, opacity: 0.06),
+            top: emphasisFill,
             bottom: panel,
             text: text,
             secondary: FSContrast.blend(text, over: secondary, opacity: 0.5),
             mark: accent,
             onMark: onAccent,
-            line: accent,
-            lineOpacity: 0.26
+            line: hairline,
+            lineOpacity: 0.16
         )
     }
 }

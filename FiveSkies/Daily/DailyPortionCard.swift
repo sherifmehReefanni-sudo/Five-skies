@@ -26,7 +26,6 @@ struct DailyPortionCardMode {
 /// Today's reading on the Today tab, in the current skin:
 /// "Today's reading: Al-Baqara 142 to 157, about 8 minutes", with a Continue button.
 /// It marks itself done when the reader passes the end of the portion (see `DailyReading`).
-/// Carries its own padding like `ContinueCard`, so place it without any.
 /// No timer of its own: it follows `now`, which Today already refreshes.
 @MainActor
 struct DailyPortionCard: View {
@@ -38,7 +37,6 @@ struct DailyPortionCard: View {
     @ObservedObject private var reading: DailyReading
     @ObservedObject private var plans: ReadingPlanStore
     @ObservedObject private var continueStore: ContinueStore
-    @Environment(\.fsSkin) private var skin
 
     @State private var showsPlan = false
     @State private var tapCount = 0
@@ -59,8 +57,7 @@ struct DailyPortionCard: View {
         VStack(spacing: 0) {
             if mode.isVisible, let data = quran.data {
                 card(model(data))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
+                TodayRowLine()
             }
         }
         .onAppear {
@@ -93,46 +90,17 @@ struct DailyPortionCard: View {
     }
 
     private func card(_ model: DailyPortionCardModel) -> some View {
-        let shape = RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous)
-        return Button {
+        Button {
             act(on: model)
         } label: {
-            HStack(alignment: .center, spacing: 10) {
-                Image(systemName: Self.symbol(for: model.state))
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(skin.onAccent)
-                    .frame(width: 34, height: 34)
-                    .background(RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous).fill(skin.accent))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: model.title)
-                        .font(.footnote.weight(.heavy))
-                        .foregroundStyle(skin.text)
-                    if !model.detail.isEmpty {
-                        Text(verbatim: model.detail)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(skin.secondary)
-                    }
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                Text(verbatim: model.buttonTitle)
-                    .font(.caption.weight(.heavy))
-                    .foregroundStyle(skin.onAccent)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 32)
-                    .background(Capsule().fill(skin.accent))
-            }
-            .padding(.leading, FSCardPadding.compact)
-            .padding(.trailing, 12)
-            .padding(.vertical, FSCardPadding.compact)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .fsCard(padding: 0, cornerRadius: FSRadius.medium)
-            .contentShape(shape)
+            FSRow(
+                model.title,
+                symbol: Self.symbol(for: model.state),
+                line: model.detail.isEmpty ? nil : model.detail,
+                value: model.buttonTitle
+            )
         }
-        .buttonStyle(PressScaleButtonStyle())
+        .buttonStyle(FSRowButtonStyle())
         .contextMenu {
             if model.state == .today {
                 Button {

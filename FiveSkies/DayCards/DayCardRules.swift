@@ -187,7 +187,7 @@ struct DayCardDismissals {
     }
 }
 
-/// Testing hook read only by `DayCardsView`.
+/// Testing hook read only by `TodayDayCards`.
 /// `-FSDayCardsDate yyyy-MM-dd` makes the cards evaluate that date instead of the clock.
 struct DayCardsLaunchOptions {
     static let dateArgument = "-FSDayCardsDate"

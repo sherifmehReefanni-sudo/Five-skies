@@ -56,7 +56,7 @@ struct FSGlass_Previews: PreviewProvider {
             }
         }
         .padding(40)
-        .background(FSArt.Lattice().stroke(FSColor.accent, lineWidth: 1))
+        .background(FSColor.emphasisFill)
         .environment(\.fsSkin, .iznik)
     }
 }

@@ -12,16 +12,20 @@ struct StoriesDocument: Codable, Equatable, Sendable {
     /// False until a scholar has read the text. Missing counts as false.
     let reviewed: Bool
     let collections: [StoryCollection]
+    /// The words of the filmed lessons. Optional: missing, damaged or from a later app is no lessons,
+    /// and the stories open all the same.
+    let lessons: LessonContent?
 
-    init(version: Int, updated: String, reviewed: Bool, collections: [StoryCollection]) {
+    init(version: Int, updated: String, reviewed: Bool, collections: [StoryCollection], lessons: LessonContent? = nil) {
         self.version = version
         self.updated = updated
         self.reviewed = reviewed
         self.collections = collections
+        self.lessons = lessons
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, updated, reviewed, collections
+        case version, updated, reviewed, collections, lessons
     }
 
     init(from decoder: Decoder) throws {
@@ -30,6 +34,7 @@ struct StoriesDocument: Codable, Equatable, Sendable {
         updated = try container.decodeIfPresent(String.self, forKey: .updated) ?? ""
         reviewed = try container.decodeIfPresent(Bool.self, forKey: .reviewed) ?? false
         collections = try container.decode([StoryCollection].self, forKey: .collections)
+        lessons = try? container.decodeIfPresent(LessonContent.self, forKey: .lessons)
     }
 
     /// Decodes a relay answer. Throws `StoriesDecodeError.unsupportedVersion` for any version but 1.

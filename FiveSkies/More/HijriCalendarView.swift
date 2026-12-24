@@ -178,7 +178,7 @@ struct HijriCalendarView: View {
                     monthOffset = 0
                 } label: {
                     Label("Back to today", systemImage: "arrow.uturn.backward")
-                        .font(.footnote.weight(.heavy))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(FSColor.accentSmallText)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
@@ -222,7 +222,7 @@ struct HijriCalendarView: View {
         return HStack(spacing: 0) {
             ForEach(Array(symbols.enumerated()), id: \.offset) { item in
                 Text(item.element)
-                    .font(.caption.weight(.heavy))
+                    .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .foregroundStyle(FSColor.secondary)
@@ -352,7 +352,7 @@ struct HijriCalendarView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(card.title)
-                            .font(.subheadline.weight(.heavy))
+                            .font(.subheadline.weight(.semibold))
                         // A note written for the day itself is shown only on that day;
                         // the calculated date note always applies.
                         if let subtitle = card.subtitle, isToday || subtitle == DayCardRules.calculatedDateNote || card.kind == .ramadan {
@@ -377,7 +377,7 @@ struct HijriCalendarView: View {
     private func notableCard(_ rows: [HijriNotableRow]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("In this month")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 {

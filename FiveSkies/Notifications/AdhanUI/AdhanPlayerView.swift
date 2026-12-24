@@ -62,8 +62,8 @@ struct AdhanPlayerView: View {
                 Spacer(minLength: 24)
 
                 VStack(spacing: 10) {
-                    FSRosette()
-                        .stroke(FSColor.onSky.opacity(0.7), lineWidth: 1)
+                    WorldStar()
+                        .fill(FSColor.onSky)
                         .frame(width: 34, height: 34)
                         .accessibilityHidden(true)
 

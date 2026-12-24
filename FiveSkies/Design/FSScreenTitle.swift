@@ -76,14 +76,16 @@ enum FSScreenTitleRule {
 
 private struct FSScreenTitleBar: ViewModifier {
     let text: String
+    let ink: Color
 
     @State private var isPast = false
     @State private var measure = FSTitleMeasure()
     @Environment(\.motionEnabled) private var motionEnabled
 
     // Written out because the private @State above would make the memberwise init private.
-    init(text: String) {
+    init(text: String, ink: Color) {
         self.text = text
+        self.ink = ink
     }
 
     func body(content: Content) -> some View {
@@ -105,7 +107,7 @@ private struct FSScreenTitleBar: ViewModifier {
                 ToolbarItem(placement: .principal) {
                     Text(verbatim: text)
                         .fsDisplayFont(size: 20, relativeTo: .headline)
-                        .foregroundStyle(FSColor.text)
+                        .foregroundStyle(ink)
                         .lineLimit(1)
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .opacity(isPast ? 1 : 0)
@@ -120,9 +122,10 @@ private struct FSScreenTitleBar: ViewModifier {
 extension View {
     /// On the ScrollView whose content starts with an `FSScreenTitle`: the native bar, empty at the
     /// top, showing the name in the display font once the title has scrolled under it. Also names the
-    /// screen for the back button and VoiceOver. Do not set a navigation title next to it.
-    func fsScreenTitle(_ text: String) -> some View {
-        modifier(FSScreenTitleBar(text: text))
+    /// screen for the back button and VoiceOver. Do not set a navigation title next to it. `ink` is for
+    /// a page that is a sky.
+    func fsScreenTitle(_ text: String, ink: Color = FSColor.text) -> some View {
+        modifier(FSScreenTitleBar(text: text, ink: ink))
     }
 }
 

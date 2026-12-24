@@ -212,7 +212,7 @@ struct QiblaCompass: View {
             .overlay(Circle().fill(FSColor.onSky.opacity(0.1)))
             .overlay(
                 // A faint eight point star at the centre, under the needle.
-                FSRosette(ring: 0)
+                WorldStar()
                     .stroke(FSColor.onSky.opacity(0.16), lineWidth: 1)
                     .padding(26)
             )

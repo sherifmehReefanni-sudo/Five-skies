@@ -11,12 +11,20 @@ enum FSRowTrailing: Equatable {
     case check(Bool)
 }
 
-/// The quiet list row: icon, title, at most one line, and a value or a mark at the end. It has no
-/// card of its own: rows that belong together share one `FSRowGroup`. Use it as the label of a
-/// NavigationLink or Button with `.buttonStyle(FSRowButtonStyle())`, or alone to show a fact.
+extension EnvironmentValues {
+    /// True for rows that stand straight on a sky, so their words are white in both skins.
+    @Entry var fsIsOnSky: Bool = false
+}
+
+/// The quiet list row: icon, title, at most one line, and a value or a mark at the end. Rows stand on
+/// the page or on a sky, never in a box; `FSRowGroup` puts a hairline between them. Use it as the
+/// label of a NavigationLink or Button with `.buttonStyle(FSRowButtonStyle())`, or alone to show a fact.
 struct FSRow: View {
+    /// The row's own room at both sides, so a pressed row is wider than its words. On a page that has
+    /// side padding of its own, take this off again (`.padding(.horizontal, -FSRow.sideInset)`).
+    static let sideInset: CGFloat = FSCardPadding.regular
     /// Where the words start when a row has an icon; the lines between rows start there too.
-    static let textInset: CGFloat = FSCardPadding.regular + iconWidth + iconGap
+    static let textInset: CGFloat = sideInset + iconWidth + iconGap
     static let iconWidth: CGFloat = 28
     static let iconGap: CGFloat = 12
     static let minHeight: CGFloat = 52
@@ -28,6 +36,7 @@ struct FSRow: View {
     private let trailing: FSRowTrailing
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.fsIsOnSky) private var isOnSky
 
     init(
         _ title: String,
@@ -43,12 +52,15 @@ struct FSRow: View {
         self.trailing = trailing
     }
 
+    private var ink: Color { isOnSky ? FSColor.onSky : FSColor.text }
+    private var quiet: Color { isOnSky ? FSColor.onSkySecondary : FSColor.secondary }
+
     var body: some View {
         HStack(alignment: .center, spacing: Self.iconGap) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(FSColor.accent)
+                    .foregroundStyle(isOnSky ? FSColor.onSky : FSColor.accent)
                     .frame(minWidth: Self.iconWidth)
                     .accessibilityHidden(true)
             }
@@ -56,11 +68,11 @@ struct FSRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: title)
                         .font(.body)
-                        .foregroundStyle(FSColor.text)
+                        .foregroundStyle(ink)
                     if let line {
                         Text(verbatim: line)
                             .font(.subheadline)
-                            .foregroundStyle(FSColor.secondary)
+                            .foregroundStyle(quiet)
                     }
                 }
                 if value != nil, !typeSize.isAccessibilitySize {
@@ -69,14 +81,14 @@ struct FSRow: View {
                 if let value {
                     Text(verbatim: value)
                         .font(.subheadline)
-                        .foregroundStyle(FSColor.secondary)
+                        .foregroundStyle(quiet)
                 }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             end
         }
-        .padding(.horizontal, FSCardPadding.regular)
+        .padding(.horizontal, Self.sideInset)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: Self.minHeight)
         .contentShape(Rectangle())
@@ -99,7 +111,7 @@ struct FSRow: View {
     private func mark(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
+            .foregroundStyle(quiet)
             .accessibilityHidden(true)
     }
 }
@@ -108,23 +120,46 @@ struct FSRow: View {
 /// opening a screen is plain navigation.
 struct FSRowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? FSColor.emphasisFill : Color.clear)
+        FSRowPressLabel(label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+private struct FSRowPressLabel<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+
+    @Environment(\.fsIsOnSky) private var isOnSky
+
+    var body: some View {
+        label
+            .background(
+                isPressed ? (isOnSky ? FSColor.onSkyFill : FSColor.emphasisFill) : Color.clear,
+                in: RoundedRectangle(cornerRadius: FSRadius.small, style: .continuous)
+            )
     }
 }
 
 /// The line between two rows. `FSRowGroup` puts it in by itself; a `LazyVStack` of many rows adds it.
 struct FSRowDivider: View {
-    var inset: CGFloat = FSRow.textInset
+    let inset: CGFloat
+
+    @Environment(\.fsIsOnSky) private var isOnSky
+
+    // Written out because the private property above would make the memberwise init private.
+    init(inset: CGFloat = FSRow.textInset) {
+        self.inset = inset
+    }
 
     var body: some View {
-        FSHairline()
+        Rectangle()
+            .fill(isOnSky ? FSColor.onSkyHairline : FSColor.hairline)
+            .frame(height: 1)
+            .accessibilityHidden(true)
             .padding(.leading, inset)
     }
 }
 
-/// Rows that belong together on one panel, with a line between each two and an optional title above
-/// and note below. For up to about 30 rows: all of them are built at once. A longer list is a
+/// Rows that belong together, with a line between each two and an optional title above and note below. For up to about 30 rows: all of them are built at once. A longer list is a
 /// `LazyVStack` of `FSRow` and `FSRowDivider`, or a `List`.
 struct FSRowGroup<Content: View>: View {
     private let title: String?
@@ -133,7 +168,7 @@ struct FSRowGroup<Content: View>: View {
     private let dividerInset: CGFloat
     private let content: Content
 
-    /// `identifier` goes on the title. Pass `dividerInset: FSCardPadding.regular` for rows without icons.
+    /// `identifier` goes on the title. Pass `dividerInset: FSRow.sideInset` for rows without icons.
     init(
         _ title: String? = nil,
         note: String? = nil,
@@ -152,7 +187,7 @@ struct FSRowGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
                 FSGroupTitle(title, identifier: identifier)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, FSRow.sideInset)
             }
             VStack(spacing: 0) {
                 Group(subviews: content) { rows in
@@ -164,13 +199,12 @@ struct FSRowGroup<Content: View>: View {
                     }
                 }
             }
-            .fsCard(padding: 0, cornerRadius: FSRadius.medium)
             if let note {
                 Text(verbatim: note)
                     .font(.footnote)
                     .foregroundStyle(FSColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, FSRow.sideInset)
             }
         }
     }

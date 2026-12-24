@@ -17,11 +17,7 @@ final class GlossaryUITests: XCTestCase {
 
         let tile = app.buttons["moreTile-glossary"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "Glossary tile did not appear")
-        var swipes = 0
-        while !tile.isHittable && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilHittable(tile)
         tile.tap()
 
         let glossary = app.descendants(matching: .any)["glossary"]

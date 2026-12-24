@@ -29,7 +29,7 @@ final class ToolsUITests: XCTestCase {
         goBackToMore(app)
 
         // Tip jar, from the support row.
-        let support = supportRow(app)
+        let support = app.buttons["supportRow"]
         XCTAssertTrue(support.waitForExistence(timeout: 15), "Support row did not appear")
         app.scrollUntilHittable(support)
         support.tap()
@@ -45,16 +45,6 @@ final class ToolsUITests: XCTestCase {
     }
 
     // MARK: - Helpers
-
-    /// The support row, by the identifier the More tab is being given, or its current one.
-    @MainActor
-    private func supportRow(_ app: XCUIApplication) -> XCUIElement {
-        let wanted = app.buttons["supportRow"]
-        if wanted.waitForExistence(timeout: 10) {
-            return wanted
-        }
-        return app.buttons["moreSupport"]
-    }
 
     @MainActor
     private func openTool(_ app: XCUIApplication, tile identifier: String, title: String, timeout: TimeInterval = 15) {

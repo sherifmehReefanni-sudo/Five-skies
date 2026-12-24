@@ -327,32 +327,3 @@ struct HisnIntroductionView: View {
         }
     }
 }
-
-/// The Learn card's subtitle: the collection's English title exactly as the API gives it, or
-/// "From sunnah.com" until it loads (or when there is no connection).
-struct HisnCardSubtitle: View {
-    let provider: (any HadithProviding)?
-
-    @State private var title: String?
-
-    init(provider: (any HadithProviding)?) {
-        self.provider = provider
-    }
-
-    var body: some View {
-        Text(verbatim: title ?? HisnCopy.cardFallback)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
-            .task {
-                await load()
-            }
-    }
-
-    @MainActor
-    private func load() async {
-        guard title == nil else { return }
-        if let loaded = await HisnTitle.load(provider: provider) {
-            title = loaded
-        }
-    }
-}

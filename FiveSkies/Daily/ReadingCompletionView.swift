@@ -25,8 +25,7 @@ enum ReadingMomentText {
     static let startAgain = "Start again"
 }
 
-/// A calm full screen card for a finished plan or surah. The ornament sits at the edges only:
-/// a pointed arch line in Mihrab, tile strips in Iznik, and one rosette above the words.
+/// A calm full screen card for a finished plan or surah: one star above the words on the plain page.
 /// With Reduce Motion or the still screenshot mode everything is simply in place.
 struct ReadingCompletionView: View {
     let moment: ReadingMoment
@@ -36,7 +35,6 @@ struct ReadingCompletionView: View {
     let onStartAgain: (() -> Void)?
     let onDone: () -> Void
 
-    @Environment(\.fsSkin) private var skin
     @Environment(\.motionEnabled) private var motionEnabled
     @State private var revealed = false
 
@@ -60,8 +58,8 @@ struct ReadingCompletionView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     Spacer(minLength: 24)
-                    FSRosette()
-                        .stroke(FSColor.accent, lineWidth: 1.5)
+                    WorldStar()
+                        .fill(FSColor.accent)
                         .frame(width: 84, height: 84)
                         .rotationEffect(.degrees(motionEnabled && !revealed ? -20 : 0))
                         .opacity(motionEnabled && !revealed ? 0 : 1)
@@ -110,7 +108,6 @@ struct ReadingCompletionView: View {
         }
         .background(FSColor.ground.ignoresSafeArea())
         .fsPageBehindStatusBar()
-        .overlay(edgeOrnament.allowsHitTesting(false))
         .onAppear {
             if motionEnabled {
                 withAnimation(.easeOut(duration: 0.9)) {
@@ -121,25 +118,6 @@ struct ReadingCompletionView: View {
             }
         }
         .accessibilityIdentifier("readingMoment")
-    }
-
-    /// Ornament at the edges, never behind the words.
-    @ViewBuilder
-    private var edgeOrnament: some View {
-        if skin.isDark {
-            FSPointedArch()
-                .stroke(FSColor.accent.opacity(0.55), lineWidth: 1)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .accessibilityHidden(true)
-        } else {
-            VStack(spacing: 0) {
-                FSTileStrip()
-                Spacer(minLength: 0)
-                FSTileStrip()
-            }
-            .accessibilityHidden(true)
-        }
     }
 }
 

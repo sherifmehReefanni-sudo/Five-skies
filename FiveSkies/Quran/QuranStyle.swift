@@ -1,10 +1,19 @@
 import SwiftUI
+import UIKit
 
 /// Colors and fonts for the Quran tab. The colours follow the skin: Mihrab in dark, Iznik in light.
 enum QuranPalette {
-    static let cream = FSColor.arabic
     static let gold = FSColor.accent
     static let arabicText = FSColor.arabic
+    /// The word being recited: the warm red of the playing bar by day, its orange by night.
+    static let recited = Color(UIColor { traits in
+        UIColor(Color(hex: recitedHex(isDay: traits.userInterfaceStyle == .light)))
+    })
+
+    static func recitedHex(isDay: Bool) -> UInt32 {
+        let sunset = WorldSky.of(.maghrib).gradient
+        return isDay ? sunset.middle : sunset.bottom
+    }
 
     /// The PostScript name of the bundled Amiri Quran typeface.
     static let arabicFontName = "AmiriQuran-Regular"
@@ -13,8 +22,7 @@ enum QuranPalette {
         Font.custom(arabicFontName, size: size)
     }
 
-    /// The first reading background: the skin ground with a little lift in the middle.
-    /// Starts and ends on the ground colour so the navigation bar and tab bar stay legible.
+    /// The page of the Quran sheets: the skin ground with a little lift in the middle.
     static let sky = LinearGradient(
         colors: [
             FSColor.ground,
@@ -31,16 +39,10 @@ enum QuranPalette {
 }
 
 extension View {
-    /// Paints the Quran background behind the view, edge to edge: the night sky, or plain dark
-    /// when the person chose that in the Reading sheet ("reading.background").
+    /// The page behind the Quran sheets (Go to, Tafsir, Words), edge to edge: a soft ground, or one
+    /// flat colour when the person chose that in the Reading sheet ("reading.background").
     func quranSkyBackground() -> some View {
         modifier(QuranReadingBackgroundModifier())
-    }
-
-    /// The surah reader's page: the same saved choice as `quranSkyBackground`. Sky adds a very
-    /// faint star lattice over the gradient; plain stays one flat colour with nothing behind the text.
-    func quranReaderBackground() -> some View {
-        modifier(QuranReaderBackgroundModifier())
     }
 
     /// The language of the text this view draws, as its locale. It takes part in the drawing, so it
@@ -72,25 +74,7 @@ private struct QuranReadingBackgroundModifier: ViewModifier {
     }
 }
 
-/// The reader's own background. Follows the saved reading background like the modifier above.
-private struct QuranReaderBackgroundModifier: ViewModifier {
-    @AppStorage(ReadingPreferences.backgroundKey) private var choice: QuranBackground = ReadingPreferences.defaultBackground
-
-    func body(content: Content) -> some View {
-        content.background(
-            ZStack {
-                QuranBackgroundFill(background: choice)
-                if choice == .sky {
-                    // One Canvas pass for the whole page, not one per ayah.
-                    FSStarPattern(color: FSColor.accentSmallText.opacity(0.06))
-                }
-            }
-            .ignoresSafeArea()
-        )
-    }
-}
-
-/// The fill for one reading background. Also used for the swatches in the Reading sheet.
+/// The fill for one reading background.
 struct QuranBackgroundFill: View {
     let background: QuranBackground
 
@@ -124,42 +108,32 @@ private struct QuranFadeInModifier: ViewModifier {
     }
 }
 
-/// A sura number inside a small gold eight-point star, drawn with two rounded squares.
+/// A sura number inside a small filled star.
 struct SuraNumberBadge: View {
     let number: Int
     var size: CGFloat = 36
 
     var body: some View {
-        let side = size * 0.72
-        ZStack {
-            RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
-                .fill(FSColor.accent)
-                .frame(width: side, height: side)
-            RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
-                .fill(FSColor.accent)
-                .frame(width: side, height: side)
-                .rotationEffect(.degrees(45))
-            Text(verbatim: String(number))
-                .font(.system(size: size * 0.33, weight: .heavy))
-                .foregroundStyle(FSColor.onAccent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 3)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Text(verbatim: String(number))
+            .font(.system(size: size * 0.33, weight: .heavy))
+            .foregroundStyle(FSColor.onAccent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, size * 0.18)
+            .frame(width: size, height: size)
+            .background(WorldStar().fill(FSColor.accent))
+            .accessibilityHidden(true)
     }
 }
 
-/// The ayah number marker, in Latin digits: the number as text inside a thin gold ring (Mihrab)
-/// or a rosette (Iznik). The ornament is `ReaderMarkerOrnament`, whose shape is built once.
+/// The ayah number, in Latin digits, inside the outline of a star.
 struct AyahNumberMarker: View {
     let number: Int
 
     var body: some View {
         Text(verbatim: String(number))
             .font(.system(size: 12, weight: .heavy))
-            .foregroundStyle(FSColor.accentSmallText)
+            .foregroundStyle(FSColor.text)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(width: 21)

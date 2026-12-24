@@ -54,7 +54,7 @@ final class DesignSystemUITests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["youHeroPrayers"].waitForExistence(timeout: 20), "You did not appear")
+        XCTAssertTrue(app.buttons["moreTile-tracker"].waitForExistence(timeout: 20), "You did not appear")
         attachScreenshot(named: "you-largest-text")
         app.swipeUp()
         attachScreenshot(named: "you-largest-text-2")

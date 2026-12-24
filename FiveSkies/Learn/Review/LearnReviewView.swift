@@ -115,21 +115,3 @@ struct LearnReviewView: View {
         .accessibilityIdentifier("reviewRow-\(ref.sura)-\(ref.aya)")
     }
 }
-
-/// One line for the Review card on the Learn tab. Follows `now`; no timer of its own.
-struct LearnReviewSummary: View {
-    let now: Date
-
-    @ObservedObject private var progress = MemorizeProgressStore.shared
-
-    init(now: Date) {
-        self.now = now
-    }
-
-    var body: some View {
-        Text(LearnReviewText.summary(count: progress.dueForReview(now: now).count))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
-            .accessibilityIdentifier("learnReviewSummary")
-    }
-}

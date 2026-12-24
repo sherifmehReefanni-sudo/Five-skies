@@ -11,12 +11,12 @@ struct TrackerTrendCard: View {
         VStack(alignment: .leading, spacing: 12) {
             FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text("Last 7 days")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text(summaryText)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(MorePalette.secondaryText)
+                    .foregroundStyle(FSColor.secondary)
                     .accessibilityIdentifier("trendSummary")
             }
             HStack(alignment: .bottom, spacing: 6) {
@@ -29,7 +29,7 @@ struct TrackerTrendCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .moreGlass(.dark, cornerRadius: MoreMetrics.panelRadius)
+        .fsPanel(cornerRadius: FSRadius.large)
     }
 
     private var summaryText: String {
@@ -46,9 +46,9 @@ struct TrackerTrendCard: View {
         let started = status.phase != .notStarted
         return VStack(spacing: 6) {
             Text(verbatim: topLabel(status))
-                .font(.caption2.weight(.heavy))
+                .font(.caption2.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(status.isComplete ? MorePalette.mint : MorePalette.secondaryText)
+                .foregroundStyle(status.isComplete ? FSColor.done : FSColor.secondary)
                 .lineLimit(1)
                 .frame(minHeight: 14)
             ZStack(alignment: .bottom) {
@@ -63,7 +63,7 @@ struct TrackerTrendCard: View {
                 }
                 if status.count > 0 {
                     Capsule()
-                        .fill(status.isComplete ? MorePalette.mint : MorePalette.mint.opacity(0.65))
+                        .fill(status.isComplete ? FSColor.done : FSColor.done.opacity(0.65))
                         .frame(height: max(10, Self.barHeight * fraction))
                 }
                 if status.isPaused, status.count == 0 {
@@ -78,7 +78,7 @@ struct TrackerTrendCard: View {
             .frame(height: Self.barHeight)
             Text(day.shortName)
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(day.isToday ? MorePalette.gold : MorePalette.secondaryText)
+                .foregroundStyle(day.isToday ? FSColor.accent : FSColor.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

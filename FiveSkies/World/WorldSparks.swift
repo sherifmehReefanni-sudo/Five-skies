@@ -65,6 +65,13 @@ final class WorldSparks {
         return life + 0.2
     }
 
+    /// Puts every spark out at once. Called when another page comes to the front, so none ever crosses
+    /// Quran text.
+    func clear() {
+        sweep?.cancel()
+        if !sparks.isEmpty { sparks = [] }
+    }
+
     private func add(_ spark: Spark) {
         nextID += 1
         sparks.append(spark)

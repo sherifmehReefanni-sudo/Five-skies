@@ -64,8 +64,9 @@ enum IntroSession {
     static var hasDecided = false
 }
 
-/// Lays the opening moment over the root view on a cold launch and dissolves it into the app.
-/// Apply once, on the root view, inside the skin and motion environments:
+/// Lays the opening moment over the root view on a cold launch: a closed lantern screen that opens onto
+/// the sky the app already stands on. Apply once, on the root view, inside the camera, skin and
+/// motion environments:
 /// `.modifier(IntroOverlay(isFirstRunPending: firstRunPending))`.
 struct IntroOverlay: ViewModifier {
     private enum Stage {
@@ -79,6 +80,7 @@ struct IntroOverlay: ViewModifier {
 
     private let isFirstRunPending: Bool
 
+    @Environment(WorldCamera.self) private var camera
     @Environment(\.fsSkin) private var skin
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -112,12 +114,10 @@ struct IntroOverlay: ViewModifier {
         content
             // The sky behind rests, and its first shooting star waits, until the moment is over.
             .ambientMotionPaused(stage != .gone)
-            // The intro is light in the light skin, so the clock stays dark until the sky shows.
-            .fsStatusBarCovered(stage != .gone)
             .overlay {
                 if stage != .gone {
                     IntroView(
-                        skin: skin,
+                        sky: IntroSky(camera: camera, isDayGround: !skin.isDark),
                         launchIsDark: launchIsDark,
                         greeting: greeting,
                         showsArt: stage != .waiting,
@@ -125,6 +125,8 @@ struct IntroOverlay: ViewModifier {
                         exit: exit
                     )
                     .opacity(fade)
+                    // The lantern screen is dark wood in both skins.
+                    .fsLightStatusBar(stage != .waiting)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         skip()

@@ -116,22 +116,13 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(FSSkin.effective(appearance: .light, phase: .isha, arguments: []), .iznik)
     }
 
-    // MARK: - Scales and ornament layout
+    // MARK: - Scales
 
     func testRadiusAndPaddingScalesHaveThreeRisingSteps() {
         XCTAssertLessThan(FSRadius.small, FSRadius.medium)
         XCTAssertLessThan(FSRadius.medium, FSRadius.large)
         XCTAssertLessThan(FSCardPadding.compact, FSCardPadding.regular)
         XCTAssertLessThan(FSCardPadding.regular, FSCardPadding.roomy)
-    }
-
-    func testTileLayoutFillsTheWidthWithWholeTiles() {
-        XCTAssertEqual(FSTileLayout.count(width: 390, target: 26), 15)
-        XCTAssertEqual(FSTileLayout.tileWidth(width: 390, target: 26), 26, accuracy: 0.001)
-        XCTAssertEqual(FSTileLayout.count(width: 10, target: 26), 1)
-        XCTAssertEqual(FSTileLayout.count(width: 0, target: 26), 0)
-        XCTAssertEqual(FSTileLayout.tileWidth(width: 0, target: 26), 0)
-        XCTAssertEqual(FSTileLayout.count(width: 100, target: 0), 0)
     }
 
     func testDisplayFontNamesPerSkin() {

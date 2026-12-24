@@ -556,25 +556,6 @@ enum ReadingPlanScheduleText {
     }
 }
 
-/// One line for the Learn tab: "Today: pages 12 to 31" or "Make a reading plan".
-@MainActor
-struct ReadingPlanSummary: View {
-    @ObservedObject private var store: ReadingPlanStore
-    @Environment(\.appClock) private var clock
-
-    init() {
-        _store = ObservedObject(wrappedValue: ReadingPlanStore.shared)
-    }
-
-    var body: some View {
-        Text(verbatim: ReadingPlanText.summary(plan: store.plan, today: clock.now(), calendar: .current))
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(FSColor.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("readingPlanSummary")
-    }
-}
-
 /// Pages read out of 604, as a thin ring. Moves only when motion is on.
 struct ReadingPlanRing: View {
     let pagesRead: Int

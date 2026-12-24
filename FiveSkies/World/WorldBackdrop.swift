@@ -68,7 +68,7 @@ struct WorldTab<Content: View>: View {
     var body: some View {
         ZStack {
             WorldBackdrop()
-            content
+            content.arrivalRise()
         }
     }
 }
@@ -103,6 +103,7 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
     let shot: (WorldStage) -> WorldShot
 
     @Environment(WorldCamera.self) private var camera
+    @Environment(WorldSparks.self) private var sparks: WorldSparks?
     @Environment(\.motionEnabled) private var motion
     @Environment(\.fsSkin) private var skin
     @State private var isInFront = false
@@ -123,6 +124,7 @@ private struct WorldPageModifier<Value: Equatable>: ViewModifier {
                     Color.clear
                         .onAppear {
                             isInFront = true
+                            if page == .quran || page == .reader { sparks?.clear() }
                             camera.show(page, shot: shot(stage), scroll: scroll(), animated: motion)
                         }
                         .onDisappear { isInFront = false }

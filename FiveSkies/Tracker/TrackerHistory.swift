@@ -20,6 +20,34 @@ struct TrackerDayStatus: Equatable {
     var isComplete: Bool { prayed.isSuperset(of: Set(Prayer.allCases)) }
 }
 
+/// How a day is read out, the same in the tracker's month and on the wall of tiles.
+enum TrackerDayText {
+    /// "December 23, 3 of 5 marked", with a pause, a logged fast and today said too.
+    static func spoken(name: String, status: TrackerDayStatus, hasFast: Bool = false, isToday: Bool = false) -> String {
+        var state: String
+        switch status.phase {
+        case .notStarted:
+            state = "not started"
+        case .future:
+            state = status.isPaused ? "pause planned" : "upcoming"
+        case .active:
+            if status.isComplete {
+                state = "all five marked"
+            } else if status.isPaused {
+                state = status.count > 0 ? "paused, \(status.count) of 5 marked" : "paused"
+            } else if status.count > 0 {
+                state = "\(status.count) of 5 marked"
+            } else {
+                state = "not marked"
+            }
+        }
+        if hasFast {
+            state += ", fast logged"
+        }
+        return isToday ? "\(name), today, \(state)" : "\(name), \(state)"
+    }
+}
+
 /// A Gregorian month for the history grid.
 struct TrackerMonth: Equatable {
     let start: Date

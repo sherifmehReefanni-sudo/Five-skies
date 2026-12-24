@@ -36,6 +36,20 @@ struct WorldWedge: Shape {
     }
 }
 
+/// The five lines between the wedges.
+private struct WorldSpokes: Shape {
+    func path(in rect: CGRect) -> Path {
+        let reach = max(rect.width, rect.height)
+        var path = Path()
+        for index in 0..<5 {
+            let angle = Angle.degrees(-90 + 72 * Double(index)).radians
+            path.move(to: CGPoint(x: rect.midX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.midX + CGFloat(cos(angle)) * reach, y: rect.midY + CGFloat(sin(angle)) * reach))
+        }
+        return path
+    }
+}
+
 /// The tile of one day: a star with a coloured fifth for each prayer that was marked, and a small
 /// bright star in the middle when all five are there. Purely a picture; give it its own label.
 struct WorldTile: View {
@@ -59,14 +73,7 @@ struct WorldTile: View {
                         }
                     }
                     if !done.isEmpty {
-                        ForEach(0..<5, id: \.self) { index in
-                            Path { path in
-                                let angle = Angle.degrees(-90 + 72 * Double(index)).radians
-                                path.move(to: CGPoint(x: side / 2, y: side / 2))
-                                path.addLine(to: CGPoint(x: side / 2 + cos(angle) * side, y: side / 2 + sin(angle) * side))
-                            }
-                            .stroke(Color(hex: 0x0B1030), lineWidth: max(side * 0.03, 0.6))
-                        }
+                        WorldSpokes().stroke(Color(hex: 0x0B1030), lineWidth: max(side * 0.03, 0.6))
                     }
                     if isComplete {
                         WorldStar().fill(.white).frame(width: side * 0.42, height: side * 0.42)

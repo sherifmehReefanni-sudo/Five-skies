@@ -95,42 +95,25 @@ struct TrackerView: View {
 
     private var streakCard: some View {
         let current = history.currentStreak(today: today)
-        let best = history.bestStreak()
         let pause = history.activePause(on: today)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Current streak").fsEyebrow()
-            Text(Self.daysText(current))
-                .moreScaledFont(size: 64, weight: .black)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityIdentifier("currentStreak")
-            Text("Best: \(Self.daysText(best))")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(FSColor.secondary)
-                .accessibilityIdentifier("bestStreak")
-            if let pause {
-                Label("Paused: \(pause.reason.title). Your streak is held.", systemImage: pause.reason.symbol)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(TrackerPalette.pause)
-                    .padding(.top, 4)
-            } else if !history.hasTracked {
-                Text("Mark a prayer to begin. Counting starts that day.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(FSColor.secondary)
-                    .padding(.top, 4)
-            } else if current == 0 {
-                Text("A new streak starts on the next day you mark all five.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(FSColor.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
+        return FSHeroCard(
+            title: Self.daysText(current),
+            line: "Current streak. Best: \(Self.daysText(history.bestStreak()))",
+            titleSize: 52,
+            identifier: "currentStreak"
+        ) {
+            Group {
+                if let pause {
+                    Label("Paused: \(pause.reason.title). Your streak is held.", systemImage: pause.reason.symbol)
+                } else if !history.hasTracked {
+                    Text("Mark a prayer to begin. Counting starts that day.")
+                } else if current == 0 {
+                    Text("A new streak starts on the next day you mark all five.")
+                }
             }
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fsPanel(cornerRadius: FSRadius.large)
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Week strip
@@ -141,7 +124,7 @@ struct TrackerView: View {
         let showsNotStarted = days.contains { $0.status.phase == .notStarted }
         return VStack(alignment: .leading, spacing: 12) {
             Text("This week")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(days) { day in
@@ -264,7 +247,7 @@ struct TrackerView: View {
         return VStack(alignment: .leading, spacing: 12) {
             FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text("Prayers marked")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text(sinceText)
@@ -276,7 +259,7 @@ struct TrackerView: View {
                 ForEach(Prayer.allCases) { prayer in
                     VStack(spacing: 2) {
                         Text(verbatim: String(totals[prayer] ?? 0))
-                            .font(.title2.weight(.black))
+                            .font(.title2.weight(.bold))
                             .monospacedDigit()
                             .fsOneLine(minimumScale: 0.6)
                         Text(prayer.displayName)
@@ -333,7 +316,7 @@ struct TrackerView: View {
     private var startPauseContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Need a break?")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text("Pause for travel, illness or a monthly break. Paused days hold your streak and are not counted.")
                 .font(.footnote.weight(.semibold))
@@ -343,7 +326,7 @@ struct TrackerView: View {
                 showsPauseEditor = true
             } label: {
                 Label("Start a pause", systemImage: "pause.circle")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.text)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
@@ -363,7 +346,7 @@ struct TrackerView: View {
     private func activePauseContent(_ pause: TrackerPause) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Paused: \(pause.reason.title)", systemImage: pause.reason.symbol)
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .foregroundStyle(TrackerPalette.pause)
                 .accessibilityAddTraits(.isHeader)
             Text(rangeText(pause) + ". Your streak is held while you are paused.")
@@ -374,7 +357,7 @@ struct TrackerView: View {
                 resume(pause)
             } label: {
                 Label("Resume tracking", systemImage: "play.circle")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
@@ -396,7 +379,7 @@ struct TrackerView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(pause.reason.title)
-                    .font(.footnote.weight(.heavy))
+                    .font(.footnote.weight(.semibold))
                 Text(rangeText(pause))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(FSColor.secondary)
@@ -444,11 +427,11 @@ struct TrackerView: View {
         VStack(alignment: .leading, spacing: 12) {
             FSAdaptiveStack(alignment: .firstTextBaseline, stackedSpacing: 2) {
                 Text(fasting.isRamadan ? "Ramadan fasts" : "Voluntary fasts")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Text(verbatim: fasting.count == 1 ? "1 logged" : "\(fasting.count) logged")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.done)
                     .accessibilityIdentifier("trackerFastCount")
             }
@@ -457,7 +440,7 @@ struct TrackerView: View {
                     fasting.loggedToday ? "Logged today. Tap to undo" : "Log a fast today",
                     systemImage: fasting.loggedToday ? "checkmark.circle.fill" : "plus.circle"
                 )
-                .font(.subheadline.weight(.heavy))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(fasting.loggedToday ? FSColor.text : FSColor.onAccent)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(fastButtonBackground)
@@ -571,7 +554,7 @@ struct TrackerView: View {
     private var makeUpCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Prayers to make up")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text("A private count you keep yourself. It changes only when you change it.")
                 .font(.footnote.weight(.semibold))
@@ -586,7 +569,7 @@ struct TrackerView: View {
                     showsMakeUpEntry = true
                 } label: {
                     Text(verbatim: String(makeUpCount))
-                        .moreScaledFont(size: 40, weight: .black)
+                        .moreScaledFont(size: 40, weight: .bold)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -620,7 +603,7 @@ struct TrackerView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .foregroundStyle(FSColor.text)
                 .frame(width: 52, height: 52)
                 .background(Circle().fill(FSColor.emphasisFill))
@@ -639,7 +622,7 @@ struct TrackerView: View {
     private var exportCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Keep a copy")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text("Your record as plain text: one line for each day since you began, up to a year.")
                 .font(.footnote.weight(.semibold))
@@ -647,7 +630,7 @@ struct TrackerView: View {
                 .fixedSize(horizontal: false, vertical: true)
             ShareLink(item: TrackerExport.text(history: history, today: today, makeUpCount: makeUpCount)) {
                 Label("Export as text", systemImage: "square.and.arrow.up")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(

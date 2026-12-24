@@ -99,7 +99,7 @@ struct TasbihView: View {
                 Spacer(minLength: 8)
                 Button(action: undoReset) {
                     Label("Undo", systemImage: "arrow.uturn.backward")
-                        .font(.subheadline.weight(.heavy))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(FSColor.accent)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -132,7 +132,7 @@ struct TasbihView: View {
                     }
                 } label: {
                     Text(item.title)
-                        .font(.footnote.weight(.heavy))
+                        .font(.footnote.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(selected ? FSColor.onAccent : FSColor.text)
@@ -171,7 +171,7 @@ struct TasbihView: View {
                     .allowsHitTesting(false)
                 VStack(spacing: 2) {
                     Text("\(current.count)")
-                        .font(.system(size: countSize, weight: .black))
+                        .font(.system(size: countSize, weight: .bold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)
@@ -181,7 +181,7 @@ struct TasbihView: View {
                         .font(.headline.weight(.bold))
                         .foregroundStyle(FSColor.secondary)
                     Text(phrase.title)
-                        .font(.caption.weight(.heavy))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(FSColor.accentSmallText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -215,7 +215,7 @@ struct TasbihView: View {
                         undoSnapshot = nil
                     } label: {
                         Text(verbatim: "\(value)")
-                            .font(.headline.weight(.black))
+                            .font(.headline.weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(selected ? FSColor.onAccent : FSColor.accent)
                             .frame(maxWidth: .infinity, minHeight: 52)
@@ -231,7 +231,7 @@ struct TasbihView: View {
 
             Button(action: reset) {
                 Label("Reset", systemImage: "arrow.counterclockwise")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .fsPanel(cornerRadius: FSRadius.medium)
                     .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
@@ -242,7 +242,7 @@ struct TasbihView: View {
 
             Toggle(isOn: $hapticsOn) {
                 Text("Vibration")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
             }
             .tint(FSColor.done)
             .padding(.horizontal, 16)
@@ -261,7 +261,7 @@ struct TasbihView: View {
             showsCustomTarget = true
         } label: {
             Text(verbatim: selected ? String(current.target) : "Custom")
-                .font(selected ? Font.headline.weight(.black) : Font.subheadline.weight(.heavy))
+                .font(selected ? Font.headline.weight(.bold) : Font.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -296,7 +296,7 @@ struct TasbihView: View {
                 .font(.subheadline.weight(.bold))
             Spacer(minLength: 8)
             Text("\(counter.rounds)")
-                .font(.headline.weight(.black))
+                .font(.headline.weight(.bold))
                 .foregroundStyle(FSColor.done)
                 .accessibilityIdentifier("tasbihRounds")
         }
@@ -334,7 +334,7 @@ struct TasbihView: View {
                 goalMenu
             }
             Text(verbatim: String(total))
-                .moreScaledFont(size: 44, weight: .black)
+                .moreScaledFont(size: 44, weight: .bold)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -352,7 +352,7 @@ struct TasbihView: View {
                     Spacer(minLength: 8)
                     if goal.isComplete {
                         Label("Reached", systemImage: "checkmark.seal.fill")
-                            .font(.footnote.weight(.heavy))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(FSColor.done)
                     }
                 }
@@ -389,7 +389,7 @@ struct TasbihView: View {
             }
         } label: {
             Label(dailyGoal > 0 ? "Goal \(dailyGoal)" : "Set a goal", systemImage: "flag")
-                .font(.footnote.weight(.heavy))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(FSColor.accent)
                 .frame(minHeight: 44)
         }
@@ -421,11 +421,11 @@ struct TasbihView: View {
         return VStack(alignment: .leading, spacing: 12) {
             FSAdaptiveStack(alignment: .firstTextBaseline) {
                 Text("Last 7 days")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(verbatim: "This week: \(weekTotal)")
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FSColor.done)
                     .accessibilityIdentifier("dhikrWeekTotal")
             }
@@ -483,7 +483,7 @@ struct TasbihView: View {
         return VStack(alignment: .leading, spacing: 8) {
             FSAdaptiveStack(alignment: .firstTextBaseline) {
                 Text("History")
-                    .font(.headline.weight(.heavy))
+                    .font(.headline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(verbatim: "Last \(DhikrLogStore.keptDays) days")
@@ -510,7 +510,7 @@ struct TasbihView: View {
                         showsAllHistory.toggle()
                     } label: {
                         Text(showsAllHistory ? "Show fewer days" : "Show all \(rows.count) days")
-                            .font(.footnote.weight(.heavy))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(FSColor.accent)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
@@ -539,7 +539,7 @@ struct TasbihView: View {
             }
             Spacer(minLength: 8)
             Text(verbatim: String(row.total))
-                .font(.subheadline.weight(.heavy))
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
         }
         .frame(minHeight: 44)

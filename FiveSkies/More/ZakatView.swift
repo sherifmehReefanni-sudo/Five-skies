@@ -67,7 +67,7 @@ struct ZakatView: View {
                             TextField("0", text: binding(for: field))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
-                                .font(.headline.weight(.heavy))
+                                .font(.headline.weight(.semibold))
                                 .monospacedDigit()
                                 .focused($focusedField, equals: field)
                                 .frame(minWidth: 80, maxWidth: typeSize.isAccessibilitySize ? CGFloat.infinity : 130, minHeight: 44)
@@ -106,9 +106,9 @@ struct ZakatView: View {
         let due = ZakatCalculator.zakatDue(inputs)
         return VStack(alignment: .leading, spacing: 4) {
             Text("Zakat due")
-                .font(.subheadline.weight(.heavy))
+                .font(.subheadline.weight(.semibold))
             Text(ZakatCalculator.formatted(due))
-                .moreScaledFont(size: 44, weight: .black)
+                .moreScaledFont(size: 44, weight: .bold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .contentTransition(.numericText())
@@ -135,7 +135,7 @@ struct ZakatView: View {
         let net = ZakatCalculator.netWealth(values)
         return VStack(alignment: .leading, spacing: 0) {
             Text("How it adds up")
-                .font(.headline.weight(.heavy))
+                .font(.headline.weight(.semibold))
                 .padding(.bottom, 6)
                 .accessibilityAddTraits(.isHeader)
             breakdownRow("What you have", ZakatCalculator.formatted(assets), identifier: "zakatAssets")
@@ -199,7 +199,7 @@ struct ZakatView: View {
             entries = [:]
         } label: {
             Label("Clear all amounts", systemImage: "arrow.counterclockwise")
-                .font(.subheadline.weight(.heavy))
+                .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .fsPanel(cornerRadius: FSRadius.medium)
                 .contentShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))

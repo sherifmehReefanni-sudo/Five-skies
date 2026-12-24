@@ -15,8 +15,6 @@ struct GiveView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                topBand
-
                 MoreScreenTitle(text: GiveCopy.title, identifier: "giveTitle")
 
                 Text(GiveCopy.intro)
@@ -44,17 +42,6 @@ struct GiveView: View {
         }
         .moreSkyBackground(.more)
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    // MARK: - Top
-
-    /// The one ornament on the page: a quiet line band above the title.
-    private var topBand: some View {
-        FSGirihBand(points: 8)
-            .stroke(FSColor.accent.opacity(0.35), lineWidth: 1)
-            .frame(height: 18)
-            .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
     }
 
     private var noticeCard: some View {

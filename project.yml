@@ -58,7 +58,6 @@ targets:
         NSMicrophoneUsageDescription: Five Skies uses the microphone only when you tap Record in pronunciation practice. Your recording stays on this iPhone and is deleted when you leave the screen.
         UIAppFonts:
           - AmiriQuran.ttf
-          - CormorantGaramond-Variable.ttf
           - ElMessiri-Variable.ttf
         UILaunchScreen:
           UIImageRespectsSafeAreaInsets: false

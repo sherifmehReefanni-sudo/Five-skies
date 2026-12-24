@@ -22,19 +22,8 @@ enum FSStatusBarRule {
     }
 
     /// The dark skin has a light status bar already.
-    static func asksForLight(skin: FSSkin, isOverSky: Bool, isCovered: Bool) -> Bool {
-        !skin.isDark && isOverSky && !isCovered
-    }
-}
-
-private struct FSStatusBarCoveredKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var fsStatusBarIsCovered: Bool {
-        get { self[FSStatusBarCoveredKey.self] }
-        set { self[FSStatusBarCoveredKey.self] = newValue }
+    static func asksForLight(skin: FSSkin, isOverSky: Bool) -> Bool {
+        !skin.isDark && isOverSky
     }
 }
 
@@ -151,7 +140,6 @@ private struct FSLightStatusBar: ViewModifier {
 
     @State private var id = UUID()
     @Environment(\.fsSkin) private var skin
-    @Environment(\.fsStatusBarIsCovered) private var isCovered
 
     // Written out because the private @State above would make the memberwise init private.
     init(isOverSky: Bool) {
@@ -159,7 +147,7 @@ private struct FSLightStatusBar: ViewModifier {
     }
 
     private var asksForLight: Bool {
-        FSStatusBarRule.asksForLight(skin: skin, isOverSky: isOverSky, isCovered: isCovered)
+        FSStatusBarRule.asksForLight(skin: skin, isOverSky: isOverSky)
     }
 
     func body(content: Content) -> some View {
@@ -206,28 +194,6 @@ private struct FSPageBehindStatusBar: ViewModifier {
     }
 }
 
-private struct FSSkyBehindStatusBar: ViewModifier {
-    let foot: CGFloat
-
-    @State private var isOverSky = true
-
-    // Written out because the private @State above would make the memberwise init private.
-    init(foot: CGFloat) {
-        self.foot = foot
-    }
-
-    func body(content: Content) -> some View {
-        let edge = foot
-        content
-            .onGeometryChange(for: Bool.self) { proxy in
-                FSStatusBarRule.skyIsBehindClock(bottom: proxy.frame(in: .global).maxY, foot: edge)
-            } action: { now in
-                isOverSky = now
-            }
-            .modifier(FSLightStatusBar(isOverSky: isOverSky))
-    }
-}
-
 extension View {
     /// On a full screen that is a sky from top to bottom (Qibla, the welcome, the adhan player):
     /// a light clock and battery in the light skin. Nothing changes in the dark one.
@@ -235,25 +201,9 @@ extension View {
         modifier(FSLightStatusBar(isOverSky: isOverSky))
     }
 
-    /// On a sky that scrolls under the status bar, such as Today's hero: light while the sky is behind
-    /// the clock, dark again once the page is. `foot` is the height at the bottom that is not sky.
-    func fsSkyBehindStatusBar(foot: CGFloat = 0) -> some View {
-        modifier(FSSkyBehindStatusBar(foot: foot))
-    }
-
     /// On a full screen cover whose top is the page and not a sky: the status bar goes back to the
     /// skin's own, also when the screen underneath has a sky.
     func fsPageBehindStatusBar() -> some View {
         modifier(FSPageBehindStatusBar())
-    }
-
-    /// While something light lies over the whole app (the opening moment), the screens below do not
-    /// get to colour the status bar. It can only hold them back.
-    func fsStatusBarCovered(_ isCovered: Bool) -> some View {
-        transformEnvironment(\.fsStatusBarIsCovered) { covered in
-            if isCovered {
-                covered = true
-            }
-        }
     }
 }

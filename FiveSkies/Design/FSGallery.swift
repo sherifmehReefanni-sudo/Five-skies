@@ -52,8 +52,8 @@ struct FSGallery: View {
 
     private var skinPicker: some View {
         Picker("Skin", selection: Binding(get: { skin }, set: { chosenSkin = $0 })) {
-            Text("Iznik").tag(FSSkin.iznik)
-            Text("Mihrab").tag(FSSkin.mihrab)
+            Text("Day").tag(FSSkin.iznik)
+            Text("Night").tag(FSSkin.mihrab)
         }
         .pickerStyle(.segmented)
         .accessibilityIdentifier("gallerySkin")
@@ -68,8 +68,6 @@ struct FSGallery: View {
                     .fsZoomDestination(id: "gallery", in: zoom)
             } label: {
                 FSHeroCard(
-                    art: .star,
-                    eyebrow: "Next step",
                     title: "One thing that matters now",
                     line: "One line that says why.",
                     action: FSHeroAction("Continue", symbol: "arrow.right")
@@ -78,15 +76,11 @@ struct FSGallery: View {
             }
             .buttonStyle(PressScaleButtonStyle())
             .accessibilityIdentifier("galleryHero")
-
-            ForEach(FSHeroArt.allCases.filter { $0 != .star }) { art in
-                FSHeroCard(art: art, eyebrow: art.rawValue, title: "A drawn ground", line: "Line work from FSArt.")
-            }
         }
     }
 
     private var rows: some View {
-        FSRowGroup("Rows", note: "One panel, quiet rows, a line between each two.") {
+        FSRowGroup("Rows", note: "Quiet rows on the page, a line between each two.") {
             Button {} label: { FSRow("Title only", symbol: "calendar") }
             Button {} label: { FSRow("With a line", symbol: "book", line: "One short line under the title") }
             Button {} label: { FSRow("With a value", symbol: "bell", value: "10 min") }
@@ -96,6 +90,7 @@ struct FSGallery: View {
                 .accessibilityIdentifier("galleryCheck")
         }
         .buttonStyle(FSRowButtonStyle())
+        .padding(.horizontal, -FSRow.sideInset)
     }
 
     private var marks: some View {
@@ -144,25 +139,28 @@ struct FSGallery: View {
             .buttonStyle(.plain)
             .padding(24)
             .frame(maxWidth: .infinity)
-            .background { FSHeroGround(art: .lattice) }
-            .clipShape(RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
+            .background(FSColor.emphasisFill, in: RoundedRectangle(cornerRadius: FSRadius.medium, style: .continuous))
         }
     }
 
+    /// The three pictures of the app: the tile of a day, the lantern of a lesson and the skies.
     private var art: some View {
         VStack(alignment: .leading, spacing: 16) {
-            FSGroupTitle("Art")
+            FSGroupTitle("Pictures")
             HStack(spacing: 20) {
-                FSArt.Star().fill(FSColor.accent).frame(width: 36, height: 36)
-                FSArt.Rosette(folds: 12).stroke(FSColor.accent, lineWidth: 1).frame(width: 72, height: 72)
-                FSArt.Niche().stroke(FSColor.accent, lineWidth: 1).frame(width: 56, height: 76)
-                FSArt.Tick()
-                    .stroke(FSColor.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                    .frame(width: 48, height: 48)
+                WorldTile(done: [.fajr, .dhuhr, .asr], field: FSColor.emphasisFill, line: FSColor.secondary)
+                    .frame(width: 60, height: 60)
+                WorldTile(done: Set(Prayer.allCases), field: FSColor.emphasisFill, line: FSColor.secondary)
+                    .frame(width: 60, height: 60)
+                WorldLantern(isLit: true).frame(width: 46, height: 60)
+                WorldLantern(isLit: false).frame(width: 46, height: 60)
             }
-            FSArt.Band().stroke(FSColor.accent, lineWidth: 1).frame(height: 26)
-            FSArt.Lattice().stroke(FSColor.accent, lineWidth: 1).frame(height: 88).clipped()
-            FSArt.Arcade(closed: false).stroke(FSColor.accent, lineWidth: 1).frame(height: 28)
+            .padding(.top, 8)
+            HStack(spacing: 10) {
+                ForEach(Prayer.allCases) { prayer in
+                    WorldStar().fill(Color(hex: WorldSky.of(prayer).tile)).frame(width: 36, height: 36)
+                }
+            }
         }
         .accessibilityHidden(true)
     }
@@ -170,7 +168,7 @@ struct FSGallery: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             FSGroupTitle("Words")
-            Text("Eyebrow").fsEyebrow()
+            Text("Quiet line").fsEyebrow()
             Text("Body text is the system font.").font(.body).foregroundStyle(FSColor.text)
             Text("Supporting text").font(.subheadline).foregroundStyle(FSColor.secondary)
         }

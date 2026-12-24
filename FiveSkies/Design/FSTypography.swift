@@ -4,8 +4,8 @@ import UIKit
 /// Display fonts. Body text stays the system font everywhere, so Dynamic Type keeps working;
 /// display text scales with Dynamic Type through `Font.custom(_:size:relativeTo:)`.
 enum FSFont {
-    /// PostScript names to try, best first. The files are variable fonts: the first name is the
-    /// weight the mockups use, the second is the file's default weight.
+    /// PostScript names to try, best first: the weight the app uses, then the file's default weight.
+    /// Both skins use the same font.
     static func candidateNames(for skin: FSSkin) -> [String] {
         ["ElMessiri-Bold", "ElMessiri-Regular"]
     }

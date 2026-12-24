@@ -1,7 +1,8 @@
 import SwiftUI
+import UIKit
 
-/// The Today tab: the living sky with the next prayer and a live countdown, then the five
-/// prayers as one list. Drawn in the current skin (Mihrab or Iznik).
+/// The Today tab: the day as five horizons, one for each prayer, with the present one open. Below the
+/// fifth the page goes on to the ground with the rest of the day (`TodayGround`).
 struct TodayView: View {
     @ObservedObject var location: LocationProvider
     let service: PrayerTimesService
@@ -31,9 +32,9 @@ struct TodayView: View {
                 now: clock.now(),
                 place: place,
                 service: configured,
-                pillText: pillText,
-                zoneNote: placeNote,
-                pillOpensSettings: requestsLocation && location.isDenied,
+                placeText: placeText,
+                placeNote: placeNote,
+                isDenied: requestsLocation && location.isDenied,
                 requestLocation: requestLocation
             )
         }
@@ -74,7 +75,7 @@ struct TodayView: View {
         return nil
     }
 
-    private var pillText: String {
+    private var placeText: String {
         guard let place = place else { return LocationPillText.locating }
         return place.isFallback ? LocationPillText.fallback : LocationPillText.current
     }
@@ -90,28 +91,47 @@ private struct TodayScreen: View {
     /// nil while locating: the layout is shown with placeholder times.
     let place: Place?
     let service: PrayerTimesService
-    let pillText: String
-    /// Set while a chosen city's times are on the phone's clock; names the zone in use.
-    let zoneNote: String?
-    let pillOpensSettings: Bool
+    let placeText: String
+    /// Set while a chosen city's times are on the phone's clock, or alerts wait for a location.
+    let placeNote: String?
+    /// Location permission was refused, so only the city picker helps.
+    let isDenied: Bool
     let requestLocation: () -> Void
 
     @State private var prayed: Set<Prayer> = []
+    /// What the tile shows: a marked prayer joins once its stars have arrived.
+    @State private var tile: Set<Prayer> = []
+    @State private var arrivals = 0
+    /// The prayer opened by hand; nil follows the day.
+    @State private var chosen: Prayer?
+    @State private var spots = TodaySpots()
+    @State private var headerHeight: Double = 44
+    @State private var detailHeights: [Prayer: Double] = [:]
+    @State private var buttonHeights: [Prayer: Double] = [:]
     @State private var showsSettings = false
     @State private var showsDay = false
-    /// Turns true on first appearance to play the entrance. With motion off everything is in place anyway.
-    @State private var revealed = false
-    /// Where the clear band for the top of the Iznik day arc sits in the hero. 0 until measured.
-    @State private var arcBandY: CGFloat = 0
+    @State private var showsPicker = false
+    @State private var celebrates = false
+    @State private var openCount = 0
+    @State private var markCount = 0
+    @State private var unmarkCount = 0
+    @AccessibilityFocusState private var focus: Prayer?
+    @ScaledMetric(relativeTo: .largeTitle) private var namePercent: CGFloat = 100
+    @ScaledMetric(relativeTo: .body) private var textLine: CGFloat = 24
+    @AppStorage(FirstNameStore.storageKey) private var firstName: String = ""
+
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var scheduler: NotificationScheduler
-    @EnvironmentObject private var signatureStar: SignatureStarController
     /// Holds whether the Qibla screen is open over Today, so old Qibla links can open it too.
     @EnvironmentObject private var navigator: QuranNavigator
+    @Environment(WorldCamera.self) private var camera
+    @Environment(WorldSparks.self) private var sparks
     @Environment(\.fsSkin) private var skin
     @Environment(\.motionEnabled) private var motionEnabled
     @Environment(\.dynamicTypeSize) private var typeSize
     private let store = PrayedStore()
+
+    private static let groundID = "todayGround"
 
     private var isLocating: Bool {
         place == nil
@@ -120,119 +140,39 @@ private struct TodayScreen: View {
     var body: some View {
         let shown = place ?? Place.makkahFallback
         let outcome = service.prayerDayOutcome(for: shown, on: now)
-        if let day = outcome.day {
-            content(for: day, timeZone: shown.timeZone, notices: Self.notices(for: outcome, zoneNote: zoneNote))
-        } else {
-            unavailable(outcome)
-        }
-    }
-
-    /// The lines shown in a card above the prayer list, in the engine's own words: why the sun
-    /// gives no times here and that the times are from the substitute latitude, then the time
-    /// zone note for a chosen city. Empty on a normal day.
-    static func notices(for outcome: PrayerDayOutcome, zoneNote: String?) -> [String] {
-        var lines: [String] = []
-        if let substitute = outcome.substituteNote {
-            if let reason = outcome.reason {
-                lines.append(reason.message)
-            }
-            lines.append(substitute)
-        }
-        if let zoneNote {
-            lines.append(zoneNote)
-        }
-        return lines
-    }
-
-    /// Shown in place of blank times when they cannot be worked out: the engine's reason in a
-    /// calm card, with the way to the settings where the high latitude choices are.
-    private func unavailable(_ outcome: PrayerDayOutcome) -> some View {
-        let reason = outcome.reason ?? PrayerTimesUnavailable.notCalculable
-        return ZStack {
-            FSColor.ground.ignoresSafeArea()
-            VStack(spacing: 14) {
-                TodayNoticeCard(lines: [reason.message], identifier: "todayTimesUnavailable")
-                Button {
-                    showsSettings = true
-                } label: {
-                    Text("Settings")
-                        .padding(.horizontal, 22)
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(FSAccentButtonStyle())
-                .accessibilityIdentifier("todayTimesUnavailableSettings")
-            }
-            .padding(.horizontal, 16)
-        }
-        .sheet(isPresented: $showsSettings) {
-            SettingsHomeView(place: place, isSheet: true)
-                .environmentObject(settings)
-                .environmentObject(scheduler)
-        }
-    }
-
-    private func content(for day: PrayerDay, timeZone: TimeZone, notices: [String]) -> some View {
-        let next = day.nextPrayer(after: now)
-        let format = TileTimeFormat(timeZone: timeZone)
-        let phase = day.skyPhase(at: now)
-        return GeometryReader { proxy in
-            ZStack {
-                skin.ground.ignoresSafeArea()
-                if skin == .mihrab {
-                    FSStarPattern(color: skin.accent.opacity(0.07))
-                        .ignoresSafeArea()
+        WorldTab {
+            GeometryReader { proxy in
+                if let day = outcome.day {
+                    horizons(
+                        day: day,
+                        timeZone: shown.timeZone,
+                        notices: isLocating ? [] : Self.notices(for: outcome, placeNote: placeNote),
+                        stage: stage(proxy)
+                    )
                 } else {
-                    // Very faint, and off with Reduce Transparency or Increase Contrast.
-                    FSTexture()
-                        .ignoresSafeArea()
+                    unavailable(outcome, timeZone: shown.timeZone, stage: stage(proxy))
                 }
-                ScrollView {
-                    VStack(spacing: 0) {
-                        hero(day: day, next: next, phase: phase, timeZone: timeZone, topInset: proxy.safeAreaInsets.top, screenWidth: proxy.size.width)
-                            .ambientMotionWhileOnScreen(inScrollView: true)
-                        // On the ground below the hero, so nothing sits on the skyline.
-                        TodayDayCards(now: now, timeZone: timeZone)
-                            .fsRise(revealed: revealed, delay: 0.16)
-                        if !isLocating, !notices.isEmpty {
-                            // Says plainly when the times below are not this place's own.
-                            TodayNoticeCard(lines: notices, identifier: "todayTimesNotice")
-                                .padding(.horizontal, 16)
-                                .padding(.top, 14)
-                                .fsRise(revealed: revealed, delay: 0.18)
-                        }
-                        prayerList(for: day, next: next.prayer, format: format, timeZone: timeZone)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 14)
-                            .padding(.bottom, 12)
-                            .fsRise(revealed: revealed, delay: 0.2)
-                        DailyPortionCard(now: now)
-                            .fsRise(revealed: revealed, delay: 0.24)
-                        ContinueCard(now: now)
-                            .fsRise(revealed: revealed, delay: 0.28)
-                    }
-                    .padding(.bottom, 8)
+            }
+        }
+        .overlay {
+            if celebrates {
+                TodayCelebration {
+                    withAnimation(motionEnabled ? .easeOut(duration: 0.25) : nil) { celebrates = false }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                // In Iznik the sky panel runs up behind the status bar.
-                .ignoresSafeArea(edges: skin == .iznik ? Edge.Set.top : Edge.Set())
+                .transition(.opacity)
             }
         }
         // The sky rests while another screen covers it. The covers below are outside of this.
-        .ambientMotionPaused(showsSettings || showsDay || navigator.showsQibla)
-        .onAppear {
-            revealed = true
-        }
-        .onChange(of: phaseSample(phase), initial: true) { _, sample in
-            if let sample = sample {
-                signatureStar.observe(sample)
-            }
-        }
+        .ambientMotionPaused(showsSettings || showsDay || showsPicker || navigator.showsQibla)
+        .sensoryFeedback(.selection, trigger: openCount)
+        .sensoryFeedback(.success, trigger: markCount)
+        .sensoryFeedback(.impact(weight: .light), trigger: unmarkCount)
+        // Also when coming back from You, where the tracker can change today.
+        .onAppear(perform: reload)
         .task(id: store.dayKey(for: now)) {
-            prayed = store.prayers(on: now)
+            reload()
         }
-        .onBackupRestored {
-            prayed = store.prayers(on: now)
-        }
+        .onBackupRestored(reload)
         .sheet(isPresented: $showsSettings) {
             SettingsHomeView(place: place, isSheet: true)
                 .environmentObject(settings)
@@ -242,656 +182,357 @@ private struct TodayScreen: View {
             DayView(service: service, place: place ?? Place.makkahFallback)
                 .environmentObject(settings)
         }
+        .sheet(isPresented: $showsPicker) {
+            CityPickerSheet()
+        }
         .fullScreenCover(isPresented: $navigator.showsQibla) {
             QiblaTabView(onDone: { navigator.showsQibla = false })
         }
     }
 
-    /// The sky phase with what it was worked out for, or nil while locating.
-    private func phaseSample(_ phase: Prayer) -> SkyPhaseSample? {
-        guard let place = place else { return nil }
-        let location = place.isFallback
-            ? "fallback"
-            : String(format: "%.2f,%.2f", place.coordinate.latitude, place.coordinate.longitude)
-        let context = [location, String(describing: settings.calculationMethod), String(describing: settings.asrRule)]
-            .joined(separator: "|")
-        return SkyPhaseSample(phase: phase, context: context)
+    /// The same stage `worldPage` works out, for the words.
+    private func stage(_ proxy: GeometryProxy) -> WorldStage {
+        let insets = proxy.safeAreaInsets
+        return WorldStage(
+            width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.top + insets.bottom,
+            topInset: insets.top,
+            bottomInset: insets.bottom,
+            phase: camera.phase,
+            isDayGround: !skin.isDark
+        )
     }
 
-    // MARK: - Hero: the living sky with the next prayer
-
-    /// The sky block at the top. Same parts in both skins, framed differently:
-    /// Mihrab puts the sky inside a pointed arch with a thin gold frame and corner rosettes;
-    /// Iznik runs the sky edge to edge and ends it in a tile strip and a row of arches.
-    @ViewBuilder
-    private func hero(day: PrayerDay, next: UpcomingPrayer, phase: Prayer, timeZone: TimeZone, topInset: CGFloat, screenWidth: CGFloat) -> some View {
-        let nextPrayer = NextPrayerView(
-            next: next,
-            now: now,
-            currentName: day.currentPeriodName(at: now),
-            timeZone: timeZone,
-            isLocating: isLocating,
-            revealed: revealed
+    private func look(on stage: WorldStage) -> TodayLook {
+        TodayLook(
+            isStacked: typeSize.isAccessibilitySize,
+            nameSize: TodayLook.nameSize(factor: Double(namePercent) / 100, width: stage.width, height: stage.height),
+            textLine: Double(textLine),
+            headerHeight: headerHeight,
+            detailHeight: detailHeights.values.max() ?? 58,
+            buttonsHeight: buttonHeights.values.max() ?? 52
         )
-        switch skin {
-        case .mihrab:
-            VStack(spacing: 0) {
-                header(timeZone: timeZone)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                GreetingLine(now: now, timeZone: timeZone)
-                    .padding(.top, 6)
+    }
+
+    /// The lines at the top of the page, in the engine's own words: why the sun gives no times here
+    /// and that the times are from the substitute latitude, then the note about the place. Empty on a
+    /// normal day.
+    static func notices(for outcome: PrayerDayOutcome, placeNote: String?) -> [String] {
+        var lines: [String] = []
+        if let substitute = outcome.substituteNote {
+            if let reason = outcome.reason {
+                lines.append(reason.message)
+            }
+            lines.append(substitute)
+        }
+        if let placeNote {
+            lines.append(placeNote)
+        }
+        return lines
+    }
+
+    // MARK: - The five horizons
+
+    /// What the picture is framed from. A change of any of it moves the camera.
+    private struct Framing: Equatable {
+        let look: TodayLook
+        let open: Prayer
+    }
+
+    private func horizons(day: PrayerDay, timeZone: TimeZone, notices: [String], stage: WorldStage) -> some View {
+        let phase = day.skyPhase(at: now)
+        let open = chosen ?? phase
+        let look = look(on: stage)
+        let layout = look.layout(on: stage, open: open)
+        let isDayGround = stage.isDayGround
+        return ScrollViewReader { reader in
+            ScrollView {
                 VStack(spacing: 0) {
-                    nextPrayer
-                    qiblaButton
-                        .padding(.top, 8)
-                        .riseIn(revealed: revealed, delay: 0.26)
-                    TrackerChipsView(now: now)
-                        .padding(.top, 8)
-                        .riseIn(revealed: revealed, delay: 0.28)
-                }
-                .foregroundStyle(FSColor.onSky)
-                .padding(.horizontal, 22)
-                .padding(.top, 66)
-                // The skyline keeps to this strip, under the words.
-                .padding(.bottom, TodayHeroLayout.skylineFoot(for: .mihrab))
-                .frame(maxWidth: .infinity)
-                .background {
-                    heroSky(
-                        phase: phase,
-                        showsCelestial: TodayHeroLayout.showsArchCelestial(at: typeSize, screenWidth: screenWidth),
-                        celestialCenter: TodayHeroLayout.archCelestialCenter
-                    )
-                    .clipShape(FSPointedArch())
-                }
-                .overlay {
-                    ZStack {
-                        FSPointedArch()
-                            .stroke(skin.accent, lineWidth: 1.2)
-                        FSPointedArch()
-                            .stroke(skin.accent.opacity(0.4), lineWidth: 1)
-                            .padding(.horizontal, 9)
-                            .padding(.top, 12)
-                        if !isLocating {
-                            // How far the time to the next prayer has run, along the inside of the arch.
-                            TodayArchArc(
-                                progress: TodayArcMath.periodProgress(now: now, day: day),
-                                revealed: revealed
-                            )
-                            .padding(.horizontal, 21)
-                            .padding(.top, 25)
-                        }
-                        TodayArchCrescent()
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .padding(.top, 40)
-                    }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-                .padding(7)
-                .overlay {
-                    FSDoubleFrame(gap: 4)
-                        .stroke(skin.accent.opacity(0.8), lineWidth: 1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                .overlay(alignment: .topLeading) {
-                    TodayCornerRosette(clockwise: true)
-                        .padding(7)
-                }
-                .overlay(alignment: .topTrailing) {
-                    TodayCornerRosette(clockwise: false)
-                        .padding(7)
-                }
-                .padding(.horizontal, 28)
-                .padding(.top, 12)
-            }
-        case .iznik:
-            VStack(spacing: 0) {
-                header(timeZone: timeZone)
-                    .padding(.horizontal, 20)
-                    .padding(.top, topInset + 8)
-                GreetingLine(now: now, timeZone: timeZone)
-                    .padding(.top, 6)
-                // A clear band where the day arc peaks, so the sun never sits behind the words.
-                Color.clear
-                    .frame(height: Self.arcBandHeight)
-                    .background(
-                        GeometryReader { band in
-                            let middle = band.frame(in: CoordinateSpace.named(Self.heroSpace)).midY
-                            Color.clear
-                                .onAppear {
-                                    arcBandY = middle
-                                }
-                                .onChange(of: middle) { _, value in
-                                    arcBandY = value
-                                }
-                        }
-                    )
-                    .accessibilityHidden(true)
-                nextPrayer
-                    .padding(.top, 4)
-                    .padding(.horizontal, 16)
-                qiblaButton
-                    .padding(.top, 8)
-                    .riseIn(revealed: revealed, delay: 0.26)
-                TrackerChipsView(now: now)
-                    .padding(.top, 8)
-                    .riseIn(revealed: revealed, delay: 0.28)
-            }
-            .foregroundStyle(FSColor.onSky)
-            // Room for the skyline, and for the tile strip and the arch row drawn over its foot.
-            .padding(.bottom, TodayHeroLayout.skylineFoot(for: .iznik))
-            .frame(maxWidth: .infinity)
-            .coordinateSpace(name: Self.heroSpace)
-            .background {
-                ZStack {
-                    // The sun and moon ride the day arc in this skin, so the sky leaves them out.
-                    heroSky(phase: phase, showsCelestial: false)
-                    TodayClouds(phase: phase)
-                    if !isLocating, TodayHeroLayout.showsDayArc(at: typeSize) {
-                        TodayDayArc(
-                            day: day,
-                            now: now,
-                            next: next.prayer,
-                            phase: phase,
-                            topClear: arcBandY > 0 ? arcBandY : topInset + 70,
-                            skylineFoot: TodayHeroLayout.skylineFoot(for: .iznik),
-                            revealed: revealed
+                    ZStack(alignment: .topLeading) {
+                        TodayBands(
+                            bands: bands(for: day, timeZone: timeZone),
+                            open: open,
+                            look: look,
+                            stage: stage,
+                            layout: layout,
+                            spots: spots,
+                            focus: $focus,
+                            actions: actions(phase: phase),
+                            measured: note
                         )
+                        header(timeZone: timeZone, notices: notices, ink: Color(hex: WorldSky.of(.fajr).ink))
                     }
-                }
-                .clipped()
-            }
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 0) {
-                    FSTileStrip(height: TodayHeroLayout.tileStripHeight)
-                    ZStack {
-                        FSArchRow(closed: true)
-                            .fill(skin.ground)
-                        FSArchRow(closed: false)
-                            .stroke(skin.accent, lineWidth: 1.2)
+                    .frame(height: TodayLook.groundTop(layout) - stage.topInset, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    // Sideways, because up and down scrolls the page.
+                    .simultaneousGesture(swipe(from: open, phase: phase))
+                    ground(timeZone: timeZone, peek: look.peek) {
+                        withAnimation(motionEnabled ? .spring(response: 0.45, dampingFraction: 0.9) : nil) {
+                            reader.scrollTo(Self.groundID, anchor: .top)
+                        }
                     }
-                    .frame(height: TodayHeroLayout.archRowHeight)
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-            // The clock is light while this sky is behind it, and dark once it has scrolled away.
-            .fsSkyBehindStatusBar(foot: TodayHeroLayout.tileStripHeight + TodayHeroLayout.archRowHeight)
-        }
-    }
-
-    private static let arcBandHeight: CGFloat = 34
-    private static let heroSpace = "todayHero"
-
-    /// The living sky for the hero, with the scrims that keep white text readable on the bright
-    /// day skies, and the signature star. It keeps to the frame it is given.
-    private func heroSky(phase: Prayer, showsCelestial: Bool, celestialCenter: UnitPoint? = nil) -> some View {
-        ZStack {
-            SkyView(
-                phase: phase,
-                showsCelestial: showsCelestial,
-                fillsScreen: false,
-                skylineFoot: TodayHeroLayout.skylineFoot(for: skin),
-                celestialCenter: celestialCenter
-            )
-            SkyLegibilityScrim(phase: phase)
-            // The hero is shorter than the full screen sky the scrim was tuned for, so the words
-            // reach lower into it. A light even tint keeps them at full contrast.
-            LinearGradient(
-                colors: [Color(hex: 0x0F1B3D, opacity: 0.24), Color(hex: 0x0F1B3D, opacity: 0.12)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            // Keeps the name and time readable on the warm bands of the afternoon and sunset skies.
-            TodayHeroShade()
-            // In the sky, behind the words.
-            SignatureStarOverlay()
-        }
-    }
-
-    /// Opens the Qibla screen over Today. Sits on the sky under the countdown, so it stays light.
-    private var qiblaButton: some View {
-        Button {
-            navigator.openQibla()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "safari")
-                    .font(.subheadline.weight(.bold))
-                    .accessibilityHidden(true)
-                Text("Qibla")
-                    .font(.subheadline.weight(.bold))
-            }
-            .foregroundStyle(FSColor.onSky)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(Color(hex: 0x0A0F24, opacity: 0.6)))
-            .overlay(Capsule().strokeBorder(FSColor.onSky.opacity(0.35), lineWidth: 1))
-            // The capsule is 36 points tall; the padding makes the tap target 44.
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
-        .accessibilityLabel(Text("Qibla"))
-        .accessibilityHint(Text("Shows the direction of prayer"))
-        .accessibilityIdentifier("todayQiblaButton")
-    }
-
-    private func header(timeZone: TimeZone) -> some View {
-        var dateStyle = Self.dateStyle
-        dateStyle.timeZone = timeZone
-        // The header sits on the night ground in Mihrab and on the sky in Iznik: light text in both.
-        let ink: Color = skin == .mihrab ? skin.text : FSColor.onSky
-        let day = dateButton(text: now.formatted(dateStyle), ink: ink)
-        let pill = LocationPill(
-            text: pillText,
-            opensSettings: pillOpensSettings,
-            identifier: "locationPill",
-            request: requestLocation
-        )
-        // The pill never wraps, so it stops growing where its longest text still fits the screen.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        return Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .center, spacing: 10) {
-                        day
-                        Spacer(minLength: 4)
-                        settingsButton(ink: ink)
-                    }
-                    pill
-                }
-            } else {
-                HStack(alignment: .center, spacing: 10) {
-                    day
-                        .layoutPriority(0)
-                    Spacer(minLength: 4)
-                    pill
-                    settingsButton(ink: ink)
+                    .id(Self.groundID)
                 }
             }
-        }
-    }
-
-    private func dateButton(text: String, ink: Color) -> some View {
-        Button {
-            showsDay = true
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(text)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                    .minimumScaleFactor(0.8)
-                    .multilineTextAlignment(.leading)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.heavy))
-                    .opacity(0.7)
-                    .accessibilityHidden(true)
+            .modifier(TodayPage(spots: spots) { scroll in
+                TodayLook.clockIsLight(scroll: scroll, layout: layout, isDayGround: isDayGround)
+            })
+            .worldPage(.today, value: Framing(look: look, open: open), scroll: { spots.scroll }) { stage in
+                look.shot(on: stage, open: open)
             }
-            .foregroundStyle(ink)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.96))
-        .accessibilityHint(Text("Shows the full day"))
-        .accessibilityIdentifier("openDayView")
+        .onChange(of: phase) { _, _ in
+            chosen = nil
+        }
     }
 
-    private func settingsButton(ink: Color) -> some View {
-        Button {
-            showsSettings = true
-        } label: {
-            Image(systemName: "gearshape.fill")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(ink)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(FSColor.onSky.opacity(0.16)))
-                .overlay(Circle().strokeBorder(FSColor.onSky.opacity(0.3), lineWidth: 1))
-                .contentShape(Circle())
-        }
-        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.9))
-        .sensoryFeedback(trigger: showsSettings) { _, opened in
-            opened ? .impact(weight: .light) : nil
-        }
-        .accessibilityLabel("Settings")
-    }
-
-    // MARK: - The five prayers, one list
-
-    private func prayerList(for day: PrayerDay, next: Prayer, format: TileTimeFormat, timeZone: TimeZone) -> some View {
-        let spoken = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
-        let prayers = Array(Prayer.allCases.enumerated())
-        let share = CGFloat(prayed.count) / CGFloat(max(1, Prayer.allCases.count))
-        return VStack(spacing: 0) {
-            // How much of today is marked, as a thin line along the top of the card.
-            Rectangle()
-                .fill(skin.emphasisFill)
-                .frame(height: 3)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(skin.accentBright)
-                        .scaleEffect(x: share, y: 1, anchor: .leading)
-                        .animation(motionEnabled ? .easeOut(duration: 0.5) : nil, value: share)
-                }
-                .accessibilityHidden(true)
-            ForEach(prayers, id: \.element) { index, prayer in
-                let time = day.time(of: prayer)
-                PrayerRow(
-                    prayer: prayer,
-                    timeText: isLocating ? "--:--" : format.time(time),
-                    periodText: isLocating ? nil : format.period(time),
-                    spokenTime: isLocating ? "Not known yet" : time.formatted(spoken),
+    private func bands(for day: PrayerDay, timeZone: TimeZone) -> [TodayBand] {
+        let format = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
+        let current = day.currentPrayer(at: now)
+        let next = day.nextPrayer(after: now).prayer
+        return Prayer.allCases.map { prayer in
+            let time = day.time(of: prayer).formatted(format)
+            let isPrayed = prayed.contains(prayer)
+            let label = prayer.plainLabel.prefix(1).uppercased() + prayer.plainLabel.dropFirst()
+            return TodayBand(
+                prayer: prayer,
+                time: isLocating ? "--:--" : time,
+                line: isLocating ? PlaceStatusText.finding : TodayWords.line(for: prayer, day: day, now: now),
+                plainLabel: settings.newToIslam && !isLocating ? label : nil,
+                spokenState: TodayWords.spokenState(
+                    time: isLocating ? "Not known yet" : time,
+                    isNow: !isLocating && prayer == current,
                     isNext: !isLocating && prayer == next,
-                    isPrayed: prayed.contains(prayer),
-                    toggle: { toggle(prayer) }
-                )
-                if index < prayers.count - 1 {
-                    FSHairline()
+                    isPrayed: isPrayed
+                ),
+                isPrayed: isPrayed
+            )
+        }
+    }
+
+    private func actions(phase: Prayer) -> TodayBandActions {
+        TodayBandActions(
+            open: { show($0, phase: phase) },
+            openSpoken: { prayer in
+                show(prayer, phase: phase)
+                Task { @MainActor in
+                    // The closed horizon that had the focus is gone; the open name takes it.
+                    try? await Task.sleep(for: .seconds(0.1))
+                    focus = prayer
+                }
+            },
+            toggle: toggle,
+            qibla: { navigator.openQibla() }
+        )
+    }
+
+    private func show(_ prayer: Prayer, phase: Prayer) {
+        guard prayer != (chosen ?? phase) else { return }
+        chosen = prayer == phase ? nil : prayer
+        openCount += 1
+    }
+
+    private func swipe(from open: Prayer, phase: Prayer) -> some Gesture {
+        DragGesture(minimumDistance: 30)
+            .onEnded { drag in
+                let across = Double(drag.translation.width), down = Double(drag.translation.height)
+                if let next = TodayLook.swiped(from: open, across: across, down: down) {
+                    show(next, phase: phase)
                 }
             }
+    }
+
+    /// Text sizes and long lines change how tall the open horizon has to be.
+    private func note(_ prayer: Prayer, _ measure: TodayMeasure) {
+        switch measure {
+        case .detail(let height):
+            detailHeights[prayer] = height.rounded(.up)
+        case .buttons(let height):
+            buttonHeights[prayer] = height.rounded(.up)
         }
-        .fsCard(padding: 0, cornerRadius: FSRadius.medium)
+    }
+
+    // MARK: - Marking
+
+    private func reload() {
+        prayed = store.prayers(on: now)
+        tile = prayed
     }
 
     private func toggle(_ prayer: Prayer) {
         let marking = !prayed.contains(prayer)
         store.setPrayed(marking, prayer, on: now)
         prayed = store.prayers(on: now)
-        if marking {
-            signatureStar.prayerMarked()
+        let spoken = prayer.displayName + (marking ? " marked as prayed" : " not marked")
+        UIAccessibility.post(notification: .announcement, argument: spoken)
+        guard marking else {
+            unmarkCount += 1
+            withAnimation(motionEnabled ? .easeOut(duration: 0.25) : nil) {
+                tile = prayed
+            }
+            return
+        }
+        markCount += 1
+        let isLast = prayed.count == Prayer.allCases.count
+        let color = Color(hex: WorldSky.of(prayer).tile)
+        var wait: Double = 0
+        if let star = spots.stars[prayer], let goal = spots.tile {
+            sparks.burst(at: star, colors: [color, .white], count: 16)
+            wait = sparks.fly(from: star, to: goal, color: color)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait))
+            await arrive(prayer, color: color, isLast: isLast)
         }
     }
 
-    private static let dateStyle: Date.FormatStyle = {
-        var style = Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day()
-        style.calendar = Calendar(identifier: .gregorian)
-        return style
-    }()
-}
-
-/// A calm card for a plain notice about the times: no times today, substitute times, or the
-/// time zone in use. The words come from the prayer engine and the place store.
-private struct TodayNoticeCard: View {
-    let lines: [String]
-    let identifier: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "info.circle")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(FSColor.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    Text(verbatim: line)
-                        .font(index == 0 ? Font.subheadline.weight(.semibold) : Font.subheadline)
-                        .foregroundStyle(index == 0 ? FSColor.text : FSColor.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+    /// The stars have reached the tile: its fifth fills, and after the fifth prayer the tile is shown.
+    private func arrive(_ prayer: Prayer, color: Color, isLast: Bool) async {
+        // Taken back, or the day changed, while they flew.
+        guard prayed.contains(prayer) else { return }
+        withAnimation(motionEnabled ? .spring(response: 0.45, dampingFraction: 0.7) : nil) {
+            _ = tile.insert(prayer)
+        }
+        // Another tab may be in front by now, and never a spark over Quran text.
+        guard camera.page == .today else { return }
+        if motionEnabled {
+            arrivals += 1
+            if let goal = spots.tile {
+                sparks.burst(at: goal, colors: [color, .white], count: 12, speed: 110, radius: 4)
             }
         }
-        .fsCard(cornerRadius: FSRadius.medium)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
-    }
-}
-
-private struct NextPrayerView: View {
-    @EnvironmentObject private var settings: AppSettings
-    let next: UpcomingPrayer
-    let now: Date
-    /// The current period, such as "Fajr" or "Morning", for the "Now:" line.
-    let currentName: String
-    let timeZone: TimeZone
-    let isLocating: Bool
-    /// Drives the staggered entrance of the headline block.
-    let revealed: Bool
-
-    @Environment(\.motionEnabled) private var motionEnabled
-    @Environment(\.fsSkin) private var skin
-
-    /// The display size of the prayer name before Dynamic Type scaling. Cormorant runs small.
-    private var nameSize: CGFloat {
-        skin == .mihrab ? 80 : 66
-    }
-
-    /// Small labels over the sky: pale gold in Mihrab, white in Iznik.
-    private var labelColor: Color {
-        skin == .mihrab ? skin.accentBright : FSColor.onSky
-    }
-
-    /// Entrance delay for the headline element at `step`, about 0.08 seconds apart.
-    private func delay(_ step: Int) -> Double {
-        0.08 * Double(step)
-    }
-
-    var body: some View {
-        let name = isLocating ? "--" : next.prayer.displayName
-        let countdown = isLocating ? "--" : Self.countdown(from: now, to: next.time)
-        return VStack(spacing: 2) {
-            Text("Now: \(currentName)")
-                .font(.caption.weight(.semibold))
-                .fsSkyText(labelColor, shadow: 0.45, radius: 4, y: 1)
-                .padding(.bottom, 6)
-                .opacity(isLocating ? 0 : 1)
-                .accessibilityHidden(isLocating)
-                .accessibilityIdentifier("currentPeriod")
-                .riseIn(revealed: revealed, delay: delay(0))
-            Text("NEXT PRAYER")
-                .font(.caption.weight(.heavy))
-                .tracking(3)
-                .fsSkyText(labelColor, shadow: 0.45, radius: 4, y: 1)
-                .accessibilityLabel(Text("Next prayer"))
-                .riseIn(revealed: revealed, delay: delay(1))
-            Text(name)
-                .font(FSFont.display(skin, size: nameSize, relativeTo: .largeTitle))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .contentTransition(.opacity)
-                .animation(motionEnabled ? .easeInOut(duration: 0.6) : nil, value: name)
-                .fsSkyText(shadow: 0.5, radius: 20, y: 10)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("nextPrayerName")
-                .explainsTerm(settings.newToIslam && !isLocating ? GlossaryTerm(next.prayer) : nil)
-                .riseIn(revealed: revealed, delay: delay(2))
-            if settings.newToIslam && !isLocating {
-                // Plan N2: the plain label under the name.
-                Text(verbatim: next.prayer.plainLabel.prefix(1).uppercased() + next.prayer.plainLabel.dropFirst())
-                    .font(.headline.weight(.bold))
-                    .fsSkyText(shadow: 0.5, radius: 6, y: 2)
-                    .accessibilityIdentifier("nextPrayerPlainLabel")
-            }
-            Text(isLocating ? "--:--" : next.time.formatted(timeStyle))
-                .font(.title2.weight(.bold))
-                .fsSkyText(shadow: 0.6, radius: 7, y: 2)
-                .riseIn(revealed: revealed, delay: delay(3))
-            Text(countdown)
-                .font(FSFont.display(skin, size: 20, relativeTo: .subheadline))
-                .monospacedDigit()
-                .foregroundStyle(labelColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(motionEnabled ? .easeInOut(duration: 0.4) : nil, value: countdown)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 36)
-                .background(Capsule().fill(Color(hex: 0x0A0F24, opacity: 0.6)))
-                .overlay(
-                    Capsule().strokeBorder(
-                        skin == .mihrab ? skin.accent.opacity(0.45) : FSColor.onSky.opacity(0.35),
-                        lineWidth: 1
-                    )
-                )
-                .padding(.top, 10)
-                .accessibilityLabel(Text(isLocating ? "Not known yet" : TodayCountdown.spoken(from: now, to: next.time)))
-                .riseIn(revealed: revealed, delay: delay(4))
+        guard isLast else { return }
+        try? await Task.sleep(for: .seconds(motionEnabled ? 0.5 : 0))
+        guard prayed.count == Prayer.allCases.count, camera.page == .today else { return }
+        withAnimation(motionEnabled ? .easeOut(duration: 0.35) : nil) {
+            celebrates = true
         }
-        .multilineTextAlignment(.center)
     }
 
-    /// The headline time with AM or PM where the locale uses them, in the place's time zone.
-    private var timeStyle: Date.FormatStyle {
-        Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
-    }
+    // MARK: - Header and ground
 
-    /// "in 1h 12m" style countdown, rounded up to the next whole minute.
-    static func countdown(from now: Date, to target: Date) -> String {
-        let (hours, remainder) = TodayCountdown.parts(from: now, to: target)
-        return hours > 0 ? "in \(hours)h \(remainder)m" : "in \(remainder)m"
-    }
-}
-
-/// The countdown to the next prayer, kept apart so it can be unit tested.
-enum TodayCountdown {
-    /// Whole hours and minutes left, rounded up to the next minute and never less than one.
-    static func parts(from now: Date, to target: Date) -> (hours: Int, minutes: Int) {
-        let minutes = max(1, Int((target.timeIntervalSince(now) / 60).rounded(.up)))
-        return (minutes / 60, minutes % 60)
-    }
-
-    /// "in 1 hour 12 minutes".
-    static func spoken(from now: Date, to target: Date) -> String {
-        let (hours, minutes) = parts(from: now, to: target)
-        var words: [String] = []
-        if hours > 0 {
-            words.append(hours == 1 ? "1 hour" : "\(hours) hours")
+    private func header(timeZone: TimeZone, notices: [String], ink: Color) -> some View {
+        let date = TodayWords.date(now, adjustment: settings.hijriAdjustment, timeZone: timeZone)
+        var plainStyle = Date.FormatStyle.dateTime.month(.wide).day()
+        plainStyle.calendar = Calendar(identifier: .gregorian)
+        plainStyle.timeZone = timeZone
+        return TodayHeader(
+            greeting: GreetingText.make(firstName: firstName, now: now, timeZone: timeZone),
+            date: date,
+            spokenDate: "\(date), \(now.formatted(plainStyle))",
+            place: needsPlace ? placeText : nil,
+            placeHint: placeHint,
+            notices: notices,
+            ink: ink,
+            tile: tile,
+            arrivals: arrivals,
+            spots: spots,
+            openDay: { showsDay = true },
+            openSettings: { showsSettings = true },
+            openPlace: openPlace,
+            openYou: { navigator.show(AppRoute(tab: .you)) }
+        )
+        .onGeometryChange(for: Double.self) { proxy in
+            Double(proxy.size.height)
+        } action: { height in
+            headerHeight = height.rounded(.up)
         }
-        if minutes > 0 {
-            words.append(minutes == 1 ? "1 minute" : "\(minutes) minutes")
-        }
-        return "in " + words.joined(separator: " ")
     }
-}
 
-/// One row of the prayer list: name, a "Next" mark on the coming prayer, the time, and the
-/// circle that shows whether it is marked as prayed. The whole row is the button.
-private struct PrayerRow: View {
-    let prayer: Prayer
-    let timeText: String
-    /// "AM" or "PM" after the time in 12-hour locales, nil otherwise.
-    let periodText: String?
-    let spokenTime: String
-    let isNext: Bool
-    let isPrayed: Bool
-    let toggle: () -> Void
+    /// The place stands on the sky while the times are not for a real place yet; otherwise on the ground.
+    private var needsPlace: Bool {
+        place?.isFallback ?? true
+    }
 
-    @Environment(\.motionEnabled) private var motionEnabled
-    @Environment(\.fsSkin) private var skin
-    @Environment(\.dynamicTypeSize) private var typeSize
+    private var opensPicker: Bool {
+        isDenied || LocationPillText.hasChosenCity
+    }
 
-    var body: some View {
-        let ink = isNext ? skin.accent : skin.text
-        return Button(action: toggle) {
-            HStack(spacing: 10) {
-                // The name over the time at the accessibility sizes, so neither is cut off.
-                FSAdaptiveStack(spacing: 10, stackedSpacing: 0) {
-                    FSAdaptiveStack(spacing: 10, stackedSpacing: 0) {
-                        Text(prayer.displayName)
-                            .font(.headline.weight(isNext ? .bold : .semibold))
-                        if isNext {
-                            HStack(spacing: 5) {
-                                NextDot(color: skin.accent)
-                                Text("Next")
-                                    .font(.caption.weight(.bold))
-                            }
-                            .accessibilityHidden(true)
-                        }
+    private var placeHint: String {
+        opensPicker ? LocationPillText.changePlaceHint : LocationPillText.useLocationHint
+    }
+
+    private func openPlace() {
+        if opensPicker {
+            showsPicker = true
+        } else {
+            requestLocation()
+        }
+    }
+
+    private func ground(timeZone: TimeZone, peek: Double, reveal: (() -> Void)?) -> some View {
+        TodayGround(
+            now: now,
+            timeZone: timeZone,
+            peek: peek,
+            markedToday: prayed.count,
+            place: needsPlace ? nil : placeText,
+            placeHint: placeHint,
+            reveal: reveal,
+            openPlace: openPlace
+        )
+    }
+
+    // MARK: - No times
+
+    /// Shown in place of blank times when they cannot be worked out: the engine's reason on the ground,
+    /// with the way to the settings where the high latitude choices are, then the rest of the day.
+    private func unavailable(_ outcome: PrayerDayOutcome, timeZone: TimeZone, stage: WorldStage) -> some View {
+        let reason = outcome.reason ?? PrayerTimesUnavailable.notCalculable
+        let top = stage.topInset + headerHeight + 40
+        let isLight = camera.sky.ink == 0xFFFFFF
+        let isDayGround = stage.isDayGround
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header(timeZone: timeZone, notices: placeNote.map { [$0] } ?? [], ink: Color(hex: camera.sky.ink))
+                VStack(alignment: .leading, spacing: 16) {
+                    TodayNotice(lines: [reason.message])
+                        .foregroundStyle(FSColor.text)
+                        .accessibilityIdentifier("todayTimesUnavailable")
+                    Button("Settings") {
+                        showsSettings = true
                     }
-                    Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 8)
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(timeText)
-                            .font(.body.weight(.semibold))
-                            .monospacedDigit()
-                        if let periodText = periodText {
-                            Text(periodText)
-                                .font(.caption.weight(.semibold))
-                        }
-                    }
+                    .buttonStyle(FSAccentButtonStyle())
+                    .accessibilityIdentifier("todayTimesUnavailableSettings")
                 }
-                if typeSize.isAccessibilitySize {
-                    Spacer(minLength: 0)
-                }
-                checkCircle
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(ink)
-            .padding(.leading, FSCardPadding.regular)
-            .padding(.trailing, FSCardPadding.compact)
-            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(isNext ? skin.emphasisFill : Color.clear)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle(pressedScale: 0.98))
-        .sensoryFeedback(trigger: isPrayed) { _, prayed in
-            prayed ? .success : .selection
-        }
-        .accessibilityLabel(Text(accessibilityText))
-        .accessibilityValue(Text(isNext ? "\(spokenTime), next prayer" : spokenTime))
-        .accessibilityIdentifier("tile-\(prayer.rawValue)")
-    }
-
-    private var accessibilityText: String {
-        let verb = isPrayed ? "Unmark" : "Mark"
-        return "\(verb) \(prayer.displayName) as prayed"
-    }
-
-    private var checkCircle: some View {
-        ZStack {
-            Circle()
-                .fill(isPrayed ? skin.done : Color.clear)
-            Circle()
-                .strokeBorder(isPrayed ? skin.done : skin.accent, lineWidth: 1.5)
-            if isPrayed {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .heavy))
-                    .foregroundStyle(skin.onDone)
-                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                .padding(.horizontal, TodayLook.margin)
+                .padding(.top, 72)
+                .padding(.bottom, 20)
+                ground(timeZone: timeZone, peek: 0, reveal: nil)
             }
         }
-        .frame(width: 24, height: 24)
-        // The row is the tap target; this keeps the circle clear of the card edge.
-        .frame(width: 44, height: 44)
-        .animation(motionEnabled ? .spring(response: 0.3, dampingFraction: 0.7) : nil, value: isPrayed)
+        .modifier(TodayPage(spots: spots) { scroll in
+            scroll + 33 < top ? isLight : !isDayGround
+        })
+        .worldPage(.today, value: top, scroll: { spots.scroll }) { stage in
+            WorldShot.page(stage, sunY: 0, radius: 0, groundTop: top)
+        }
     }
 }
 
-/// The small dot beside "Next". When the row appears a soft ring grows out of it and fades,
-/// once. With motion off it is a plain dot.
-private struct NextDot: View {
-    let color: Color
+/// What both forms of the page need from their scroll view: the background travels with it, the place
+/// is kept for coming back, and the clock stays readable over whatever is behind it.
+private struct TodayPage: ViewModifier {
+    let spots: TodaySpots
+    let clockIsLight: (Double) -> Bool
 
-    @Environment(\.motionEnabled) private var motionEnabled
-    /// 0 before the pulse, 1 after it. The ring is invisible at both.
-    @State private var pulse: Double = 0
+    @Environment(WorldCamera.self) private var camera
 
-    // Written out because the private @State above would make the memberwise init private.
-    init(color: Color) {
-        self.color = color
+    init(spots: TodaySpots, clockIsLight: @escaping (Double) -> Bool) {
+        self.spots = spots
+        self.clockIsLight = clockIsLight
     }
 
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 7, height: 7)
-            .background(
-                Circle()
-                    .stroke(color.opacity(0.6), lineWidth: 2)
-                    .frame(width: 7, height: 7)
-                    .modifier(PulseEffect(progress: pulse, growth: 1.7))
-            )
-            .frame(width: 14, height: 14)
-            .onAppear {
-                guard motionEnabled, pulse == 0 else { return }
-                // After the list has risen into place.
-                withAnimation(.easeOut(duration: 1.6).delay(0.9)) {
-                    pulse = 1
-                }
+    func body(content: Content) -> some View {
+        content
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .worldScroll(.today)
+            .onScrollGeometryChange(for: Double.self) { geometry in
+                Double(geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, offset in
+                spots.scroll = offset
             }
+            .fsLightStatusBar(clockIsLight(camera.page == .today ? camera.scroll : spots.scroll))
     }
 }

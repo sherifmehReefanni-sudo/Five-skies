@@ -1,7 +1,7 @@
 import XCTest
 @testable import FiveSkies
 
-/// Round D2: four tabs, old tab names, the one settings screen and the Learn groups.
+/// Round D2: four tabs, old tab names and the one settings screen. The Learn page is in LessonTests.
 final class ShellTests: XCTestCase {
     // MARK: - Tabs and old links
 
@@ -119,43 +119,5 @@ final class ShellTests: XCTestCase {
     func testTheYouTileOpensSettings() {
         XCTAssertEqual(MoreTool.preferences.title, "Settings")
         XCTAssertEqual(MoreGroup.group(of: .preferences), .app)
-    }
-
-    // MARK: - Learn groups
-
-    func testLearnHasThreeTitledGroups() {
-        XCTAssertEqual(LearnGroup.allCases.map(\.title), ["Start here", "Quran tools", "Library"])
-    }
-
-    func testEveryLearnCardIsInExactlyOneGroup() {
-        let all: [LearnTabView.Destination] = [
-            .review, .path, .memorize, .duas, .prophets, .stories, .hadith, .adhkar, .words, .plan, .pronounce
-        ]
-        let placed = LearnGroup.allCases.flatMap(\.destinations)
-        XCTAssertEqual(placed.count, all.count)
-        XCTAssertEqual(Set(placed), Set(all))
-    }
-
-    func testLearnGroupContents() {
-        XCTAssertEqual(LearnGroup.start.destinations, [.path, .review])
-        XCTAssertEqual(LearnGroup.quranTools.destinations, [.memorize, .pronounce, .plan, .words, .duas, .prophets])
-        XCTAssertEqual(LearnGroup.library.destinations, [.hadith, .adhkar, .stories])
-    }
-
-    func testSomeoneNewAlwaysStartsOnThePath() {
-        XCTAssertEqual(LearnLayout.primary(newToIslam: true, dueCount: 0), .path)
-        XCTAssertEqual(LearnLayout.primary(newToIslam: true, dueCount: 5), .path)
-    }
-
-    func testReviewLeadsOnlyWhileAyahsAreDue() {
-        XCTAssertEqual(LearnLayout.primary(newToIslam: false, dueCount: 0), .path)
-        XCTAssertEqual(LearnLayout.primary(newToIslam: false, dueCount: 1), .review)
-        XCTAssertEqual(LearnLayout.primary(newToIslam: false, dueCount: -1), .path)
-    }
-
-    func testTheTwoDuaCaptionsDiffer() {
-        XCTAssertNotEqual(LearnLayout.quranDuasCaption, LearnLayout.adhkarCaption)
-        XCTAssertTrue(LearnLayout.quranDuasCaption.contains("Quran"))
-        XCTAssertTrue(LearnLayout.adhkarCaption.contains("sunnah.com"))
     }
 }
