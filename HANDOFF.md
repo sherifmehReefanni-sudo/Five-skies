@@ -919,7 +919,7 @@ Reef said yes to building the preview into the app. Branch `revamp-look`.
 How it works (`FiveSkies/World/`)
 - `SkyWorld.metal` draws every background from the 92 numbers in `WorldNumbers`. `WorldCamera` is shared by all tabs and moves the numbers on springs that are worked out from the time, so a change of tab or page is one camera move. A page frames the picture with `.worldPage(...)` and lets it scroll with `.worldScroll(...)`. Pages are clear.
 - The rule that joins the three looks: sky = where you are in the day, tile = what you have done, lantern = what you have learned.
-- Day page (Iznik) from Dhuhr to Maghrib, night page (Mihrab) for the rest; Light and Dark in Themes hold one of them. Auto no longer follows the iPhone's own light or dark setting.
+- Day page (Iznik) from Dhuhr to Maghrib, night page (Mihrab) for the rest; Light and Dark in Themes hold one of them. Auto no longer follows the iPhone's own light or dark setting. Reef confirmed this on Dec 24, 2026.
 - A paused `TimelineView` only draws again when what its closure holds has changed. That left old pictures on the screen in the first cloud run, so the resting numbers are handed in (`camera.rest`).
 
 What is where
