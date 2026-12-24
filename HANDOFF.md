@@ -931,7 +931,16 @@ What is where
 
 Needs Fable review before release (checkpoint 1). A separate checker ran all 6,236 ayahs: no character changed, every slice joins back byte for byte, a hidden word is always a whole word. Files: `Quran/SurahReaderView.swift`, `Quran/ReaderOrnament.swift`, `Quran/SurahNameFlight.swift`, `Lessons/Ayah/*`, `Lessons/Filmed/LessonStepPane.swift`, `Translations/AyahAidsView.swift`, `Learn/Pronounce/PronouncePracticeView.swift`.
 
+Status (Dec 24, 16:30 ET)
+- Cloud run 51651594097 on 61bb066 is green: 1,728 unit tests, all UI tests, the Release build. Both checkers passed after several rejections (five rounds on the screens, two on Quran text).
+- The words of the filmed lessons are on the relay (deployed 13:13 ET, `reviewed` false). The version before is `stories_2026-12-23b.json`.
+- Merged to main and sent to TestFlight for Reef.
+
 Open
+- Mini player on You by day: its glass can stay light after coming from Today, and its words are light. Not seen in a picture yet.
+- The fade under the tab bar on You is 130 pt from the bottom of the screen; on phones with a Home button it touches the last line.
+- iOS 18 to 25 has not been seen on any screen. A cancelled back swipe, VoiceOver and battery need a phone.
+- One UI test lost its first tap on Learn right after a cold start; not explained.
 - sunnah.com's own typing mistakes in three dua pages (hisn 13, 52, 53) are copied as printed; decide on a source before release.
 - Battery: while a surah plays with the sun in view the background draws every frame. Measure on a phone.
 - The sky themes only change Qibla, the day page, the welcome and the adhan screen.
