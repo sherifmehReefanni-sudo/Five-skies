@@ -155,7 +155,7 @@ private struct DayPage: View {
         .modifier(QuranSkyBar(isOverSky: barIsOverSky))
         .navigationTitle(barIsOverSky ? "" : text(of: shownDate, style: Self.barStyle))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { bar }
+        .toolbar { bar(date: shownDate) }
         .onChange(of: phase) { _, now in
             camera.phase = now
         }
@@ -164,7 +164,7 @@ private struct DayPage: View {
     // MARK: The bar
 
     @ToolbarContentBuilder
-    private var bar: some ToolbarContent {
+    private func bar(date: Date) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             barButton(symbol: "xmark", label: "Close", identifier: "dayClose") {
                 dismiss()
@@ -173,12 +173,12 @@ private struct DayPage: View {
         .skyBarItem(isOverSky: barIsOverSky)
         ToolbarItem(placement: .principal) {
             // Not the bar's own title: that one is cut on a narrow phone instead of getting smaller.
-            Text(text(of: shownDate, style: Self.barStyle))
+            Text(text(of: date, style: Self.barStyle))
                 .font(.headline)
                 .foregroundStyle(FSColor.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .accessibilityAddTraits(.isHeader)
                 .opacity(barIsOverSky ? 0 : 1)
                 .accessibilityHidden(barIsOverSky)
@@ -190,6 +190,9 @@ private struct DayPage: View {
                 } label: {
                     Text("Today")
                         .font(.subheadline.weight(.semibold))
+                        // The date beside it needs the room; a long press shows it large.
+                        .dynamicTypeSize(...DynamicTypeSize.large)
+                        .accessibilityShowsLargeContentViewer()
                         .padding(.horizontal, barIsOverSky ? 12 : 0)
                         .modifier(SkyBarLabel(isOverSky: barIsOverSky, sky: camera.sky))
                 }
