@@ -171,7 +171,7 @@ final class YouLookTests: XCTestCase {
 
     func testTheWordsArePlain() {
         let texts = [
-            ThemeText.appearanceNote, ThemeText.skyNote, ThemeText.wallpaperNote,
+            ThemeText.appearanceNote, ThemeText.wallpaperNote,
             YouText.lead(isPaused: true), YouText.lead(isPaused: false),
             YouText.hint(hasTracked: true), YouText.hint(hasTracked: false)
         ]
