@@ -9,6 +9,9 @@ final class QiblaUITests: XCTestCase {
     func testNewYorkScreenshotAsksToTurnRight() throws {
         let app = launchQibla(heading: "20")
         XCTAssertTrue(guidance("Turn right", in: app).waitForExistence(timeout: 10), "Turn right guidance missing")
+        XCTAssertTrue(app.descendants(matching: .any)["qiblaCompass"].exists, "The compass is missing")
+        XCTAssertTrue(app.staticTexts["qiblaTurnDetail"].exists, "The degrees to go are missing")
+        XCTAssertTrue(app.descendants(matching: .any)["qiblaBearing"].exists, "The direction is missing")
         attachScreenshot(named: "qibla-newyork")
         app.terminate()
     }
@@ -22,6 +25,28 @@ final class QiblaUITests: XCTestCase {
         )
         attachScreenshot(named: "qibla-aligned")
         app.terminate()
+    }
+
+    /// The moon as the light, and on the largest text the page scrolls with nothing cut off.
+    @MainActor
+    func testQiblaAtNightAndOnTheLargestText() throws {
+        let direction = ["-FSFixedCoordinate", "40.7128,-74.0060", "-FSOpenTab", "qibla"]
+        for (name, extra) in [
+            ("qibla-night", ["-FSFixedPhase", "isha", "-FSFixedHeading", "300"]),
+            ("qibla-largest-text", [
+                "-FSFixedPhase", "maghrib", "-FSFixedHeading", "58",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+            ])
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-FSSkin", "mihrab"] + direction + extra
+            app.launch()
+            XCTAssertTrue(app.staticTexts["qiblaTitle"].waitForExistence(timeout: 20), "Qibla screen did not appear")
+            attachScreenshot(named: name)
+            app.swipeUp()
+            attachScreenshot(named: name + "-lower")
+            app.terminate()
+        }
     }
 
     /// Qibla is no longer a tab. The old tab name still opens it, over Today (`-FSOpenTab qibla`).

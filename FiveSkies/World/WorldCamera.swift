@@ -34,8 +34,9 @@ final class WorldCamera {
     @ObservationIgnored private var drift: Double = 4
     @ObservationIgnored private var lastDrift: Double = 0
 
-    init(phase: Prayer = .maghrib) {
+    init(phase: Prayer = .maghrib, sunFeel: WorldMove.Feel? = nil) {
         self.phase = phase
+        move.sunFeel = sunFeel
     }
 
     var sky: WorldSky { WorldSky.of(phase) }

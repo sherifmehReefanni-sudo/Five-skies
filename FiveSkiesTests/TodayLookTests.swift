@@ -300,19 +300,10 @@ final class TodayLookTests: XCTestCase {
         }
     }
 
-    // MARK: - Coming back to a tab, and the older sky
+    // MARK: - Coming back to a tab
 
     func testComingBackToATabIsQuickAndTheFirstTimeInPlace() {
         XCTAssertLessThanOrEqual(ArrivalRiseModifier.delay + ArrivalRiseModifier.duration, 0.5)
         XCTAssertTrue(EnvironmentValues().tabHasArrived)
-    }
-
-    /// The scrim of the older sky, still used by the Day view, Qibla, the welcome and the adhan player.
-    func testDaySkiesGetAScrimAndNightSkiesDoNot() {
-        XCTAssertGreaterThan(SkyLegibilityScrim.strength(for: .dhuhr), 0.3)
-        XCTAssertGreaterThan(SkyLegibilityScrim.strength(for: .asr), 0.2)
-        XCTAssertEqual(SkyLegibilityScrim.strength(for: .fajr), 0)
-        XCTAssertEqual(SkyLegibilityScrim.strength(for: .maghrib), 0)
-        XCTAssertEqual(SkyLegibilityScrim.strength(for: .isha), 0)
     }
 }

@@ -286,7 +286,7 @@ private struct YouPlainPage: ViewModifier {
     init() {}
 
     func body(content: Content) -> some View {
-        let skin = FSSkin.effective(appearance: appearance, phase: camera.phase, arguments: SkyTheme.processArguments)
+        let skin = FSSkin.effective(appearance: appearance, phase: camera.phase, arguments: LaunchOptions.processArguments)
         content
             .environment(\.fsIsOnSky, false)
             .environment(\.fsSkin, skin)
@@ -437,24 +437,26 @@ enum MoreTool: String, CaseIterable, Identifiable {
     }
 }
 
-/// The page darkens under the tab bar. The bar's glass takes its light or dark form from what is behind
-/// it; over the bare blue it changed to light by day, and the chosen tab could not be read.
+/// The page darkens behind the tab bar and the playing bar, so what stands on their glass has a quiet
+/// ground. It is measured from the bars, so the last line of the page stays clear of it on every phone.
 private struct YouNightfall: View {
     var body: some View {
         let night = Color(hex: WorldSky.nightGround.bottom)
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            LinearGradient(
-                stops: [
-                    Gradient.Stop(color: night.opacity(0), location: 0),
-                    Gradient.Stop(color: night.opacity(0.9), location: 0.45),
-                    Gradient.Stop(color: night, location: 1)
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: 130)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: night.opacity(0), location: 0),
+                        Gradient.Stop(color: night.opacity(0.9), location: 0.45),
+                        Gradient.Stop(color: night, location: 1)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: proxy.safeAreaInsets.bottom + 47)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
-        .ignoresSafeArea(edges: .bottom)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

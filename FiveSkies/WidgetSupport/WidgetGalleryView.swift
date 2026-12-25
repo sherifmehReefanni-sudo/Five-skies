@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The `-FSWidgetGallery` testing hook. It only takes effect together with `-FSFixedPhase`,
 /// so the gallery always runs on the fixed clock with the Makkah fallback and no prompts.
-/// `-FSWidgetGalleryPage <lock|large>` shows one section on its own, so each UI test screenshot
+/// `-FSWidgetGalleryPage <lock|large|skies|states>` shows one section on its own, so each UI test screenshot
 /// holds whole widgets without depending on how far a swipe scrolls.
 enum WidgetGalleryLaunch {
     static let argument = "-FSWidgetGallery"
@@ -29,6 +29,10 @@ enum WidgetGalleryPage: String {
     case lock
     /// The large widget only.
     case large
+    /// The small widget through the whole day, and the medium one at both ends of it.
+    case skies
+    /// Without the picture (StandBy, tinted Home Screens), without a place, without times, and large text.
+    case states
 }
 
 /// Shows the widget gallery instead of the app's content when `isActive` is true.
@@ -56,18 +60,27 @@ struct WidgetGalleryView: View {
     private static let cornerRadius: CGFloat = 22
     private static let lockTile = Color.white.opacity(0.14)
 
-    var body: some View {
-        let config = SharedPrayerConfig(
-            place: .makkahFallback,
+    /// A known place, so the page shows what most people see. The states page has the fallback.
+    private var config: SharedPrayerConfig {
+        let makkah = Place.makkahFallback
+        return SharedPrayerConfig(
+            place: Place(coordinate: makkah.coordinate, timeZone: makkah.timeZone, isFallback: false),
             calculationMethod: settings.calculationMethod,
             asrRule: settings.asrRule,
             highLatitude: settings.highLatitude,
             polarFallback: settings.polarFallback,
             hijriAdjustment: settings.hijriAdjustment
         )
+    }
+
+    private func entry(at date: Date, config: SharedPrayerConfig) -> PrayerWidgetEntry {
+        PrayerWidgetTimeline.entry(at: date, config: config)
+            ?? PrayerWidgetEntry.placeholder(at: date, timeZone: config.place.timeZone)
+    }
+
+    var body: some View {
         let now = clock.now()
-        let entry = PrayerWidgetTimeline.entry(at: now, config: config)
-            ?? PrayerWidgetEntry.placeholder(at: now, timeZone: config.place.timeZone)
+        let entry = self.entry(at: now, config: config)
 
         ZStack {
             LinearGradient(
@@ -96,6 +109,10 @@ struct WidgetGalleryView: View {
                         lockSection(entry)
                     case .large:
                         largeSection(entry)
+                    case .skies:
+                        skiesSection(entry)
+                    case .states:
+                        statesSection(entry)
                     }
                 }
                 .foregroundStyle(.white)
@@ -108,17 +125,73 @@ struct WidgetGalleryView: View {
 
     private func homeSection(_ entry: PrayerWidgetEntry) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            caption("Small, also StandBy")
+            caption("Small")
                 .accessibilityIdentifier("widgetGalleryHome")
-            SmallPrayerWidgetView(entry: entry, countdown: .frozen)
-                .frame(width: 170, height: 170)
-                .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            home(entry, .small)
 
             caption("Medium")
-            MediumPrayerWidgetView(entry: entry, countdown: .frozen)
-                .frame(width: 364, height: 170)
-                .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            home(entry, .medium)
         }
+    }
+
+    /// Half an hour into each prayer of the day on show, and the morning, when no prayer's time is open.
+    private func skiesSection(_ entry: PrayerWidgetEntry) -> some View {
+        let half: TimeInterval = 30 * 60
+        var moments = entry.rows.map { $0.time.addingTimeInterval(half) }
+        if let sunrise = entry.rows.first?.end {
+            moments.insert(sunrise.addingTimeInterval(half), at: 1)
+        }
+        let entries = moments.map { self.entry(at: $0, config: config) }
+        return VStack(alignment: .leading, spacing: 8) {
+            caption("Through the day")
+                .accessibilityIdentifier("widgetGallerySkies")
+            LazyVGrid(columns: [GridItem(.fixed(148), spacing: 10), GridItem(.fixed(148))], alignment: .leading, spacing: 10) {
+                ForEach(entries, id: \.date) { entry in
+                    home(entry, .small, width: 148, height: 148)
+                }
+            }
+            if let first = entries.first, let last = entries.last {
+                home(first, .medium, width: 321, height: 148)
+                home(last, .medium, width: 321, height: 148)
+            }
+        }
+    }
+
+    private func statesSection(_ entry: PrayerWidgetEntry) -> some View {
+        let unknown = self.entry(at: entry.date, config: .fallback)
+        let without = PrayerWidgetEntry.placeholder(at: entry.date, timeZone: entry.timeZone)
+        return VStack(alignment: .leading, spacing: 8) {
+            caption("Without the picture")
+                .accessibilityIdentifier("widgetGalleryStates")
+            home(entry, .medium, width: 321, height: 148, surface: .plain)
+            caption("No place yet, and no times")
+            HStack(spacing: 10) {
+                home(unknown, .small, width: 148, height: 148)
+                home(without, .small, width: 148, height: 148)
+            }
+            caption("Large text")
+            HStack(spacing: 10) {
+                home(entry, .small, width: 148, height: 148)
+                home(entry, .small, width: 148, height: 148, surface: .plain)
+            }
+            .dynamicTypeSize(.accessibility3)
+            home(entry, .medium, width: 321, height: 148)
+                .dynamicTypeSize(.accessibility3)
+        }
+    }
+
+    /// One Home Screen widget at its size in points.
+    private func home(
+        _ entry: PrayerWidgetEntry,
+        _ kind: WidgetLook.Kind,
+        width: CGFloat? = nil,
+        height: CGFloat? = nil,
+        surface: WidgetSurface = .sky
+    ) -> some View {
+        PrayerWidgetView(entry: entry, kind: kind, countdown: .frozen, surface: surface)
+            .frame(width: width ?? (kind == .small ? 170 : 364), height: height ?? (kind == .large ? 382 : 170))
+            .background(Self.lockTile)
+            .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
     }
 
     private func lockSection(_ entry: PrayerWidgetEntry) -> some View {
@@ -150,15 +223,16 @@ struct WidgetGalleryView: View {
                 .frame(width: 172, height: 76)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Self.lockTile))
         }
+        // The Lock Screen draws in white; here the ring would take the app's own tint.
+        .tint(.white)
+        .environment(\.colorScheme, .dark)
     }
 
     private func largeSection(_ entry: PrayerWidgetEntry) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             caption("Large")
                 .accessibilityIdentifier("widgetGalleryLarge")
-            LargePrayerWidgetView(entry: entry, countdown: .frozen)
-                .frame(width: 364, height: 382)
-                .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            home(entry, .large)
         }
     }
 

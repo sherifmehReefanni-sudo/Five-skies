@@ -937,11 +937,20 @@ Status (Dec 24, 16:30 ET)
 - Merged to main; TestFlight build 26 uploaded from main.
 
 Open
-- Mini player on You by day: its glass can stay light after coming from Today, and its words are light. Not seen in a picture yet.
-- The fade under the tab bar on You is 130 pt from the bottom of the screen; on phones with a Home button it touches the last line.
+- Mini player on You by day: seen in a picture and fixed in the second round (its light words have a night ground of their own).
 - iOS 18 to 25 has not been seen on any screen. A cancelled back swipe, VoiceOver and battery need a phone.
 - One UI test lost its first tap on Learn right after a cold start; not explained.
 - sunnah.com's own typing mistakes in three dua pages (hisn 13, 52, 53) are copied as printed; decide on a source before release.
 - Battery: while a surah plays with the sun in view the background draws every frame. Measure on a phone.
-- The sky themes only change Qibla, the day page, the welcome and the adhan screen.
+
+## Second round of the look (Dec 24, 2026, evening): the last old screens
+Branch `revamp-look-2`. The welcome, the adhan player, Qibla, the day page, the widgets, the wallpapers and the share cards moved to the living sky.
+- A cover or sheet over a tab has a camera of its own; the tab behind keeps the picture.
+- Widgets cannot run the shader: `WidgetSupport/WidgetLook.swift` (numbers) and `WidgetSky.swift` (shapes) draw the same skies. `WorldSky.swift` and `WorldNumbers.swift` are compiled into the widget too, so no UIKit or app-only types in them. The font El Messiri is bundled with the widget as well.
+- Saved images use `World/WorldStill.swift`. Share cards never have a sun or stars behind the ayah.
+- Deleted: `SkyView`, `SkyStyle`, `SkylineShapes`, `SkyTheme` and the choice of a drawn sky (Midnight, Emerald, Desert), because no screen draws that sky any more. The old key `appearance.skyTheme` is simply ignored.
+- Widgets: with no times (polar, no fallback chosen) they say so instead of showing made-up times, and Makkah's times are labelled when no place is set (the lock screen circle has no room for it and only says it to VoiceOver).
+- You: the fade under the bars is measured from the bars, so it also clears the last line on phones with a Home button.
+- Qibla: the light marks the Qibla, not the real sun, and one line on the screen says so.
+- Next step for marking a prayer from a widget is in the report of builder G: the marks must move to the App Group first.
 

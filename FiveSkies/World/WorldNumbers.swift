@@ -112,6 +112,20 @@ struct WorldMove {
     private(set) var speed: [Double]
     private(set) var goal: WorldNumbers
     private(set) var start: Double
+    /// The spring of the sun, where something else on the page has to turn with it (Qibla).
+    var sunFeel: Feel?
+
+    struct Feel {
+        let stiffness: Double
+        let ratio: Double
+    }
+
+    private func feel(for slot: Int) -> (stiffness: Double, ratio: Double) {
+        if let sunFeel, slot == WorldNumbers.Slot.sunX || slot == WorldNumbers.Slot.sunY || slot == WorldNumbers.Slot.sunRadius {
+            return (sunFeel.stiffness, sunFeel.ratio)
+        }
+        return WorldSpring.feel(for: slot)
+    }
 
     init(resting at: WorldNumbers) {
         from = at
@@ -132,7 +146,7 @@ struct WorldMove {
             let x = Double(from.values[slot] - goal.values[slot])
             let v = speed[slot]
             if x == 0 && v == 0 { continue }
-            let feel = WorldSpring.feel(for: slot)
+            let feel = self.feel(for: slot)
             result.values[slot] += Float(WorldSpring.offset(x, speed: v, stiffness: feel.stiffness, ratio: feel.ratio, after: elapsed).offset)
         }
         return result
@@ -142,7 +156,7 @@ struct WorldMove {
         let elapsed = time - start
         guard elapsed < WorldSpring.settleTime else { return [Double](repeating: 0, count: WorldNumbers.count) }
         return (0..<WorldNumbers.count).map { slot in
-            let feel = WorldSpring.feel(for: slot)
+            let feel = self.feel(for: slot)
             return WorldSpring.offset(
                 Double(from.values[slot] - goal.values[slot]), speed: speed[slot],
                 stiffness: feel.stiffness, ratio: feel.ratio, after: elapsed
@@ -154,7 +168,9 @@ struct WorldMove {
     /// numbers first (a new sun rises from below, not from where the old one stood).
     mutating func send(to goal: WorldNumbers, at time: Double, animated: Bool, shift: (inout WorldNumbers) -> Void = { _ in }) {
         guard animated else {
+            let kept = sunFeel
             self = WorldMove(resting: goal)
+            sunFeel = kept
             start = time
             return
         }

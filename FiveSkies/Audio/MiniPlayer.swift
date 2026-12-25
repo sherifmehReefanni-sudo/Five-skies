@@ -229,6 +229,8 @@ private struct MiniPlayerHost: ViewModifier {
             }
     }
 
+    private var hasLightWords: Bool { camera.isNightBehindBar || scheme == .dark }
+
     @ViewBuilder
     private func withAccessory(_ content: Content) -> some View {
         if #available(iOS 26.1, *) {
@@ -237,8 +239,16 @@ private struct MiniPlayerHost: ViewModifier {
                 MiniPlayerBar(shown: model.shown, style: .accessory)
                     .environmentObject(recitation)
                     .environmentObject(navigator)
-                    // Light words while a night sky is behind the glass, also by day.
-                    .environment(\.colorScheme, camera.isNightBehindBar ? .dark : scheme)
+                    // Light words while a night sky is behind the glass, also by day. The glass itself can be
+                    // light then (or bright, over a day sky in the night skin), so light words always get a
+                    // night ground of their own.
+                    .environment(\.colorScheme, hasLightWords ? .dark : .light)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background {
+                        if hasLightWords {
+                            Capsule().fill(Color(hex: WorldSky.nightGround.middle, opacity: 0.86))
+                        }
+                    }
             }
         } else {
             content

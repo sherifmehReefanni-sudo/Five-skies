@@ -94,8 +94,12 @@ struct ShareCardArt: View {
         let size = format.pointSize
         let band = meaning == nil ? format.textBand : format.meaningTextBand
         let fontSize = meaning?.plan.arabicSize ?? format.arabicSize
+        let ink = Color(hex: WorldSky.of(sky).ink)
+        // Dark words on Asr's amber, light words on the others.
+        let isLight = WorldSky.of(sky).ink == 0xFFFFFF
         return ZStack(alignment: .top) {
-            SkyView(phase: sky, showsCelestial: false, themeOverride: .living, fillsScreen: false)
+            // Never a sun or a star behind an ayah.
+            WorldStill(prayer: sky, showsLights: false)
             VStack(spacing: 0) {
                 Color.clear
                     .frame(height: size.height * band.top)
@@ -103,34 +107,34 @@ struct ShareCardArt: View {
                     Text(verbatim: text)
                         .font(QuranPalette.arabicFont(size: fontSize))
                         .lineSpacing(fontSize * 0.35)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(ink)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .environment(\.layoutDirection, .rightToLeft)
                         .quranSpeechLanguage("ar")
-                        .shadow(color: Color.black.opacity(0.45), radius: 6, y: 2)
+                        .shadow(color: Color.black.opacity(isLight ? 0.45 : 0), radius: 6, y: 2)
                     if let meaning {
                         // Whole and at its planned size: it takes the height it needs and is never cut.
                         Text(verbatim: meaning.text)
                             .font(.system(size: meaning.plan.meaningSize, weight: .medium))
                             .lineSpacing(ShareCardMeaningFit.meaningLineSpacing)
-                            .foregroundStyle(Color.white.opacity(0.94))
+                            .foregroundStyle(ink.opacity(0.94))
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity)
                             .environment(\.layoutDirection, .leftToRight)
-                            .shadow(color: Color.black.opacity(0.45), radius: 4, y: 1)
+                            .shadow(color: Color.black.opacity(isLight ? 0.45 : 0), radius: 4, y: 1)
                     }
                     Text(verbatim: reference)
                         .font(.system(size: 15, weight: .heavy))
-                        .foregroundStyle(Color(hex: 0xFFE9B8))
+                        .foregroundStyle(isLight ? Color(hex: 0xFFE9B8) : ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     if let meaning {
                         Text(verbatim: meaning.credit)
                             .font(.system(size: ShareCardMeaningFit.creditSize, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.82))
+                            .foregroundStyle(ink.opacity(0.82))
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity)
@@ -141,7 +145,7 @@ struct ShareCardArt: View {
                 .frame(height: size.height * (band.bottom - band.top))
                 .background(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.32))
+                        .fill(isLight ? Color(hex: FSSkin.mihrab.palette.ground, opacity: 0.42) : Color.white.opacity(0.34))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -155,8 +159,8 @@ struct ShareCardArt: View {
                     Text("Five Skies")
                         .font(.system(size: 13, weight: .heavy))
                 }
-                .foregroundStyle(Color.white.opacity(0.85))
-                .padding(.bottom, size.height * 0.04)
+                .foregroundStyle(Color(hex: WorldStill.footInk(for: sky)))
+                .padding(.bottom, size.height * 0.03)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -351,7 +355,7 @@ struct ShareCardView: View {
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    gradient: Gradient(stops: SkyStyle.style(for: prayer).skyStops),
+                                    colors: WorldSky.of(prayer).widgetColors,
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )

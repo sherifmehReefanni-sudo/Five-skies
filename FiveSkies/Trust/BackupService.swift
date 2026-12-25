@@ -128,8 +128,7 @@ final class BackupService {
         MemorizeProgressStore.storageKey,    // "memorizeProgress"
         QuranBookmarksStore.storageKey,      // "quranBookmarks"
         QuranLastReadStore.storageKey,       // "quranLastRead"
-        SurahReaderView.textSizeKey,         // "quranArabicTextSize"
-        SkyTheme.storageKey                  // "appearance.skyTheme"
+        SurahReaderView.textSizeKey          // "quranArabicTextSize"
     ]
 
     /// Keys added in version 2: choices and progress that were left out before. Choices and

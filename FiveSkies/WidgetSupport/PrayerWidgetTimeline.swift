@@ -36,6 +36,9 @@ struct PrayerWidgetEntry: Equatable {
     /// The prayer whose row window contains `date`, highlighted in the lists.
     /// Nil between sunrise and Dhuhr, when no prayer's window is open.
     let current: Prayer?
+    /// False when the sun gives no times here and none were chosen: the rows are then made up, and
+    /// the widgets say so instead of showing them.
+    var hasTimes = true
 
     /// How far `date` is from the previous prayer to the next, from 0 to 1.
     var progress: Double {
@@ -45,7 +48,7 @@ struct PrayerWidgetEntry: Equatable {
         return min(1, max(0, done))
     }
 
-    /// Made up times for when no prayer times can be computed, so a widget always has something to draw.
+    /// Made up rows for when no prayer times can be computed. `hasTimes` is false, so they are never shown.
     static func placeholder(at date: Date, timeZone: TimeZone) -> PrayerWidgetEntry {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -72,7 +75,8 @@ struct PrayerWidgetEntry: Equatable {
             previousStart: previous,
             phase: .dhuhr,
             currentPeriodName: "Today",
-            current: PrayerWidgetTimeline.currentPrayer(in: rows, at: date)
+            current: PrayerWidgetTimeline.currentPrayer(in: rows, at: date),
+            hasTimes: false
         )
     }
 }

@@ -12,20 +12,17 @@ struct FiveSkiesWidgetBundle: WidgetBundle {
     }
 }
 
-/// "Next prayer" on its sky (systemSmall). iOS 17 also shows this size in StandBy, where the
-/// system may drop the container background; the text stays legible on black.
+/// The present prayer on its sky and the next one below it (systemSmall). iOS also shows this size
+/// in StandBy and CarPlay.
 struct NextPrayerWidget: Widget {
     let kind = "NextPrayerWidget"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PrayerTimelineProvider()) { entry in
-            SmallPrayerWidgetView(entry: entry, drawsBackground: false)
-                .containerBackground(for: .widget) {
-                    SmallPrayerWidgetView.background(for: entry)
-                }
+            HomePrayerEntryView(entry: entry, kind: .small)
         }
-        .configurationDisplayName("Next prayer")
-        .description("The next prayer, its time and a live countdown.")
+        .configurationDisplayName("Now and next")
+        .description("The prayer it is time for, the next one and a live countdown.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
@@ -37,13 +34,10 @@ struct TodayPrayersWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PrayerTimelineProvider()) { entry in
-            MediumPrayerWidgetView(entry: entry, drawsBackground: false)
-                .containerBackground(for: .widget) {
-                    MediumPrayerWidgetView.background
-                }
+            HomePrayerEntryView(entry: entry, kind: .medium)
         }
         .configurationDisplayName("Today's prayers")
-        .description("The next prayer and when each prayer starts and ends today.")
+        .description("When each prayer starts and ends today, and a countdown to the next one.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
@@ -58,15 +52,34 @@ struct PrayerProgressWidget: Widget {
             kind: kind,
             provider: PrayerTimelineProvider(progressStep: PrayerWidgetTimeline.progressStep)
         ) { entry in
-            LargePrayerWidgetView(entry: entry, drawsBackground: false)
-                .containerBackground(for: .widget) {
-                    LargePrayerWidgetView.background
-                }
+            HomePrayerEntryView(entry: entry, kind: .large)
         }
         .configurationDisplayName("Prayers and progress")
         .description("Each prayer's start and end, and how far along you are toward the next one.")
         .supportedFamilies([.systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+/// Words on the five skies. Where the system takes the picture away (StandBy, tinted and clear Home
+/// Screens) or colours everything itself, the words stand on what it puts there instead.
+private struct HomePrayerEntryView: View {
+    let entry: PrayerWidgetEntry
+    let kind: WidgetLook.Kind
+
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+
+    var body: some View {
+        PrayerWidgetView(
+            entry: entry,
+            kind: kind,
+            surface: renderingMode == .fullColor && showsBackground ? .sky : .plain,
+            drawsSky: false
+        )
+        .containerBackground(for: .widget) {
+            WidgetSkyPicture(entry: entry, kind: kind)
+        }
     }
 }
 
