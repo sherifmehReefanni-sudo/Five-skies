@@ -27,7 +27,7 @@ struct WorldStill: View {
     }
 
     /// Where the two horizons begin, as shares of the height.
-    static let tops: [CGFloat] = [0.87, 0.935]
+    static let tops: [CGFloat] = [0.87, 0.92]
 
     /// The two prayers after this one, round into the next day.
     static func coming(after prayer: Prayer) -> [Prayer] {

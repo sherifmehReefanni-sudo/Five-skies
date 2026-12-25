@@ -938,7 +938,6 @@ Status (Dec 24, 16:30 ET)
 
 Open
 - Mini player on You by day: its glass can stay light after coming from Today, and its words are light. Not seen in a picture yet.
-- The fade under the tab bar on You is 130 pt from the bottom of the screen; on phones with a Home button it touches the last line.
 - iOS 18 to 25 has not been seen on any screen. A cancelled back swipe, VoiceOver and battery need a phone.
 - One UI test lost its first tap on Learn right after a cold start; not explained.
 - sunnah.com's own typing mistakes in three dua pages (hisn 13, 52, 53) are copied as printed; decide on a source before release.
