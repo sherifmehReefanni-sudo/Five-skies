@@ -171,6 +171,18 @@ private struct DayPage: View {
             }
         }
         .skyBarItem(isOverSky: barIsOverSky)
+        ToolbarItem(placement: .principal) {
+            // Not the bar's own title: that one is cut on a narrow phone instead of getting smaller.
+            Text(text(of: shownDate, style: Self.barStyle))
+                .font(.headline)
+                .foregroundStyle(FSColor.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityAddTraits(.isHeader)
+                .opacity(barIsOverSky ? 0 : 1)
+                .accessibilityHidden(barIsOverSky)
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if dayOffset != 0 {
                 Button {

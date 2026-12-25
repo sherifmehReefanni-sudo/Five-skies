@@ -937,7 +937,7 @@ Status (Dec 24, 16:30 ET)
 - Merged to main; TestFlight build 26 uploaded from main.
 
 Open
-- Mini player on You by day: its glass can stay light after coming from Today, and its words are light. Not seen in a picture yet.
+- Mini player on You by day: seen in a picture and fixed in the second round (its light words have a night ground of their own).
 - iOS 18 to 25 has not been seen on any screen. A cancelled back swipe, VoiceOver and battery need a phone.
 - One UI test lost its first tap on Learn right after a cold start; not explained.
 - sunnah.com's own typing mistakes in three dua pages (hisn 13, 52, 53) are copied as printed; decide on a source before release.

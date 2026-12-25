@@ -80,7 +80,7 @@ struct QuranTabView: View {
                         reader(target)
                     }
             }
-            // The back button takes its colour from here.
+            // The back button takes its colour from here before iOS 26; from then on the glass picks its own.
             .tint(QuranSkyInk.bar(isOverSky: path.isEmpty ? listBarIsOverSky : readerBarIsOverSky, sky: camera.sky))
         }
         .overlay { SurahNameFlightLayer() }
