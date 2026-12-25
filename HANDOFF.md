@@ -954,3 +954,15 @@ Branch `revamp-look-2`. The welcome, the adhan player, Qibla, the day page, the 
 - Qibla: the light marks the Qibla, not the real sun, and one line on the screen says so.
 - Next step for marking a prayer from a widget is in the report of builder G: the marks must move to the App Group first.
 
+
+Bar buttons over a sky use `SkyBarLabel` + `skyBarItem` (`Quran/QuranSky.swift`): a dark or light capsule of our own, because the system's glass can turn light and swallow white words. The mini player has a night ground wherever its words are light.
+
+Status (Dec 24, 22:06 ET)
+- Cloud run 51704858078 on 3b644ca is green (all tests, Release build). The separate checker passed it after three rounds; its reports are outside the repo.
+- Merged to main; TestFlight build 27 uploaded from main.
+
+Open
+- On a 375 point wide phone the day page's bar date only just fits; not seen in a picture.
+- Night skin with very large text on Today: the chosen tab is gold on amber glass while Asr is behind the bar.
+- App Store Connect warns at upload that builds from April 2027 need a newer iOS SDK than 26.2.
+- Not seen on any phone yet: the welcome, Qibla in the hand, widgets on a real Home and Lock Screen, the adhan screen from an alert.
