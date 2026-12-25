@@ -127,7 +127,9 @@ struct WidgetLook: Equatable {
     var air: Double { kind == .small ? 6 : kind == .medium ? 2.5 : 3 }
 
     init(entry: PrayerWidgetEntry, kind: Kind, width: Double, height: Double, textFactor: Double) {
-        let factor = min(max(textFactor, 0.85), Self.largestText)
+        // The small widget grows only as far as it still has room to say that the times are Makkah's.
+        let most = kind == .small && entry.isFallback ? 1.12 : Self.largestText
+        let factor = min(max(textFactor, 0.85), most)
         self.init(entry: entry, kind: kind, width: width, height: height, factor: factor, coming: kind == .small ? 1 : nil)
         // Large text: where the five no longer grow with it, fewer prayers do. Past ones go first.
         if kind != .small, factor > 1.1, rowNameSize < 0.85 * factor * Self.rowName(kind) {

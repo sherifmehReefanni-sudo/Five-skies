@@ -51,8 +51,13 @@ struct QiblaCompass: View {
         return QiblaGuidance.needleRotation(bearing: bearing, heading: heading)
     }
 
+    /// The rose turns on this spring, and the light in the shader on the same one, so they keep together.
+    private static let turnResponse = 0.6
+    private static let turnDamping = 0.85
+    static let sunFeel = WorldMove.Feel(stiffness: pow(2 * Double.pi / turnResponse, 2), ratio: turnDamping)
+
     private var turnAnimation: Animation? {
-        motionEnabled ? .spring(response: 0.6, dampingFraction: 0.85) : nil
+        motionEnabled ? .spring(response: Self.turnResponse, dampingFraction: Self.turnDamping) : nil
     }
 
     var body: some View {

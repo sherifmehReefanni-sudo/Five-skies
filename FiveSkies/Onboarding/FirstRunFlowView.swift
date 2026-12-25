@@ -593,6 +593,10 @@ struct FirstRunFlowModifier: ViewModifier {
         content
             // Today's sky rests behind the welcome.
             .ambientMotionPaused(isDue || isPresented)
+            // The welcome is clear so it can end on Today's own picture. Until then nothing behind it can
+            // be touched or read out: a star there would store a real prayer.
+            .allowsHitTesting(!(isDue || isPresented))
+            .accessibilityHidden(isDue || isPresented)
             .onAppear {
                 guard isDue else { return }
                 isDue = false

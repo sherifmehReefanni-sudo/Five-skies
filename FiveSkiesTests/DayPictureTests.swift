@@ -97,7 +97,8 @@ final class DayPictureTests: XCTestCase {
             }
         }
         XCTAssertEqual(arc(makkah).names(sizes, light: arc(makkah).light(at: nil)).count, 5)
-        XCTAssertEqual(arc(makkah).names(sizes, light: arc(makkah).light(at: makkah.dhuhr)).count, 5)
+        // With the sun on Dhuhr's mark its name is left out: it would stand in the glow.
+        XCTAssertEqual(Set(arc(makkah).names(sizes, light: arc(makkah).light(at: makkah.dhuhr)).keys), [.fajr, .asr, .maghrib, .isha])
     }
 
     /// The sun the background draws and the path in SwiftUI meet.

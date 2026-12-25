@@ -27,7 +27,7 @@ struct WorldStill: View {
     }
 
     /// Where the two horizons begin, as shares of the height.
-    static let tops: [CGFloat] = [0.82, 0.91]
+    static let tops: [CGFloat] = [0.87, 0.935]
 
     /// The two prayers after this one, round into the next day.
     static func coming(after prayer: Prayer) -> [Prayer] {
@@ -44,7 +44,8 @@ struct WorldStill: View {
     private func horizon(_ next: Prayer, top: CGFloat, size: CGSize) -> some View {
         let drop = size.width * 0.05
         return WidgetCrest(drop: drop)
-            .fill(LinearGradient(colors: WorldSky.of(next).widgetColors, startPoint: .top, endPoint: .bottom))
+            // Without the light foot of the sky, so words can stand on it.
+            .fill(LinearGradient(colors: Array(WorldSky.of(next).widgetColors.prefix(2)), startPoint: .top, endPoint: .bottom))
             .shadow(color: Color.black.opacity(0.3), radius: 12, y: -4)
             .overlay {
                 WidgetCrest(drop: drop, isFilled: false)

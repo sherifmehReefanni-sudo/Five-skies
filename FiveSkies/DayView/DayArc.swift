@@ -136,6 +136,8 @@ struct DayArc: Equatable {
         for prayer in [Prayer.dhuhr, .maghrib, .asr, .fajr, .isha] {
             guard let size = sizes[prayer] else { continue }
             let box = name(prayer, size: size, light: light)
+            // With the sun on its mark Dhuhr's name would stand in the glow. The row below has it.
+            if prayer == .dhuhr, light.covers(x: x(day.dhuhr), y: y(day.dhuhr), reach: 6) { continue }
             // Fajr and Isha stand on the ground, and the sun is never seen in front of it.
             let isOnSky = prayer != .fajr && prayer != .isha
             guard !(isOnSky && light.touches(box)), !placed.values.contains(where: { $0.intersects(box) }) else { continue }
@@ -154,7 +156,7 @@ struct DayArc: Equatable {
         switch prayer {
         case .dhuhr:
             left = mark.x - wide / 2
-            top = min(mark.y - 12, isLit ? light.y - light.radius - 5 : mark.y) - tall
+            top = mark.y - 12 - tall
         case .asr:
             left = (isLit ? light.x + light.radius + 5 : mark.x + 13)
             top = mark.y - 8 - tall / 2

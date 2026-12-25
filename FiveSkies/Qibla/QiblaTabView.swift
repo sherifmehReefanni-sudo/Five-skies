@@ -144,7 +144,7 @@ private struct QiblaScreen: View {
         self.isLocationDenied = isLocationDenied
         self.requestLocation = requestLocation
         self.onDone = onDone
-        _camera = State(initialValue: WorldCamera(phase: phase))
+        _camera = State(initialValue: WorldCamera(phase: phase, sunFeel: QiblaCompass.sunFeel))
         var turn = QiblaTurn()
         turn.follow(heading)
         _turn = State(initialValue: turn)
@@ -500,6 +500,12 @@ private struct QiblaScreen: View {
                     )
                 }
             }
+            Text("The light marks the Qibla, not the real sun or moon.")
+                .font(.footnote)
+                .foregroundStyle(FSColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, FSRow.sideInset)
+                .accessibilityIdentifier("qiblaLightNote")
             if !compassAvailable && heading == nil {
                 line("No compass here. Find north another way, then turn clockwise to the direction above.")
                     .padding(.horizontal, FSRow.sideInset)

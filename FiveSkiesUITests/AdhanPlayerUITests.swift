@@ -50,7 +50,7 @@ final class AdhanPlayerUITests: XCTestCase {
         }
     }
 
-    /// Every sky the player can stand in. Nothing plays: the pictures are of the screen at rest.
+    /// Every sky the player can stand in. The call starts as it does after a tap on an alert.
     @MainActor
     func testScreenshotOfEachSky() throws {
         for prayer in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {

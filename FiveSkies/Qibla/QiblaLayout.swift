@@ -69,9 +69,10 @@ struct QiblaLayout: Equatable {
     /// From the settled horizon to the first words on the ground.
     static let wordsRoom: Double = 32
 
-    /// How far from the middle the light stands on its track, in the design square.
-    static let track: Double = 76
-    static let farRadius: Double = 23
+    /// How far from the middle the light stands on its track, in the design square. Near enough that the
+    /// numbers of the rose stay out of its glow.
+    static let track: Double = 52
+    static let farRadius: Double = 16
     static let nearRadius: Double = 58
     /// Points of sky that pass for each degree of turning.
     static let skyPerDegree: Double = 5.4

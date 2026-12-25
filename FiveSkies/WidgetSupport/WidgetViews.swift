@@ -72,7 +72,8 @@ enum PrayerWidgetText {
     /// "Asr at 3:15 PM", for the inline lock screen widget.
     static func inline(_ entry: PrayerWidgetEntry) -> String {
         guard entry.hasTimes else { return noTimes }
-        return "\(entry.next.prayer.displayName) at \(time(entry.next.time, timeZone: entry.timeZone))"
+        let next = "\(entry.next.prayer.displayName) at \(time(entry.next.time, timeZone: entry.timeZone))"
+        return entry.isFallback ? "\(next), \(fallbackPlace)" : next
     }
 }
 
@@ -450,7 +451,8 @@ struct CircularPrayerWidgetView: View {
             .gaugeStyle(.accessoryCircularCapacity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Next prayer \(entry.next.prayer.displayName)"))
-            .accessibilityValue(Text(verbatim: PrayerWidgetText.time(entry.next.time, timeZone: entry.timeZone)))
+            .accessibilityValue(Text(verbatim: PrayerWidgetText.time(entry.next.time, timeZone: entry.timeZone)
+                + (entry.isFallback ? ", \(PrayerWidgetText.fallbackPlace)" : "")))
         } else {
             Image(systemName: "moon.stars")
                 .font(.title2)

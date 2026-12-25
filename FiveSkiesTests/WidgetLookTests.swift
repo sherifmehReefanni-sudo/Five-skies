@@ -200,4 +200,18 @@ final class WidgetLookTests: XCTestCase {
     func testTheDisplayFontHasTheFamilyTheWidgetsLookFor() {
         XCTAssertTrue(WidgetFont.isLoaded)
     }
+
+    /// Makkah's times are never shown on a Home Screen widget as if they were the person's own.
+    func testMakkahTimesAreAlwaysLabelled() throws {
+        let midnight = try day().dhuhr.addingTimeInterval(-12.25 * 3600)
+        for hour in 0..<24 {
+            let entry = try entry(at: midnight.addingTimeInterval(Double(hour) * 3600 + 600), isFallback: true)
+            for factor in textFactors {
+                for side in [141.0, 148, 155, 158, 170] {
+                    let look = WidgetLook(entry: entry, kind: .small, width: side, height: side, textFactor: factor)
+                    XCTAssertTrue(look.lines.contains(.place), "\(side), text \(factor), hour \(hour)")
+                }
+            }
+        }
+    }
 }
