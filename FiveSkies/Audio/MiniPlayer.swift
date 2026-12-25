@@ -237,8 +237,15 @@ private struct MiniPlayerHost: ViewModifier {
                 MiniPlayerBar(shown: model.shown, style: .accessory)
                     .environmentObject(recitation)
                     .environmentObject(navigator)
-                    // Light words while a night sky is behind the glass, also by day.
+                    // Light words while a night sky is behind the glass, also by day. The glass itself can
+                    // stay light then, so the words get a night ground of their own.
                     .environment(\.colorScheme, camera.isNightBehindBar ? .dark : scheme)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background {
+                        if camera.isNightBehindBar && scheme == .light {
+                            Capsule().fill(Color(hex: WorldSky.nightGround.middle, opacity: 0.86))
+                        }
+                    }
             }
         } else {
             content

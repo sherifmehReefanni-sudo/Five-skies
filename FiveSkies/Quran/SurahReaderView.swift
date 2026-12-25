@@ -100,13 +100,12 @@ struct SurahReaderView: View {
                 } label: {
                     Text("Aa")
                         .font(.headline.weight(.heavy))
-                        .foregroundStyle(QuranSkyInk.bar(isOverSky: isBarOverSky, sky: camera.sky))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                        .modifier(SkyBarLabel(isOverSky: isBarOverSky, sky: camera.sky))
                 }
                 .accessibilityLabel("Reading settings")
                 .accessibilityIdentifier("readerTextSize")
             }
+            .skyBarItem(isOverSky: isBarOverSky)
         }
         .sheet(isPresented: $showsTextSize) {
             ReadingSettingsSheet()

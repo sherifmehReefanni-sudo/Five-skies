@@ -132,9 +132,10 @@ struct QuranTabView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if case .loaded = quran.state {
-                        goToButton(ink: barInk)
+                        goToButton
                     }
                 }
+                .skyBarItem(isOverSky: listBarIsOverSky)
             }
             .sheet(isPresented: $showsGoTo, onDismiss: {
                 if let target = goToTarget {
@@ -153,7 +154,7 @@ struct QuranTabView: View {
             }
     }
 
-    private func goToButton(ink: Color) -> some View {
+    private var goToButton: some View {
         Button {
             showsGoTo = true
         } label: {
@@ -162,9 +163,8 @@ struct QuranTabView: View {
                 Text("Go to")
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(ink)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            .padding(.horizontal, listBarIsOverSky ? 14 : 0)
+            .modifier(SkyBarLabel(isOverSky: listBarIsOverSky, sky: camera.sky))
         }
         .accessibilityHint("Jump to a surah, an ayah such as 2:255, a page or a juz")
         .accessibilityIdentifier("quranGoTo")

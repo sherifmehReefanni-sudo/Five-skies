@@ -68,6 +68,41 @@ enum QuranSkyInk {
     }
 }
 
+// MARK: - The buttons in a bar over the sky
+
+/// A button of ours in a bar. Over a sky it has the quiet capsule of the sky's other buttons, because
+/// the system's glass can turn light or dark there and white words were lost on light glass. Over the
+/// page it is plain and the glass comes back, see `skyBarItem`.
+struct SkyBarLabel: ViewModifier {
+    let isOverSky: Bool
+    let sky: WorldSky
+
+    func body(content: Content) -> some View {
+        let quiet = TodayLook.quietButton(on: sky)
+        content
+            .foregroundStyle(QuranSkyInk.bar(isOverSky: isOverSky, sky: sky))
+            .frame(minWidth: 44, minHeight: 44)
+            .background {
+                if isOverSky {
+                    Capsule().fill(Color(hex: quiet.color, opacity: quiet.opacity))
+                }
+            }
+            .contentShape(Capsule())
+    }
+}
+
+extension ToolbarContent {
+    /// Takes the system's glass away while the button has a capsule of its own.
+    @ToolbarContentBuilder
+    func skyBarItem(isOverSky: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            self.sharedBackgroundVisibility(isOverSky ? .hidden : .automatic)
+        } else {
+            self
+        }
+    }
+}
+
 // MARK: - The bar
 
 /// When the bar stands on the sky. Pure.

@@ -168,7 +168,7 @@ struct FirstRunFlowView: View {
                 Text(page.message)
                     .font(.body)
                     .fsSkyText(shadow: 0.6, radius: 5, y: 1)
-                    .padding(.top, 8)
+                    .padding(.top, 14)
                 if page == .welcome {
                     welcomeQuestion
                         .padding(.top, screen.isCompact ? 14 : 22)

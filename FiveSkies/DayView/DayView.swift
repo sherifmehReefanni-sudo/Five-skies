@@ -165,12 +165,12 @@ private struct DayPage: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
-        let ink = QuranSkyInk.bar(isOverSky: barIsOverSky, sky: camera.sky)
         ToolbarItem(placement: .topBarLeading) {
-            barButton(symbol: "xmark", label: "Close", identifier: "dayClose", ink: ink) {
+            barButton(symbol: "xmark", label: "Close", identifier: "dayClose") {
                 dismiss()
             }
         }
+        .skyBarItem(isOverSky: barIsOverSky)
         ToolbarItemGroup(placement: .topBarTrailing) {
             if dayOffset != 0 {
                 Button {
@@ -178,34 +178,31 @@ private struct DayPage: View {
                 } label: {
                     Text("Today")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(ink)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                        .padding(.horizontal, barIsOverSky ? 12 : 0)
+                        .modifier(SkyBarLabel(isOverSky: barIsOverSky, sky: camera.sky))
                 }
                 .accessibilityIdentifier("dayToday")
             }
-            barButton(symbol: "chevron.left", label: "Previous day", identifier: "dayPrevious", ink: ink) {
+            barButton(symbol: "chevron.left", label: "Previous day", identifier: "dayPrevious") {
                 move(to: dayOffset - 1)
             }
-            barButton(symbol: "chevron.right", label: "Next day", identifier: "dayNext", ink: ink) {
+            barButton(symbol: "chevron.right", label: "Next day", identifier: "dayNext") {
                 move(to: dayOffset + 1)
             }
         }
+        .skyBarItem(isOverSky: barIsOverSky)
     }
 
     private func barButton(
         symbol: String,
         label: String,
         identifier: String,
-        ink: Color,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(ink)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+                .modifier(SkyBarLabel(isOverSky: barIsOverSky, sky: camera.sky))
         }
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier(identifier)
@@ -413,7 +410,7 @@ private struct DayPage: View {
 
     /// In the bar, once the title has scrolled away.
     private static let barStyle: Date.FormatStyle = {
-        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
         style.calendar = Calendar(identifier: .gregorian)
         return style
     }()
